@@ -1,31 +1,30 @@
 <?php
 /**
- * OpenID Connect Generic Client
+ * OpenID Connect Generic Client for Hitobito
  *
- * This plugin provides the ability to authenticate users with Identity
- * Providers using the OpenID Connect OAuth2 API with Authorization Code Flow.
+ * This plugin provides the ability to authenticate users with a Hitobito account
  *
- * @package   OpenID_Connect_Generic
+ * @package   Hitobito Auth
  * @category  General
- * @author    Jonathan Daggerhart <jonathan@daggerhart.com>
- * @copyright 2015-2023 daggerhart
+ * @author    Pfadi Laupen
+ * @copyright 2025 Pfadi Laupen
  * @license   http://www.gnu.org/licenses/gpl-2.0.txt GPL-2.0+
- * @link      https://github.com/daggerhart
+ * @link      https://codeberg.org/pfadilaupen/
  *
  * @wordpress-plugin
- * Plugin Name:       OpenID Connect Generic
- * Plugin URI:        https://github.com/daggerhart/openid-connect-generic
- * Description:       Connect to an OpenID Connect identity provider using Authorization Code Flow.
- * Version:           3.10.0
- * Requires at least: 5.0
+ * Plugin Name:       Hitobito Auth
+ * Plugin URI:        https://codeberg.org/pfadilaupen/wordpress-hitobito-login
+ * Description:       Connect your Website to Hitobito (e.g. MiData, jubla.db) and use it for Authorization with Role Mapping.
+ * Version:           1.0.0
+ * Requires at least: 6.8.3
  * Requires PHP:      7.4
- * Author:            daggerhart
- * Author URI:        http://www.daggerhart.com
+ * Author:            Swiss Guide and Scout Movement
+ * Author URI:        https://pfadi.swiss
  * Text Domain:       daggerhart-openid-connect-generic
  * Domain Path:       /languages
  * License:           GPL-2.0+
  * License URI:       http://www.gnu.org/licenses/gpl-2.0.txt
- * GitHub Plugin URI: https://github.com/daggerhart/openid-connect-generic
+ * GitHub Plugin URI: https://codeberg.org/pfadilaupen/wordpress-hitobito-login
  */
 
 /*
@@ -91,7 +90,7 @@ class OpenID_Connect_Generic {
 	 *
 	 * @var string
 	 */
-	const VERSION = '3.10.0';
+	const VERSION = '1.0.0';
 
 	/**
 	 * Plugin settings.
@@ -369,7 +368,7 @@ class OpenID_Connect_Generic {
 				'login_type'           => defined( 'OIDC_LOGIN_TYPE' ) ? OIDC_LOGIN_TYPE : 'button',
 				'client_id'            => defined( 'OIDC_CLIENT_ID' ) ? OIDC_CLIENT_ID : '',
 				'client_secret'        => defined( 'OIDC_CLIENT_SECRET' ) ? OIDC_CLIENT_SECRET : '',
-				'scope'                => defined( 'OIDC_CLIENT_SCOPE' ) ? OIDC_CLIENT_SCOPE : '',
+				'scope'                => defined( 'OIDC_CLIENT_SCOPE' ) ? OIDC_CLIENT_SCOPE : 'with_roles', //without rolemapping: 'openid email name'
 				'endpoint_login'       => defined( 'OIDC_ENDPOINT_LOGIN_URL' ) ? OIDC_ENDPOINT_LOGIN_URL : '',
 				'endpoint_userinfo'    => defined( 'OIDC_ENDPOINT_USERINFO_URL' ) ? OIDC_ENDPOINT_USERINFO_URL : '',
 				'endpoint_token'       => defined( 'OIDC_ENDPOINT_TOKEN_URL' ) ? OIDC_ENDPOINT_TOKEN_URL : '',
@@ -379,19 +378,19 @@ class OpenID_Connect_Generic {
 				// Non-standard settings.
 				'no_sslverify'           => 0,
 				'http_request_timeout'   => 5,
-				'identity_key'           => 'preferred_username',
-				'nickname_key'           => 'preferred_username',
+				'identity_key'           => 'preferred_username', //ToDo: Wordpress UserID
+				'nickname_key'           => 'nickname', //ToDo: Test if nickname does exist
 				'email_format'           => '{email}',
-				'displayname_format'     => '',
+				'displayname_format'     => '{nickname}',
 				'identify_with_username' => false,
-				'state_time_limit'       => 180,
+				'state_time_limit'       => 15,
 
 				// Plugin settings.
 				'enforce_privacy'          => defined( 'OIDC_ENFORCE_PRIVACY' ) ? intval( OIDC_ENFORCE_PRIVACY ) : 0,
 				'alternate_redirect_uri'   => 0,
 				'token_refresh_enable'     => 1,
-				'link_existing_users'      => defined( 'OIDC_LINK_EXISTING_USERS' ) ? intval( OIDC_LINK_EXISTING_USERS ) : 0,
-				'create_if_does_not_exist' => defined( 'OIDC_CREATE_IF_DOES_NOT_EXIST' ) ? intval( OIDC_CREATE_IF_DOES_NOT_EXIST ) : 1,
+				'link_existing_users'      => defined( 'OIDC_LINK_EXISTING_USERS' ) ? intval( OIDC_LINK_EXISTING_USERS ) : 1,
+				'create_if_does_not_exist' => defined( 'OIDC_CREATE_IF_DOES_NOT_EXIST' ) ? intval( OIDC_CREATE_IF_DOES_NOT_EXIST ) : 0,
 				'redirect_user_back'       => defined( 'OIDC_REDIRECT_USER_BACK' ) ? intval( OIDC_REDIRECT_USER_BACK ) : 0,
 				'redirect_on_logout'       => defined( 'OIDC_REDIRECT_ON_LOGOUT' ) ? intval( OIDC_REDIRECT_ON_LOGOUT ) : 1,
 				'enable_logging'           => defined( 'OIDC_ENABLE_LOGGING' ) ? intval( OIDC_ENABLE_LOGGING ) : 0,
