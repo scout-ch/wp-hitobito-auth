@@ -172,7 +172,7 @@ class OpenID_Connect_Generic {
 		$this->upgrade();
 
 		if ( is_admin() ) {
-			OpenID_Connect_Generic_Settings_Page::register( $this->settings, $this->logger );
+			Hitobito_Settings_Page::register( $this->settings, $this->logger );
 		}
 	}
 
@@ -326,10 +326,23 @@ class OpenID_Connect_Generic {
 	 * @return void
 	 */
 	public static function autoload( $class ) {
-		$prefix = 'OpenID_Connect_Generic_';
+		$prefix = array( 'OpenID_Connect_Generic_', 'Hitobito_' );
 
-		if ( stripos( $class, $prefix ) !== 0 ) {
-			return;
+		if ( is_array( $prefix ) ) {
+			$matched = false;
+			foreach ( $prefix as $p ) {
+				if ( strncmp( $class, $p, strlen( $p ) ) === 0 ) {
+					$matched = true;
+					break;
+				}
+			}
+			if ( ! $matched ) {
+				return;
+			}
+		} else {
+			if ( strncmp( $class, $prefix, strlen( $prefix ) ) !== 0 ) {
+				return;
+			}
 		}
 
 		$filename = $class . '.php';
@@ -424,7 +437,11 @@ class OpenID_Connect_Generic {
 	}
 }
 
-OpenID_Connect_Generic::instance();
+// Defer instantiation until WordPress has fully loaded so core functions
+// like `get_option()` are available in all execution contexts.
+add_action( 'plugins_loaded', array( 'OpenID_Connect_Generic', 'instance' ) );
+
+// OpenID_Connect_Generic::instance();
 
 register_activation_hook( __FILE__, array( 'OpenID_Connect_Generic', 'activation' ) );
 register_deactivation_hook( __FILE__, array( 'OpenID_Connect_Generic', 'deactivation' ) );
