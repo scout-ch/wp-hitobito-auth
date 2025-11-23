@@ -16,9 +16,6 @@
  *
  * @package OpenID_Connect_Generic
  * @category  Settings
- * @author    Pfadi Laupen
- * @copyright 2025 Pfadi Laupen
- * @license   http://www.gnu.org/licenses/gpl-2.0.txt GPL-2.0+
  */
 class OpenID_Connect_Generic_Settings_Page {
 
@@ -91,7 +88,7 @@ class OpenID_Connect_Generic_Settings_Page {
 	 * @return void
 	 */
 	public static function register( OpenID_Connect_Generic_Option_Settings $settings, OpenID_Connect_Generic_Option_Logger $logger ) {
-		$settings_page = new self( $settings, $logger );
+		$settings_page = new static( $settings, $logger );  // Static instead of self for correct behaviour in child class
 
 		// Add our options page the the admin menu.
 		add_action( 'admin_menu', array( $settings_page, 'admin_menu' ) );
