@@ -3,9 +3,9 @@
 .devcontainer/
 .ide/
 
-./tools/local-env/wp/
-./tools/local-env/wp-content/themes/
-./tools/local-env/wp-content/debug.log
-./vendor/
+tools/local-env/wp/
+tools/local-env/wp-content/themes/
+tools/local-env/wp-content/debug.log
+vendor/
 node_modules/
-./grumphp.yml
+grumphp.yml
