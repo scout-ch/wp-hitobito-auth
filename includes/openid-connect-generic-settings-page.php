@@ -27,14 +27,14 @@ class OpenID_Connect_Generic_Settings_Page {
 	 *
 	 * @var OpenID_Connect_Generic_Option_Settings
 	 */
-	private $settings;
+    protected $settings;
 
 	/**
 	 * Instance of the plugin logger.
 	 *
 	 * @var OpenID_Connect_Generic_Option_Logger
 	 */
-	private $logger;
+    protected $logger;
 
 	/**
 	 * The controlled list of settings & associated defined during
@@ -42,21 +42,21 @@ class OpenID_Connect_Generic_Settings_Page {
 	 *
 	 * @var array
 	 */
-	private $settings_fields = array();
+    protected $settings_fields = array();
 
 	/**
 	 * Options page slug.
 	 *
 	 * @var string
 	 */
-	private $options_page_name = 'openid-connect-generic-settings';
+    protected $options_page_name = 'openid-connect-generic-settings';
 
 	/**
 	 * Options page settings group name.
 	 *
 	 * @var string
 	 */
-	private $settings_field_group;
+	protected $settings_field_group;
 
 	/**
 	 * Settings page class constructor.
@@ -199,7 +199,7 @@ class OpenID_Connect_Generic_Settings_Page {
 	 *
 	 * @return array
 	 */
-	private function get_settings_fields() {
+	protected function get_settings_fields() {
 
 		/**
 		 * Simple settings fields have:
