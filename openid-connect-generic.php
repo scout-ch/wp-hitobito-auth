@@ -374,7 +374,7 @@ class OpenID_Connect_Generic {
 		 */
 		spl_autoload_register( array( 'OpenID_Connect_Generic', 'autoload' ) );
 
-		$settings = new OpenID_Connect_Generic_Option_Settings(
+		$settings = new Hitobito_Option_Settings(
 			// Default settings values.
 			array(
 				// OAuth client settings.
