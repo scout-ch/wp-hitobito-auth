@@ -1,11 +1,9 @@
 .vs/
 .vscode/
-.devcontainer/
 .ide/
 
-tools/local-env/wp/
-tools/local-env/wp-content/themes/
-tools/local-env/wp-content/debug.log
+# Devcontainer stuff
+tools/local-env/*
 vendor/
 node_modules/
 grumphp.yml
