@@ -18,9 +18,9 @@
  * Version:           1.0.0
  * Requires at least: 6.8.3
  * Requires PHP:      7.4
- * Author:            Swiss Guide and Scout Movement
- * Author URI:        https://pfadi.swiss
- * Text Domain:       daggerhart-openid-connect-generic
+ * Author:            Pfadi Laupen
+ * Author URI:        https://codeberg.org/pfadilaupen/wordpress-hitobito-login
+ * Text Domain:       wordpress-hitobito-login
  * Domain Path:       /languages
  * License:           GPL-2.0+
  * License URI:       http://www.gnu.org/licenses/gpl-2.0.txt
