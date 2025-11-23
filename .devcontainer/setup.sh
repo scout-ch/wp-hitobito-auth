@@ -10,7 +10,7 @@ else
 	SITE_HOST="https://${CODESPACE_NAME}-8080.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}"
 fi
 
-PLUGIN_DIR=/workspaces/openid-connect-generic
+PLUGIN_DIR=/workspaces/wordpress-hitobito-login
 
 # Attempt to make ipv4 traffic have a higher priority than ipv6.
 sudo sh -c "echo 'precedence ::ffff:0:0/96 100' >> /etc/gai.conf"
