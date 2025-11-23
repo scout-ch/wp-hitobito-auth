@@ -7,5 +7,5 @@
 ./tools/local-env/wp-content/themes/
 ./tools/local-env/wp-content/debug.log
 ./vendor/
-./node_modules/
+node_modules/
 ./grumphp.yml
