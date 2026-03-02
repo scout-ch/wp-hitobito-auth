@@ -51,6 +51,7 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
         'endpoint_userinfo',
         'endpoint_token',
         'endpoint_end_session',
+        'endpoint_jwks',
         
         // Advanced authentication settings
         'acr_values',

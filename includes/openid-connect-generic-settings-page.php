@@ -279,6 +279,14 @@ class OpenID_Connect_Generic_Settings_Page {
 				'disabled'    => defined( 'OIDC_ENDPOINT_LOGOUT_URL' ),
 				'section'     => 'client_settings',
 			),
+			'endpoint_jwks'    => array(
+				'title'       => __( 'JWKS Endpoint URL', 'daggerhart-openid-connect-generic' ),
+				'description' => __( 'JSON Web Key Set (JWKS) endpoint for JWT signature validation. Required for cryptographic token verification.', 'daggerhart-openid-connect-generic' ),
+				'example'     => 'https://example.com/oauth2/jwks',
+				'type'        => 'text',
+				'disabled'    => defined( 'OIDC_ENDPOINT_JWKS_URL' ),
+				'section'     => 'client_settings',
+			),
 			'acr_values'    => array(
 				'title'       => __( 'ACR values', 'daggerhart-openid-connect-generic' ),
 				'description' => __( 'Use a specific defined authentication contract from the IDP - optional.', 'daggerhart-openid-connect-generic' ),

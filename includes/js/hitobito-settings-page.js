@@ -97,6 +97,7 @@
 				'endpoint_userinfo',
 				'endpoint_token',
 				'endpoint_end_session',
+				'endpoint_jwks',
 				
 				// Advanced authentication
 				'acr_values',
@@ -175,6 +176,7 @@
 	// Expose for testing
 	window.HitobitoSettingsPage = HitobitoSettingsPage;
 })();
+
 
 
 
