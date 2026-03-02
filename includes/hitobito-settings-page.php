@@ -285,22 +285,10 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
     protected function get_settings_fields() {
         $original_fields = parent::get_settings_fields();
 
-        // Determine simple-settings mode (defaults to true = simple view).
-        $saved_options           = get_option( $this->settings->get_option_name(), array() );
-        $simple_settings_enabled = isset( $saved_options['simple_settings'] ) ? boolval( $saved_options['simple_settings'] ) : true;
-
-        // Hide advanced Connection-tab fields in simple mode.
-        // Users / Authorization / Logging tabs are never touched by this toggle.
-        if ( $simple_settings_enabled ) {
-            foreach ( $this->advanced_settings as $setting ) {
-                if ( isset( $original_fields[ $setting ] )
-                    && isset( $original_fields[ $setting ]['section'] )
-                    && 'client_settings' === $original_fields[ $setting ]['section']
-                ) {
-                    $original_fields[ $setting ]['hidden'] = true;
-                }
-            }
-        }
+        // ← Hitobito: Field visibility is now controlled entirely by JavaScript
+        // No server-side hiding based on simple_settings value
+        // JavaScript will show/hide fields instantly when toggle is clicked
+        // This allows immediate UI response without requiring a save
 
         // Always-hidden upstream fields replaced by our own equivalents.
         foreach ( array( 'nickname_key', 'identify_with_username', 'email_format', 'displayname_format', 'enable_logging', 'link_existing_users' ) as $key ) {
@@ -336,8 +324,7 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
                 'custom_placeholder' => __( 'https://example.com/', 'daggerhart-openid-connect-generic' ),
                 'disabled'           => defined( 'OIDC_ENDPOINT_URL' ),
                 'section'            => 'client_settings',
-                // Hidden in advanced mode (individual endpoint_* fields shown instead).
-                'hidden'             => ! $simple_settings_enabled,
+                // Visibility controlled by JavaScript based on toggle state
             ),
 
             // Users tab

@@ -189,7 +189,7 @@
     "node.js.selected.package.stylelint": "C:\\Users\\sfl\\Documents\\Projects\\wordpress-hitobito-login\\node_modules\\stylelint",
     "node.js.selected.package.tslint": "(autodetect)",
     "nodejs_package_manager_path": "npm",
-    "settings.editor.selected.configurable": "com.github.copilot.settings.chat.ChatConfigurable",
+    "settings.editor.selected.configurable": "preferences.pluginManager",
     "vue.rearranger.settings.migration": "true"
   }
 }]]></component>
@@ -256,7 +256,7 @@
       <workItem from="1772294166357" duration="886000" />
       <workItem from="1772295438282" duration="102000" />
       <workItem from="1772295745820" duration="49138000" />
-      <workItem from="1772438747450" duration="17813000" />
+      <workItem from="1772438747450" duration="18407000" />
     </task>
     <servers />
   </component>
