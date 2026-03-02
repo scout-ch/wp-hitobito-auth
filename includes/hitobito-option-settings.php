@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Admin settings page class.
+ * Plugin options handling class.
  *
  * @package   MiData Auth
  * @category  Settings
@@ -9,35 +9,141 @@
  * @license   http://www.gnu.org/licenses/gpl-2.0.txt GPL-2.0+
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
- * Hitobito options handling class.
+ * Hitobito_Option_Settings class.
  *
- * This class extends the base OpenID_Connect_Generic_Option_Settings
- * and overrides the option name so Hitobito can store settings in its
- * own option row.
+ * Stores settings in its own option row ('hitobito_settings'). Defaults are
+ * grouped by settings tab in get_tab_defaults().
  */
 class Hitobito_Option_Settings extends OpenID_Connect_Generic_Option_Settings {
 
-    /**
-     * Override the option name so this subclass stores data separately.
-     */
-    const OPTION_NAME = 'hitobito_settings';
+	/**
+	 * Override the option name so Hitobito stores data separately from upstream.
+	 */
+	const OPTION_NAME = 'hitobito_settings';
 
-    /**
-     * Constructor: provide additional default settings for Hitobito.
-     *
-     * @param array<mixed> $default_settings  Optional extra defaults to merge.
-     * @param bool         $granular_defaults Pass through to parent.
-     */
-    public function __construct( $default_settings = array(), $granular_defaults = true ) {
-        $hitobito_defaults = array(
-            // Example test variable exposed in the admin UI.
-            'testvariable' => 'test-default',
-        );
+	/**
+	 * The full merged defaults, kept for get_defaults().
+	 *
+	 * @var array<string,mixed>
+	 */
+	protected $hitobito_defaults = array();
 
-        // Merge provided defaults so callers can override defaults if needed.
-        $defaults = array_replace_recursive( $hitobito_defaults, $default_settings );
+	/**
+	 * Constructor. $extra_defaults override the per-tab defaults.
+	 *
+	 * @param array<string,mixed> $extra_defaults  Optional caller-level overrides.
+	 * @param bool                $granular_defaults Pass through to parent.
+	 */
+	public function __construct( $extra_defaults = array(), $granular_defaults = true ) {
+		$defaults = array_merge( self::get_tab_defaults(), $extra_defaults );
 
-        parent::__construct( $defaults, $granular_defaults );
-    }
+		$this->hitobito_defaults = $defaults;
+
+		add_filter( 'pre_update_option_' . static::OPTION_NAME, array( $this, 'preserve_hidden_fields' ), 10, 2 );
+
+		parent::__construct( $defaults, $granular_defaults );
+	}
+
+	/**
+	 * Return all default settings, grouped by settings tab.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function get_tab_defaults() {
+		return array(
+
+			// ── Connection tab ────────────────────────────────────────────────
+			// Fields hidden in "simple settings" mode are marked (advanced).
+			'endpoint_url'           => 'pbs_prod',                                              // Hitobito URL dropdown (simple mode)
+			'login_type'             => defined( 'OIDC_LOGIN_TYPE' )            ? OIDC_LOGIN_TYPE            : 'button',
+			'client_id'              => defined( 'OIDC_CLIENT_ID' )             ? OIDC_CLIENT_ID             : '',
+			'client_secret'          => defined( 'OIDC_CLIENT_SECRET' )         ? OIDC_CLIENT_SECRET         : '',
+			'scope'                  => defined( 'OIDC_CLIENT_SCOPE' )           ? OIDC_CLIENT_SCOPE          : 'with_roles', // with_roles delivers nickname + roles[]
+			'endpoint_login'         => defined( 'OIDC_ENDPOINT_LOGIN_URL' )    ? OIDC_ENDPOINT_LOGIN_URL    : '',           // (advanced)
+			'endpoint_userinfo'      => defined( 'OIDC_ENDPOINT_USERINFO_URL' ) ? OIDC_ENDPOINT_USERINFO_URL : '',           // (advanced)
+			'endpoint_token'         => defined( 'OIDC_ENDPOINT_TOKEN_URL' )    ? OIDC_ENDPOINT_TOKEN_URL    : '',           // (advanced)
+			'endpoint_end_session'   => defined( 'OIDC_ENDPOINT_LOGOUT_URL' )   ? OIDC_ENDPOINT_LOGOUT_URL   : '',           // (advanced)
+			'acr_values'             => defined( 'OIDC_ACR_VALUES' )            ? OIDC_ACR_VALUES            : '',           // (advanced)
+			'no_sslverify'           => 0,                                                       // (advanced)
+			'http_request_timeout'   => 5,                                                       // (advanced)
+			'alternate_redirect_uri' => 0,                                                       // (advanced)
+			'state_time_limit'       => 180,                                                     // (advanced)
+			'token_refresh_enable'   => 1,                                                       // (advanced)
+			'identity_key'           => 'sub',      // Hitobito userinfo returns "sub"           // (advanced)
+			'nickname_key'           => 'nickname', // Upstream fallback; never shown in UI      // (hidden always)
+			'identify_with_username' => false,      // Superseded by username_format             // (hidden always)
+
+			// ── Users tab ─────────────────────────────────────────────────────
+			'link_existing_users'      => defined( 'OIDC_LINK_EXISTING_USERS' )      ? intval( OIDC_LINK_EXISTING_USERS )      : 0,
+			'create_if_does_not_exist' => defined( 'OIDC_CREATE_IF_DOES_NOT_EXIST' ) ? intval( OIDC_CREATE_IF_DOES_NOT_EXIST ) : 0,
+			'redirect_user_back'       => defined( 'OIDC_REDIRECT_USER_BACK' )       ? intval( OIDC_REDIRECT_USER_BACK )       : 0,
+			'redirect_on_logout'       => defined( 'OIDC_REDIRECT_ON_LOGOUT' )       ? intval( OIDC_REDIRECT_ON_LOGOUT )       : 1,
+			// User field format strings — {placeholder} values from Hitobito userinfo claim.
+			// Pipe-separated alternatives: first non-empty result wins.
+			'username_format'           => 'Midata-{id}',
+			'firstname_format'          => '{first_name}',
+			'lastname_format'           => '{last_name}',
+			'nickname_format'           => '{nickname}',
+			'displayname_format'        => '{first_name} {last_name}',
+			'email_format'              => '{email}',
+			// Whether each field is updated on every login (1 = yes, 0 = creation only).
+			// Username has no toggle — it is never updated regardless.
+			'firstname_format_update'   => 1,
+			'lastname_format_update'    => 1,
+			'nickname_format_update'    => 1,
+			'displayname_format_update' => 1,
+			'email_format_update'       => 1,
+
+			// ── Authorization tab ─────────────────────────────────────────────
+			'enforce_privacy' => defined( 'OIDC_ENFORCE_PRIVACY' ) ? intval( OIDC_ENFORCE_PRIVACY ) : 0,
+
+			// ── Logging tab ───────────────────────────────────────────────────────────────────────
+			// log_level: 0 = off, 1 = basic (hitobito events), 2 = verbose (all endpoint calls).
+			// enable_logging is kept for upstream compatibility and synced from log_level on save.
+			'log_level'      => 0,
+			'enable_logging' => defined( 'OIDC_ENABLE_LOGGING' ) ? intval( OIDC_ENABLE_LOGGING ) : 0,
+			'log_limit'      => defined( 'OIDC_LOG_LIMIT' )      ? intval( OIDC_LOG_LIMIT )      : 1000,
+
+		);
+	}
+
+	/**
+	 * Full merged defaults. Used by sanitize_settings() to recover settings
+	 * wiped by an earlier save in simple mode.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function get_defaults() {
+		return $this->hitobito_defaults;
+	}
+
+	/**
+	 * Keep advanced settings hidden by simple mode from being wiped on save.
+	 *
+	 * @param array<mixed> $new_value Incoming values being saved.
+	 * @param array<mixed> $old_value Previously stored option values.
+	 *
+	 * @return array<mixed>
+	 */
+	public function preserve_hidden_fields( $new_value, $old_value ) {
+		if ( ! is_array( $new_value ) ) {
+			$new_value = array();
+		}
+		if ( ! is_array( $old_value ) ) {
+			return $new_value;
+		}
+
+		foreach ( $old_value as $key => $value ) {
+			if ( ! array_key_exists( $key, $new_value ) ) {
+				$new_value[ $key ] = $value;
+			}
+		}
+
+		return $new_value;
+	}
 }

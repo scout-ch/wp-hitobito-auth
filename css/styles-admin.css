@@ -30,3 +30,172 @@
 #logger-table .col-details label {
 	font-weight: bold;
 }
+
+/* ── Hitobito structured log cards ─────────────────────────────────────── */
+.hitobito-log-card { font-family: monospace; font-size: 13px; line-height: 1.6; }
+.hitobito-log-card .hlc-headline { font-size: 14px; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+.hitobito-log-card .hlc-username { color: #1d2327; }
+.hitobito-log-card .hlc-id { color: #646970; font-size: 12px; }
+.hitobito-log-card table { border-collapse: collapse; width: 100%; }
+.hitobito-log-card table td { padding: 2px 8px 2px 0; vertical-align: top; }
+.hitobito-log-card table td:first-child { color: #646970; white-space: nowrap; width: 120px; }
+.hitobito-log-card .hlc-role-pill { display: inline-block; background: #e8f0fe; color: #1a56b0; border-radius: 3px; padding: 1px 6px; margin: 1px 2px; font-size: 12px; }
+.hitobito-log-card .hlc-role-pill.removed { background: #fce8e6; color: #c5221f; text-decoration: line-through; }
+.hitobito-log-card .hlc-role-pill.added   { background: #e6f4ea; color: #1e7e34; }
+.hitobito-log-card .hlc-badge-ok     { background: #e6f4ea; color: #1e7e34; border-radius: 3px; padding: 1px 7px; font-size: 12px; }
+.hitobito-log-card .hlc-badge-denied { background: #fce8e6; color: #c5221f; border-radius: 3px; padding: 1px 7px; font-size: 12px; }
+.hitobito-log-card .hlc-badge-new    { background: #e8f0fe; color: #1a56b0; border-radius: 3px; padding: 1px 7px; font-size: 12px; }
+.hitobito-log-card .hlc-badge-warn   { background: #fef9c3; color: #854d0e; border-radius: 3px; padding: 1px 7px; font-size: 12px; }
+.hitobito-log-card .hlc-arrow { color: #999; padding: 0 4px; }
+.hitobito-log-card .hlc-field-change td:first-child { color: #646970; min-width: 110px; }
+.hitobito-log-card .hlc-from { color: #c5221f; }
+.hitobito-log-card .hlc-to   { color: #1e7e34; }
+.hitobito-log-card .hlc-no-roles { color: #854d0e; font-style: italic; font-size: 12px; }
+.hitobito-log-card .hlc-roles-table { border-collapse: collapse; margin-top: 2px; table-layout: fixed; width: 100%; max-width: 560px; }
+.hitobito-log-card .hlc-roles-table td { padding: 2px 8px 2px 0; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hitobito-log-card .hlc-roles-table td:first-child  { width: 45%; color: inherit; }  /* Before */
+.hitobito-log-card .hlc-roles-table td:nth-child(2) { width: 110px; text-align: center; color: #646970; font-size: 11px; padding: 2px 4px; }  /* status */
+.hitobito-log-card .hlc-roles-table td:nth-child(3) { width: auto; color: inherit; }  /* After */
+.hitobito-log-card .hlc-col-header { color: #646970; font-size: 11px; padding-bottom: 4px; }
+.hitobito-log-card .hlc-empty { color: #bbb; font-size: 12px; }
+
+/* ── User Field Formatting group ────────────────────────────────────────── */
+.hitobito-format-group {
+    display: table;
+    border-collapse: collapse;
+    width: 100%;
+    max-width: 700px;
+}
+.hitobito-format-group .hfg-row       { display: table-row; }
+.hitobito-format-group .hfg-cell-label {
+    display: table-cell;
+    padding: 5px 12px 5px 0;
+    white-space: nowrap;
+    vertical-align: middle;
+    min-width: 110px;
+    width: 110px;
+    font-weight: 600;
+    font-size: 13px;
+}
+.hitobito-format-group .hfg-cell-input {
+    display: table-cell;
+    padding: 5px 16px 5px 0;
+    vertical-align: middle;
+}
+.hitobito-format-group .hfg-cell-input input[type="text"] {
+    width: 100%;
+    max-width: 340px;
+    min-width: 120px;
+    box-sizing: border-box;
+}
+.hitobito-format-group .hfg-cell-toggle {
+    display: table-cell;
+    padding: 5px 0 5px 4px;
+    vertical-align: middle;
+    text-align: center;
+    white-space: nowrap;
+    width: 110px;
+}
+.hitobito-format-group .hfg-header {
+    display: table-row;
+}
+.hitobito-format-group .hfg-header-empty {
+    display: table-cell;
+    padding-bottom: 4px;
+}
+.hitobito-format-group .hfg-header-label {
+    display: table-cell;
+    padding-bottom: 4px;
+    color: #646970;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+    white-space: nowrap;
+}
+.hitobito-format-group .hfg-never {
+    color: #bbb;
+    font-size: 11px;
+    font-style: italic;
+}
+
+/* ── Role Mappings table ─────────────────────────────────────────────────── */
+.hitobito-role-mappings-table {
+    width: 100%;
+    max-width: 900px;
+    table-layout: auto;
+}
+.hitobito-role-mappings-table th,
+.hitobito-role-mappings-table td {
+    padding: 6px 8px;
+    vertical-align: middle;
+}
+.hitobito-role-mappings-table th {
+    white-space: nowrap;
+    font-size: 12px;
+}
+/* Group ID column */
+.hitobito-role-mappings-table th:nth-child(1),
+.hitobito-role-mappings-table td:nth-child(1) { width: 14%; min-width: 80px; }
+/* Role class column */
+.hitobito-role-mappings-table th:nth-child(2),
+.hitobito-role-mappings-table td:nth-child(2) { width: 46%; min-width: 140px; }
+/* WP role dropdown */
+.hitobito-role-mappings-table th:nth-child(3),
+.hitobito-role-mappings-table td:nth-child(3) { width: 30%; min-width: 120px; }
+/* Actions */
+.hitobito-role-mappings-table th:nth-child(4),
+.hitobito-role-mappings-table td:nth-child(4) { width: 10%; min-width: 60px; white-space: nowrap; }
+
+.hitobito-role-mappings-table th small {
+    font-weight: normal;
+    color: #646970;
+}
+.hitobito-role-mappings-table td input[type="text"],
+.hitobito-role-mappings-table td select {
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 60px;
+}
+
+/* ── Role mapping field highlight states ────────────────────────────────── */
+.hitobito-field-danger {
+    border-color: #c5221f !important;
+    box-shadow: 0 0 0 1px #c5221f !important;
+    background-color: #fce8e6 !important;
+}
+.hitobito-field-warning {
+    border-color: #d97706 !important;
+    box-shadow: 0 0 0 1px #d97706 !important;
+    background-color: #fffbeb !important;
+}
+
+/* ── Warning banner ─────────────────────────────────────────────────────── */
+/* Extends the native WP .notice classes — no custom background/border needed */
+.hitobito-warning-banner {
+    margin-top: 12px;
+    margin-bottom: 16px;
+    background-color: #fffbeb !important;
+}
+.hitobito-warning-banner .hwb-title {
+    font-weight: 600;
+    color: #c5221f;
+}
+.hitobito-warning-banner ul {
+    margin: 4px 0 4px 18px;
+    padding: 0;
+}
+.hitobito-warning-banner li {
+    margin: 3px 0;
+}
+.hitobito-warning-banner li strong {
+    color: #c5221f;
+}
+
+/* ── Bypass accordion — sticky header ───────────────────────────────────── */
+.hitobito-bypass-table thead th {
+    position: sticky;
+    top: 0;
+    background: #fff;
+    z-index: 1;
+    box-shadow: 0 1px 0 #dcdcde;
+}

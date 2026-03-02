@@ -9,114 +9,811 @@
  * @license   http://www.gnu.org/licenses/gpl-2.0.txt GPL-2.0+
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+// ── Tab trait files ───────────────────────────────────────────────────────────
+// Each file contains one trait with the methods for that settings tab.
+require_once __DIR__ . '/hitobito-settings-page-connection.php';
+require_once __DIR__ . '/hitobito-settings-page-users.php';
+require_once __DIR__ . '/hitobito-settings-page-debug.php';
+
 /**
  * Hitobito_Settings_Page class.
  *
- * Admin settings page.
- * Changes the original OpenID Connect Generic Settings to fit Hitobito Login
- *
- * @package OpenID_Connect_Generic
- * @category  Settings
+ * Tabbed admin settings page for the Hitobito Auth plugin.
+ * Tab-specific logic lives in traits:
+ *   Hitobito_Settings_Page_Connection  — Connection tab (endpoint URL helpers, do_select_custom)
+ *   Hitobito_Settings_Page_Users       — Users tab (format group, role-mappings table)
+ *   Hitobito_Settings_Page_Debug       — Role Debug tab
  */
 class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
 
-    /**
-	 * Get the plugin settings fields definition.
-	 *
-	 * @return array
-	 */
-    protected function get_settings_fields() {
+    use Hitobito_Settings_Page_Connection;
+    use Hitobito_Settings_Page_Users;
+    use Hitobito_Settings_Page_Debug;
 
-        /**
-         * Simple settings fields have:
-         *
-         * - title
-         * - description
-         * - type ( checkbox | text | select )
-         * - section - settings/option page section ( client_settings | authorization_settings )
-         * - example (optional example will appear beneath description and be wrapped in <code>)
-         */
-        // Get all original settings
+    // ── Properties ────────────────────────────────────────────────────────────
+
+    /**
+     * Connection-tab fields hidden when "Simple settings" is on.
+     * Users / Authorization / Logging tabs are NEVER affected by this toggle.
+     *
+     * @var array<string>
+     */
+    protected $advanced_settings = array(
+        'login_type',
+        'endpoint_login',
+        'endpoint_userinfo',
+        'endpoint_token',
+        'endpoint_end_session',
+        'acr_values',
+        'identity_key',
+        'no_sslverify',
+        'http_request_timeout',
+        'alternate_redirect_uri',
+        'state_time_limit',
+        'token_refresh_enable',
+    );
+
+    /**
+     * Map of selectable endpoint URL identifiers to their base URLs.
+     * Used by Hitobito_Settings_Page_Connection trait.
+     *
+     * @var array<string,string>
+     */
+    protected $endpoint_url_base_map = array(
+        'pbs_prod'   => 'https://db.scout.ch/',
+        'pbs_test'   => 'https://pbs.puzzle.ch/',
+        'jubla_prod' => 'https://db.jubla.ch/',
+        'jubla_test' => 'https://jubla.puzzle.ch/',
+    );
+
+    /**
+     * Relative suffixes appended to the base URL per endpoint.
+     * Used by Hitobito_Settings_Page_Connection trait.
+     *
+     * @var array<string,string>
+     */
+    protected $endpoint_suffix_map = array(
+        'endpoint_login'    => 'oauth/authorize',
+        'endpoint_userinfo' => 'oauth/userinfo',
+        'endpoint_token'    => 'oauth/token',
+    );
+
+    // ── Field definitions ──────────────────────────────────────────────────────
+
+    /**
+     * Build the full settings-field definition array.
+     *
+     * @return array<string,array<string,mixed>>
+     */
+    protected function get_settings_fields() {
         $original_fields = parent::get_settings_fields();
 
-        // Determine whether we're in "simple settings" mode. Default to true
-        // (simple view) if the option is not present yet.
-        $saved_options = get_option( $this->settings->get_option_name(), array() );
-        $simple_settings_enabled = true;
-        if ( isset( $saved_options['simple_settings'] ) ) {
-            $simple_settings_enabled = boolval( $saved_options['simple_settings'] );
-        }
+        // Determine simple-settings mode (defaults to true = simple view).
+        $saved_options           = get_option( $this->settings->get_option_name(), array() );
+        $simple_settings_enabled = isset( $saved_options['simple_settings'] ) ? boolval( $saved_options['simple_settings'] ) : true;
 
-        // When simple settings are enabled, remove advanced fields to present
-        // a reduced settings UI for Hitobito Login. When disabled (unchecked),
-        // reveal all original settings.
+        // Hide advanced Connection-tab fields in simple mode.
+        // Users / Authorization / Logging tabs are never touched by this toggle.
         if ( $simple_settings_enabled ) {
-            // Define all settings to remove in simple mode
-            $remove_settings = array(
-                'login_type',
-                'endpoint_userinfo',
-                'endpoint_token',
-                'endpoint_end_session',
-                'acr_values',
-                'identity_key',
-                'no_sslverify',
-                'http_request_timeout',
-                'enforce_privacy',
-                'alternate_redirect_uri',
-                'nickname_key',
-                'email_format',
-                'displayname_format',
-                'identify_with_username',
-                'state_time_limit',
-                'token_refresh_enable',
-                'link_existing_users',
-                'redirect_user_back',
-                'redirect_on_logout',
-            );
-
-            // Remove all settings from remove settings list
-            foreach ( $remove_settings as $setting ) {
-                unset( $original_fields[ $setting ] );
+            foreach ( $this->advanced_settings as $setting ) {
+                if ( isset( $original_fields[ $setting ] )
+                    && isset( $original_fields[ $setting ]['section'] )
+                    && 'client_settings' === $original_fields[ $setting ]['section']
+                ) {
+                    $original_fields[ $setting ]['hidden'] = true;
+                }
             }
         }
 
-        // Alter original settings
-        // $original_fields['setting']['property'] = ..
+        // Always-hidden upstream fields replaced by our own equivalents.
+        foreach ( array( 'nickname_key', 'identify_with_username', 'email_format', 'displayname_format', 'enable_logging', 'link_existing_users' ) as $key ) {
+            if ( isset( $original_fields[ $key ] ) ) {
+                $original_fields[ $key ]['hidden'] = true;
+            }
+        }
 
-        // Add Hitobito settings. We place our custom fields first so they
-        // appear at the top of the settings page.
+        // Shared hint shown once below the user-format group.
+        $claim_hint = implode( '<br>', array(
+            __( '<strong>Placeholders:</strong> <code>{id}</code> <code>{sub}</code> (same value) <code>{email}</code> <code>{first_name}</code> <code>{last_name}</code> <code>{nickname}</code> <code>{primary_group_id}</code> <code>{language}</code>', 'daggerhart-openid-connect-generic' ),
+            __( '<strong>Fallback with <code>|</code>:</strong> Separate alternatives with a pipe — the first one that produces a non-empty result is used.<br>Example: <code>{nickname}|{first_name} {last_name}</code> → uses nickname if set, otherwise falls back to first + last name.', 'daggerhart-openid-connect-generic' ),
+        ) );
+
+        // ── Hitobito-specific fields ──────────────────────────────────────────
         $new_fields = array(
+
+            // Connection tab
             'simple_settings' => array(
                 'title'       => __( 'Simple settings', 'daggerhart-openid-connect-generic' ),
                 'description' => __( 'Show only the simplified Hitobito settings. Uncheck to reveal all plugin settings.', 'daggerhart-openid-connect-generic' ),
                 'type'        => 'checkbox',
                 'section'     => 'client_settings',
             ),
-            'test_setting' => array(
-                'title'       => __( 'Test Setting', 'daggerhart-openid-connect-generic' ),
-                'description' => __( 'This is a test setting', 'daggerhart-openid-connect-generic' ),
-                'type'        => 'number',
-                //'disabled'    => defined( 'OIDC_LOG_LIMIT' ),
-                'section'     => 'client_settings',
+            'endpoint_url' => array(
+                'title'              => __( 'Hitobito URL', 'daggerhart-openid-connect-generic' ),
+                'description'        => __( 'For testing please use: XXX.puzzle.ch/ and for production please use e.g. db.scout.ch', 'daggerhart-openid-connect-generic' ),
+                'type'               => 'select_custom',
+                'options'            => $this->get_endpoint_url_field_choices(),
+                'custom_key'         => 'endpoint_url_custom',
+                'custom_value'       => 'custom',
+                'custom_label'       => __( 'Custom URL', 'daggerhart-openid-connect-generic' ),
+                'custom_placeholder' => __( 'https://example.com/', 'daggerhart-openid-connect-generic' ),
+                'disabled'           => defined( 'OIDC_ENDPOINT_URL' ),
+                'section'            => 'client_settings',
+                // Hidden in advanced mode (individual endpoint_* fields shown instead).
+                'hidden'             => ! $simple_settings_enabled,
+            ),
+
+            // Users tab
+            'hitobito_role_mappings' => array(
+                'title'       => __( 'Role mappings', 'daggerhart-openid-connect-generic' ),
+                'description' => __( 'Match Hitobito group IDs and role classes to WordPress roles. Multiple group IDs or role classes can be entered as comma-separated values (e.g. <code>1558, 1559</code> or <code>Group::Pfadi::Einheitsleitung, Group::Pfadi::Mitleitung</code>). Use <code>*</code> as a wildcard. Order matters – the first matching rule wins.', 'daggerhart-openid-connect-generic' ),
+                'type'        => 'role_mappings',
+                'section'     => 'user_settings',
+            ),
+            'user_format_group' => array(
+                'title'       => __( 'User Field Formatting', 'daggerhart-openid-connect-generic' ),
+                'description' => $claim_hint,
+                'type'        => 'user_format_group',
+                'section'     => 'user_settings',
+                'fields'      => array(
+                    'username_format'    => __( 'Username',     'daggerhart-openid-connect-generic' ),
+                    'firstname_format'   => __( 'First Name',   'daggerhart-openid-connect-generic' ),
+                    'lastname_format'    => __( 'Last Name',    'daggerhart-openid-connect-generic' ),
+                    'nickname_format'    => __( 'Nickname',     'daggerhart-openid-connect-generic' ),
+                    'displayname_format' => __( 'Display Name', 'daggerhart-openid-connect-generic' ),
+                    'email_format'       => __( 'Email',        'daggerhart-openid-connect-generic' ),
+                ),
+            ),
+            'role_mapping_bypass_users' => array(
+                'title'       => __( 'Role Mapping Bypass', 'daggerhart-openid-connect-generic' ),
+                'description' => __( 'Users selected here are <strong>excluded from automatic role mapping</strong> on every login. Their WordPress roles are left exactly as-is and must be managed manually by an administrator. This is intended for site admins and other privileged accounts that should not be overwritten by Hitobito group/role mappings.<br>Profile fields (name, email, …) are still updated normally from Hitobito data.', 'daggerhart-openid-connect-generic' ),
+                'type'        => 'bypass_users',
+                'section'     => 'user_settings',
+            ),
+            'user_identity_manager' => array(
+                'title'       => __( 'Link / Update Existing Users', 'daggerhart-openid-connect-generic' ),
+                'description' => __( 'Manually link a WordPress account to a specific Hitobito person by entering their Hitobito ID. On the next login that person will be recognised as this WordPress account and their Hitobito data will be applied to it. Leave the field empty and save to remove a link.', 'daggerhart-openid-connect-generic' ),
+                'type'        => 'user_identity_manager',
+                'section'     => 'user_settings',
+            ),
+
+            // Logging tab
+            'log_level' => array(
+                'title'       => __( 'Logging Level', 'daggerhart-openid-connect-generic' ),
+                'description' => __( '<strong>Off</strong> — nothing is ever written to the database.<br><strong>Basic</strong> — one structured entry per login: who logged in, which roles were assigned or changed, which profile fields were updated.<br><strong>Verbose</strong> — everything: all OAuth endpoint calls, full token and claim strings (for debugging).', 'daggerhart-openid-connect-generic' ),
+                'type'        => 'select',
+                'options'     => array(
+                    '0' => __( 'Off',     'daggerhart-openid-connect-generic' ),
+                    '1' => __( 'Basic',   'daggerhart-openid-connect-generic' ),
+                    '2' => __( 'Verbose', 'daggerhart-openid-connect-generic' ),
+                ),
+                'section'     => 'log_settings',
             ),
         );
 
-        // Concat new and original settings (new ones first so toggle appears at top)
-        $new_fields = array_merge( $new_fields, $original_fields );
+        // Hide advanced Connection new_fields in simple mode.
+        foreach ( $this->advanced_settings as $setting ) {
+            if ( isset( $new_fields[ $setting ] ) ) {
+                $new_fields[ $setting ]['hidden'] = true;
+            }
+        }
 
-
-        return apply_filters( 'openid-connect-generic-settings-fields', $new_fields );
-
+        return apply_filters( 'openid-connect-generic-settings-fields', array_merge( $new_fields, $original_fields ) );
     }
 
-    public function admin_menu()
-    {
+    // ── Sanitization ──────────────────────────────────────────────────────────
+
+    /**
+     * @param array<string,mixed> $input Submitted settings.
+     * @return array<string,mixed>
+     */
+    public function sanitize_settings( $input ) {
+        $custom_endpoint_input = isset( $input['endpoint_url_custom'] )
+            ? sanitize_text_field( trim( $input['endpoint_url_custom'] ) )
+            : '';
+
+        $role_mapping_input = null;
+        if ( isset( $input['hitobito_role_mappings'] ) && is_array( $input['hitobito_role_mappings'] ) ) {
+            $role_mapping_input = $input['hitobito_role_mappings'];
+            unset( $input['hitobito_role_mappings'] );
+        }
+
+        $options        = parent::sanitize_settings( $input );
+        $current_values = $this->settings->get_values();
+        $simple_after   = ! empty( $options['simple_settings'] );
+
+        // ── Preserve user-format fields ───────────────────────────────────────
+        // These fields are rendered inside the 'user_format_group' pseudo-entry
+        // and are therefore NOT top-level keys in $this->settings_fields.
+        // parent::sanitize_settings() never sees them, so we copy them here
+        // explicitly — otherwise every save resets them to the defaults.
+        $format_keys = array(
+            // Format strings
+            'username_format',
+            'firstname_format',
+            'lastname_format',
+            'nickname_format',
+            'displayname_format',
+            'email_format',
+            // Update-on-login toggles (no toggle for username)
+            'firstname_format_update',
+            'lastname_format_update',
+            'nickname_format_update',
+            'displayname_format_update',
+            'email_format_update',
+        );
+        foreach ( $format_keys as $fk ) {
+            $is_toggle = substr( $fk, -7 ) === '_update';
+            if ( isset( $input[ $fk ] ) ) {
+                $options[ $fk ] = $is_toggle
+                    ? intval( $input[ $fk ] )
+                    : sanitize_text_field( trim( $input[ $fk ] ) );
+            } elseif ( isset( $current_values[ $fk ] ) ) {
+                $options[ $fk ] = $current_values[ $fk ];
+            }
+        }
+
+        // Sync log_level → enable_logging so the upstream logger and log-table
+        // visibility check ($this->settings->enable_logging) stay consistent.
+        if ( isset( $options['log_level'] ) ) {
+            $options['enable_logging'] = intval( $options['log_level'] ) > 0 ? 1 : 0;
+        }
+
+        if ( null !== $role_mapping_input ) {
+            $options['hitobito_role_mappings'] = $this->sanitize_role_mapping_entries( $role_mapping_input );
+        }
+
+        // ── Bypass users — write to wp_usermeta, not to the settings option ──
+        // The form submits bypass_user_ids_submitted=1 always, and
+        // bypass_user_ids[] only for checked rows.  We compare against every
+        // Hitobito-linked user and set/delete the meta accordingly.
+        if ( ! empty( $input['bypass_user_ids_submitted'] ) ) {
+            $checked_ids = isset( $input['bypass_user_ids'] ) && is_array( $input['bypass_user_ids'] )
+                ? array_map( 'intval', $input['bypass_user_ids'] )
+                : array();
+
+            $all_hitobito_users = get_users( array(
+                'meta_key' => 'openid-connect-generic-subject-identity',
+                'number'   => -1,
+                'fields'   => 'ids',
+            ) );
+
+            foreach ( $all_hitobito_users as $uid ) {
+                $uid = intval( $uid );
+                if ( in_array( $uid, $checked_ids, true ) ) {
+                    update_user_meta( $uid, 'hitobito_bypass_role_mapping', '1' );
+                } else {
+                    delete_user_meta( $uid, 'hitobito_bypass_role_mapping' );
+                }
+            }
+        }
+
+        // Remove the old settings-array key if it exists (migration).
+        unset( $options['role_mapping_bypass_users'] );
+
+        if ( isset( $options['endpoint_url'] ) && 'custom' === $options['endpoint_url'] ) {
+            $options['endpoint_url'] = $custom_endpoint_input;
+        }
+        if ( isset( $options['endpoint_url'] ) && ! $this->is_valid_endpoint_url_choice( $options['endpoint_url'] ) ) {
+            $options['endpoint_url'] = '';
+        }
+
+        if ( $simple_after ) {
+            foreach ( $this->advanced_settings as $field_key ) {
+                if ( ! isset( $input[ $field_key ] ) && isset( $current_values[ $field_key ] ) ) {
+                    $options[ $field_key ] = $current_values[ $field_key ];
+                }
+            }
+            $this->sync_endpoint_url_selection( $options, $current_values );
+            $this->apply_endpoint_url_mapping( $options );
+        } else {
+            if ( ! isset( $input['endpoint_url'] ) && isset( $current_values['endpoint_url'] ) ) {
+                $options['endpoint_url'] = $current_values['endpoint_url'];
+            }
+        }
+
+        return $options;
+    }
+
+    // ── WordPress admin hooks ─────────────────────────────────────────────────
+
+    /**
+     * @param string $section_slug Section identifier.
+     * @return bool
+     */
+    protected function section_has_visible_fields( $section_slug ) {
+        foreach ( $this->settings_fields as $field ) {
+            if ( $field['section'] === $section_slug && empty( $field['hidden'] ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Register settings, sections, and fields with WordPress.
+     *
+     * @return void
+     */
+    public function admin_init() {
+        register_setting(
+            $this->settings_field_group,
+            $this->settings->get_option_name(),
+            array( $this, 'sanitize_settings' )
+        );
+
+        $sections = array(
+            'client_settings'        => __( 'Client Settings',         'daggerhart-openid-connect-generic' ),
+            'user_settings'          => __( 'WordPress User Settings', 'daggerhart-openid-connect-generic' ),
+            'authorization_settings' => __( 'Authorization Settings',  'daggerhart-openid-connect-generic' ),
+            'log_settings'           => __( 'Log Settings',            'daggerhart-openid-connect-generic' ),
+        );
+
+        foreach ( $sections as $slug => $title ) {
+            if ( $this->section_has_visible_fields( $slug ) ) {
+                add_settings_section( $slug, $title, array( $this, $slug . '_description' ), $this->options_page_name );
+            }
+        }
+
+        // Field types that are not real scalar option keys.
+        $pseudo_types = array( 'user_format_group', 'role_mappings', 'bypass_users', 'user_identity_manager' );
+
+        $type_callback_map = array(
+            'checkbox'             => 'do_checkbox',
+            'select'               => 'do_select',
+            'select_custom'        => 'do_select_custom',
+            'user_format_group'    => 'do_user_format_group',
+            'role_mappings'        => 'do_role_mappings',
+            'bypass_users'         => 'do_bypass_users',
+            'user_identity_manager'=> 'do_user_identity_manager',
+            'text'                 => 'do_text_field',
+        );
+
+        // AJAX handler for per-user Hitobito ID saves.
+        add_action( 'wp_ajax_hitobito_save_user_identity', array( $this, 'ajax_save_user_identity' ) );
+
+        foreach ( $this->settings_fields as $key => $field ) {
+            if ( ! in_array( $field['type'], $pseudo_types, true ) ) {
+                if ( ! isset( $this->settings->{ $key } ) ) {
+                    $this->settings->{ $key } = null;
+                }
+            }
+
+            if ( ! empty( $field['hidden'] ) ) {
+                continue;
+            }
+
+            $callback = isset( $type_callback_map[ $field['type'] ] )
+                ? $type_callback_map[ $field['type'] ]
+                : 'do_text_field';
+
+            add_settings_field(
+                $key,
+                $field['title'],
+                array( $this, $callback ),
+                $this->options_page_name,
+                $field['section'],
+                $field
+            );
+        }
+    }
+
+    /**
+     * Register the settings page in the WordPress admin menu.
+     *
+     * @return void
+     */
+    public function admin_menu() {
         add_options_page(
-            __('Hitobito Auth - Settings', 'daggerhart-openid-connect-generic'),
-            __('Hitobito Auth', 'daggerhart-openid-connect-generic'),
+            __( 'Hitobito Auth - Settings', 'daggerhart-openid-connect-generic' ),
+            __( 'Hitobito Auth',            'daggerhart-openid-connect-generic' ),
             'manage_options',
             $this->options_page_name,
-            array($this, 'settings_page')
+            array( $this, 'settings_page' )
         );
+    }
+
+    // ── AJAX: per-user Hitobito ID management ─────────────────────────────────
+
+    /**
+     * AJAX handler: save or remove a Hitobito subject identity for a single user.
+     *
+     * POST params: nonce, user_id, hitobito_id (empty string = remove link).
+     *
+     * @return void  Sends JSON and exits.
+     */
+    public function ajax_save_user_identity() {
+        check_ajax_referer( 'hitobito_save_user_identity', 'nonce' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( __( 'Permission denied.', 'daggerhart-openid-connect-generic' ) );
+        }
+
+        $user_id     = intval( isset( $_POST['user_id'] )     ? $_POST['user_id']     : 0 );
+        $hitobito_id = sanitize_text_field( trim( isset( $_POST['hitobito_id'] ) ? $_POST['hitobito_id'] : '' ) );
+
+        if ( ! $user_id || ! get_user_by( 'id', $user_id ) ) {
+            wp_send_json_error( __( 'Invalid user.', 'daggerhart-openid-connect-generic' ) );
+        }
+
+        $meta_key = 'openid-connect-generic-subject-identity';
+
+        if ( '' === $hitobito_id ) {
+            delete_user_meta( $user_id, $meta_key );
+            wp_send_json_success( array( 'message' => __( 'Link removed.', 'daggerhart-openid-connect-generic' ) ) );
+        } else {
+            // Warn if another user already has this Hitobito ID.
+            $existing = get_users( array(
+                'meta_key'   => $meta_key,
+                'meta_value' => $hitobito_id,
+                'exclude'    => array( $user_id ),
+                'number'     => 1,
+                'fields'     => array( 'ID', 'user_login' ),
+            ) );
+            if ( ! empty( $existing ) ) {
+                wp_send_json_error( sprintf(
+                    /* translators: %s: username */
+                    __( 'Hitobito ID %s is already linked to user "%s". Remove that link first.', 'daggerhart-openid-connect-generic' ),
+                    esc_html( $hitobito_id ),
+                    esc_html( $existing[0]->user_login )
+                ) );
+            }
+
+            update_user_meta( $user_id, $meta_key, $hitobito_id );
+            wp_send_json_success( array( 'message' => __( 'Saved.', 'daggerhart-openid-connect-generic' ) ) );
+        }
+    }
+
+
+
+    /**
+     * Output the full tabbed settings page.
+     *
+     * @return void
+     */
+    public function settings_page() {
+        wp_enqueue_style(
+            'daggerhart-openid-connect-generic-admin',
+            plugin_dir_url( __DIR__ ) . 'css/styles-admin.css',
+            array(),
+            OpenID_Connect_Generic::VERSION,
+            'all'
+        );
+
+        $redirect_uri = admin_url( 'admin-ajax.php?action=openid-connect-authorize' );
+        if ( $this->settings->alternate_redirect_uri ) {
+            $redirect_uri = site_url( '/openid-connect-authorize' );
+        }
+
+        $nonce = wp_create_nonce( 'hitobito_debug_roles' );
+
+        $tabs = array(
+            'connection'    => __( 'Connection',    'daggerhart-openid-connect-generic' ),
+            'users'         => __( 'Users',         'daggerhart-openid-connect-generic' ),
+            'authorization' => __( 'Authorization', 'daggerhart-openid-connect-generic' ),
+            'logging'       => __( 'Logging',       'daggerhart-openid-connect-generic' ),
+            'debug'         => __( 'Role Debug',    'daggerhart-openid-connect-generic' ),
+        );
+
+        $section_map = array(
+            'connection'    => 'client_settings',
+            'users'         => 'user_settings',
+            'authorization' => 'authorization_settings',
+            'logging'       => 'log_settings',
+            'debug'         => null,
+        );
+        ?>
+        <div class="wrap">
+            <style>
+                #hitobito-settings-form .form-table th { padding-left: 16px; padding-right: 16px; }
+                #hitobito-settings-form .form-table td { padding-right: 16px; }
+                .hitobito-tab-panel > h2                    { padding-left: 16px; }
+                .hitobito-tab-panel .hitobito-format-group  { padding-left: 16px; }
+                #hitobito-settings-footer                   { padding-left: 16px; padding-right: 16px; }
+            </style>
+            <h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
+
+            <div id="hitobito-warning-banner"
+                 class="hitobito-warning-banner notice notice-warning is-dismissible"
+                 style="display:none;"
+                 role="alert"
+                 aria-live="polite">
+                <p>
+                    <strong class="hwb-title"><?php esc_html_e( 'Are you sure? The following role mapping settings may be risky:', 'daggerhart-openid-connect-generic' ); ?></strong>
+                </p>
+                <ul id="hitobito-warning-list"></ul>
+                <button type="button" class="notice-dismiss" id="hitobito-warning-close">
+                    <span class="screen-reader-text"><?php esc_html_e( 'Dismiss this notice.', 'daggerhart-openid-connect-generic' ); ?></span>
+                </button>
+            </div>
+
+            <nav class="nav-tab-wrapper wp-clearfix" id="hitobito-tab-nav">
+                <?php foreach ( $tabs as $id => $label ) : ?>
+                    <a href="#hitobito-tab-<?php echo esc_attr( $id ); ?>"
+                       class="nav-tab hitobito-tab-link"
+                       data-tab="<?php echo esc_attr( $id ); ?>">
+                        <?php echo esc_html( $label ); ?>
+                    </a>
+                <?php endforeach; ?>
+            </nav>
+
+            <form method="post" action="options.php" id="hitobito-settings-form">
+                <?php settings_fields( $this->settings_field_group ); ?>
+
+                <?php foreach ( $tabs as $id => $label ) : ?>
+                    <div id="hitobito-tab-<?php echo esc_attr( $id ); ?>"
+                         class="hitobito-tab-panel"
+                         style="display:none;">
+
+                        <?php if ( isset( $section_map[ $id ] ) && null !== $section_map[ $id ] ) : ?>
+                            <table class="form-table" role="presentation">
+                                <?php do_settings_fields( $this->options_page_name, $section_map[ $id ] ); ?>
+                            </table>
+                        <?php endif; ?>
+
+                        <?php if ( 'logging' === $id && $this->settings->enable_logging ) : ?>
+                            <h2><?php esc_html_e( 'Logs', 'daggerhart-openid-connect-generic' ); ?></h2>
+                            <div id="logger-table-wrapper">
+                                <?php echo $this->logger->get_logs_table(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- logger escapes all output internally ?>
+                            </div>
+                        <?php endif; ?>
+
+                        <?php if ( 'debug' === $id ) : ?>
+                            <?php $this->render_debug_tab_content( $nonce ); ?>
+                        <?php endif; ?>
+
+                    </div>
+                <?php endforeach; ?>
+
+                <div id="hitobito-settings-footer" style="padding-top:10px;border-top:1px solid #dcdcde;margin-top:20px;">
+                    <p class="description" style="margin-bottom:6px;">
+                        <strong><?php esc_html_e( 'Redirect URI', 'daggerhart-openid-connect-generic' ); ?></strong>
+                        <code><?php echo esc_url( $redirect_uri ); ?></code>
+                    </p>
+                    <p class="description" style="margin-bottom:12px;">
+                        <strong><?php esc_html_e( 'Login Button Shortcode', 'daggerhart-openid-connect-generic' ); ?></strong>
+                        <code>[openid_connect_generic_login_button]</code>
+                    </p>
+                    <div id="hitobito-submit-wrap">
+                        <?php submit_button(); ?>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <script>
+        (function () {
+            var panels      = document.querySelectorAll( '.hitobito-tab-panel' );
+            var links       = document.querySelectorAll( '.hitobito-tab-link' );
+            var footer      = document.getElementById( 'hitobito-settings-footer' );
+            var submitWrap  = document.getElementById( 'hitobito-submit-wrap' );
+            var STORAGE_KEY = 'hitobito_active_tab';
+
+            function activate( tabId ) {
+                panels.forEach( function ( p ) { p.style.display = 'none'; } );
+                links.forEach(  function ( l ) { l.classList.remove( 'nav-tab-active' ); } );
+
+                var panel = document.getElementById( 'hitobito-tab-' + tabId );
+                if ( panel ) { panel.style.display = ''; }
+
+                links.forEach( function ( l ) {
+                    if ( l.getAttribute( 'data-tab' ) === tabId ) { l.classList.add( 'nav-tab-active' ); }
+                } );
+
+                var isDebug = ( tabId === 'debug' );
+                if ( submitWrap ) { submitWrap.style.display = isDebug ? 'none' : ''; }
+                if ( footer )     { footer.style.display     = isDebug ? 'none' : ''; }
+
+                try { sessionStorage.setItem( STORAGE_KEY, tabId ); } catch ( e ) {}
+            }
+
+            links.forEach( function ( link ) {
+                link.addEventListener( 'click', function ( e ) {
+                    e.preventDefault();
+                    activate( link.getAttribute( 'data-tab' ) );
+                } );
+            } );
+
+            var saved = '';
+            try { saved = sessionStorage.getItem( STORAGE_KEY ) || ''; } catch ( e ) {}
+            activate( saved || ( links.length ? links[0].getAttribute( 'data-tab' ) : '' ) );
+        } )();
+        </script>
+        <script>
+        (function () {
+            /* ── Role mapping field warnings ─────────────────────────────────── */
+            var banner     = document.getElementById( 'hitobito-warning-banner' );
+            var bannerList = document.getElementById( 'hitobito-warning-list' );
+            var closeBtn   = document.getElementById( 'hitobito-warning-close' );
+            var dismissed  = false;
+
+            if ( ! banner || ! bannerList ) { return; }
+
+            if ( closeBtn ) {
+                closeBtn.addEventListener( 'click', function () {
+                    dismissed = true;
+                    banner.style.display = 'none';
+                } );
+            }
+
+            /** Split a comma-separated field value into trimmed, non-empty tokens. */
+            function tokenize( value ) {
+                return value.split( ',' )
+                    .map( function ( t ) { return t.trim(); } )
+                    .filter( function ( t ) { return t !== ''; } );
+            }
+
+            /* ── Per-field classifiers ───────────────────────────────────────── */
+            function classifyGroup( input ) {
+                var hasStar = tokenize( input.value ).some( function ( t ) { return t === '*'; } );
+                input.classList.toggle( 'hitobito-field-danger',  hasStar );
+                input.classList.toggle( 'hitobito-field-warning', false );
+            }
+
+            function classifyRoleClass( input ) {
+                var tokens       = tokenize( input.value );
+                var hasPureStar  = tokens.some( function ( t ) { return t === '*'; } );
+                var hasWildPart  = ! hasPureStar && tokens.some( function ( t ) { return t.indexOf( '*' ) !== -1; } );
+                input.classList.toggle( 'hitobito-field-danger',  hasPureStar );
+                input.classList.toggle( 'hitobito-field-warning', hasWildPart );
+            }
+
+            function classifyWpRole( select ) {
+                // Checks the slug (option value), not the translated display name —
+                // so this is language-independent regardless of WordPress locale.
+                var isAdmin = select.value === 'administrator';
+                select.classList.toggle( 'hitobito-field-danger',  isAdmin );
+                select.classList.toggle( 'hitobito-field-warning', false );
+            }
+
+            /**
+             * Classify all three fields in a mapping row. Uses cells() by DOM
+             * index rather than td:nth-child(), which misbehaves on detached rows.
+             */
+            function classifyRow( row ) {
+                var cells = row.cells; // HTMLCollection of <td> elements in this row
+                if ( ! cells ) { return; }
+
+                // col 0 → Group ID
+                if ( cells[0] ) {
+                    var g = cells[0].querySelector( 'input[type="text"]' );
+                    if ( g ) { classifyGroup( g ); }
+                }
+                // col 1 → Role class
+                if ( cells[1] ) {
+                    var r = cells[1].querySelector( 'input[type="text"]' );
+                    if ( r ) { classifyRoleClass( r ); }
+                }
+                // col 2 → WP role dropdown
+                if ( cells[2] ) {
+                    var s = cells[2].querySelector( 'select' );
+                    if ( s ) { classifyWpRole( s ); }
+                }
+            }
+
+            /* ── Banner content builder ──────────────────────────────────────── */
+            function collectWarnings() {
+                var warnings = [];
+                var mappingBody = document.getElementById( 'hitobito-role-mappings-body' );
+                if ( ! mappingBody ) { return warnings; }
+
+                var rows = mappingBody.rows; // HTMLCollection — live, no querySelectorAll needed
+                for ( var n = 0; n < rows.length; n++ ) {
+                    var row   = rows[ n ];
+                    var cells = row.cells;
+                    var num   = n + 1;
+
+                    if ( cells[0] ) {
+                        var g  = cells[0].querySelector( 'input[type="text"]' );
+                        if ( g ) {
+                            var gt = tokenize( g.value );
+                            if ( gt.some( function ( t ) { return t === '*'; } ) ) {
+                                warnings.push( 'Mapping #' + num + ': Group ID is <strong>*</strong> &mdash; applies to <strong>all Hitobito groups</strong>.' );
+                            }
+                        }
+                    }
+
+                    if ( cells[1] ) {
+                        var r  = cells[1].querySelector( 'input[type="text"]' );
+                        if ( r ) {
+                            var rt = tokenize( r.value );
+                            if ( rt.some( function ( t ) { return t === '*'; } ) ) {
+                                warnings.push( 'Mapping #' + num + ': Role class is <strong>*</strong> &mdash; matches <strong>any Hitobito role</strong>.' );
+                            } else if ( rt.some( function ( t ) { return t.indexOf( '*' ) !== -1; } ) ) {
+                                warnings.push( 'Mapping #' + num + ': Role class contains a wildcard &mdash; matches <strong>multiple role types</strong>.' );
+                            }
+                        }
+                    }
+
+                    if ( cells[2] ) {
+                        var s  = cells[2].querySelector( 'select' );
+                        if ( s && s.value === 'administrator' ) {
+                            warnings.push( 'Mapping #' + num + ': WordPress role is <strong>Administrator</strong> &mdash; grants <strong>full site control</strong> to matching users.' );
+                        }
+                    }
+                }
+                return warnings;
+            }
+
+            function updateBanner() {
+                var warnings = collectWarnings();
+                if ( warnings.length === 0 ) {
+                    banner.style.display = 'none';
+                    bannerList.innerHTML = '';
+                    dismissed = false;
+                    return;
+                }
+                bannerList.innerHTML = warnings
+                    .map( function ( w ) { return '<li>' + w + '</li>'; } )
+                    .join( '' );
+                if ( ! dismissed ) {
+                    banner.style.display = '';
+                }
+            }
+
+            /* ── Attach listeners to the mapping table body ──────────────────── */
+            function initMappingBody( mappingBody ) {
+                // Classify all rows present at load time.
+                var rows = mappingBody.rows;
+                for ( var i = 0; i < rows.length; i++ ) { classifyRow( rows[i] ); }
+                updateBanner();
+
+                // Live updates as the user types or changes a dropdown.
+                mappingBody.addEventListener( 'input', function ( e ) {
+                    var row = e.target.closest ? e.target.closest( 'tr' ) : null;
+                    if ( ! row ) {
+                        // Fallback for very old browsers — walk up manually.
+                        var el = e.target;
+                        while ( el && el.nodeName !== 'TR' ) { el = el.parentNode; }
+                        row = el;
+                    }
+                    if ( row ) { classifyRow( row ); }
+                    dismissed = false;
+                    updateBanner();
+                } );
+                mappingBody.addEventListener( 'change', function ( e ) {
+                    var row = e.target.closest ? e.target.closest( 'tr' ) : null;
+                    if ( ! row ) {
+                        var el = e.target;
+                        while ( el && el.nodeName !== 'TR' ) { el = el.parentNode; }
+                        row = el;
+                    }
+                    if ( row ) { classifyRow( row ); }
+                    dismissed = false;
+                    updateBanner();
+                } );
+
+                // Watch for dynamically added rows (via "Add mapping" button).
+                var observer = new MutationObserver( function ( mutations ) {
+                    mutations.forEach( function ( m ) {
+                        m.addedNodes.forEach( function ( node ) {
+                            if ( node.nodeName === 'TR' ) { classifyRow( node ); }
+                        } );
+                    } );
+                    dismissed = false;
+                    updateBanner();
+                } );
+                observer.observe( mappingBody, { childList: true } );
+            }
+
+            // The Users tab may be hidden on load — run init immediately since
+            // querySelector/classList work on hidden elements, but also re-run
+            // once when the Users tab is first activated (in case the tab
+            // switcher rebuilds the DOM in the future).
+            var mappingBody = document.getElementById( 'hitobito-role-mappings-body' );
+            if ( mappingBody ) {
+                initMappingBody( mappingBody );
+            }
+        } )();
+        </script>
+
+        <?php
+        if ( isset( $_GET['debug'] ) ) {
+            var_dump( $this->settings->get_values() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
+        }
     }
 }

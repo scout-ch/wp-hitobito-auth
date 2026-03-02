@@ -97,21 +97,21 @@ class OpenID_Connect_Generic {
 	 *
 	 * @var OpenID_Connect_Generic_Option_Settings
 	 */
-	private $settings;
+	protected $settings;
 
 	/**
 	 * Plugin logs.
 	 *
 	 * @var OpenID_Connect_Generic_Option_Logger
 	 */
-	private $logger;
+	protected $logger;
 
 	/**
 	 * Openid Connect Generic client
 	 *
 	 * @var OpenID_Connect_Generic_Client
 	 */
-	private $client;
+	protected $client;
 
 	/**
 	 * Client wrapper.
@@ -172,7 +172,7 @@ class OpenID_Connect_Generic {
 		$this->upgrade();
 
 		if ( is_admin() ) {
-			Hitobito_Settings_Page::register( $this->settings, $this->logger );
+			OpenID_Connect_Generic_Settings_Page::register( $this->settings, $this->logger );
 		}
 	}
 
@@ -326,23 +326,10 @@ class OpenID_Connect_Generic {
 	 * @return void
 	 */
 	public static function autoload( $class ) {
-		$prefix = array( 'OpenID_Connect_Generic_', 'Hitobito_' );
+		$prefix = 'OpenID_Connect_Generic_';
 
-		if ( is_array( $prefix ) ) {
-			$matched = false;
-			foreach ( $prefix as $p ) {
-				if ( strncmp( $class, $p, strlen( $p ) ) === 0 ) {
-					$matched = true;
-					break;
-				}
-			}
-			if ( ! $matched ) {
-				return;
-			}
-		} else {
-			if ( strncmp( $class, $prefix, strlen( $prefix ) ) !== 0 ) {
-				return;
-			}
+		if ( strncmp( $class, $prefix, strlen( $prefix ) ) !== 0 ) {
+			return;
 		}
 
 		$filename = $class . '.php';
@@ -374,14 +361,14 @@ class OpenID_Connect_Generic {
 		 */
 		spl_autoload_register( array( 'OpenID_Connect_Generic', 'autoload' ) );
 
-		$settings = new Hitobito_Option_Settings(
+		$settings = new OpenID_Connect_Generic_Option_Settings(
 			// Default settings values.
 			array(
 				// OAuth client settings.
 				'login_type'           => defined( 'OIDC_LOGIN_TYPE' ) ? OIDC_LOGIN_TYPE : 'button',
 				'client_id'            => defined( 'OIDC_CLIENT_ID' ) ? OIDC_CLIENT_ID : '',
 				'client_secret'        => defined( 'OIDC_CLIENT_SECRET' ) ? OIDC_CLIENT_SECRET : '',
-				'scope'                => defined( 'OIDC_CLIENT_SCOPE' ) ? OIDC_CLIENT_SCOPE : 'with_roles', //without rolemapping: 'openid email name'
+				'scope'                => defined( 'OIDC_CLIENT_SCOPE' ) ? OIDC_CLIENT_SCOPE : '',
 				'endpoint_login'       => defined( 'OIDC_ENDPOINT_LOGIN_URL' ) ? OIDC_ENDPOINT_LOGIN_URL : '',
 				'endpoint_userinfo'    => defined( 'OIDC_ENDPOINT_USERINFO_URL' ) ? OIDC_ENDPOINT_USERINFO_URL : '',
 				'endpoint_token'       => defined( 'OIDC_ENDPOINT_TOKEN_URL' ) ? OIDC_ENDPOINT_TOKEN_URL : '',
@@ -391,19 +378,19 @@ class OpenID_Connect_Generic {
 				// Non-standard settings.
 				'no_sslverify'           => 0,
 				'http_request_timeout'   => 5,
-				'identity_key'           => 'preferred_username', //ToDo: Wordpress UserID
-				'nickname_key'           => 'nickname', //ToDo: Test if nickname does exist
+				'identity_key'           => 'preferred_username',
+				'nickname_key'           => 'preferred_username',
 				'email_format'           => '{email}',
-				'displayname_format'     => '{nickname}',
+				'displayname_format'     => '{given_name} {family_name}',
 				'identify_with_username' => false,
-				'state_time_limit'       => 15,
+				'state_time_limit'       => 180,
 
 				// Plugin settings.
 				'enforce_privacy'          => defined( 'OIDC_ENFORCE_PRIVACY' ) ? intval( OIDC_ENFORCE_PRIVACY ) : 0,
 				'alternate_redirect_uri'   => 0,
 				'token_refresh_enable'     => 1,
-				'link_existing_users'      => defined( 'OIDC_LINK_EXISTING_USERS' ) ? intval( OIDC_LINK_EXISTING_USERS ) : 1,
-				'create_if_does_not_exist' => defined( 'OIDC_CREATE_IF_DOES_NOT_EXIST' ) ? intval( OIDC_CREATE_IF_DOES_NOT_EXIST ) : 0,
+				'link_existing_users'      => defined( 'OIDC_LINK_EXISTING_USERS' ) ? intval( OIDC_LINK_EXISTING_USERS ) : 0,
+				'create_if_does_not_exist' => defined( 'OIDC_CREATE_IF_DOES_NOT_EXIST' ) ? intval( OIDC_CREATE_IF_DOES_NOT_EXIST ) : 1,
 				'redirect_user_back'       => defined( 'OIDC_REDIRECT_USER_BACK' ) ? intval( OIDC_REDIRECT_USER_BACK ) : 0,
 				'redirect_on_logout'       => defined( 'OIDC_REDIRECT_ON_LOGOUT' ) ? intval( OIDC_REDIRECT_ON_LOGOUT ) : 1,
 				'enable_logging'           => defined( 'OIDC_ENABLE_LOGGING' ) ? intval( OIDC_ENABLE_LOGGING ) : 0,
@@ -431,20 +418,20 @@ class OpenID_Connect_Generic {
 	 */
 	public static function instance() {
 		if ( null === self::$_instance ) {
-			self::bootstrap();
+			static::bootstrap();
 		}
 		return self::$_instance;
 	}
 }
 
-// Defer instantiation until WordPress has fully loaded so core functions
-// like `get_option()` are available in all execution contexts.
-add_action( 'plugins_loaded', array( 'OpenID_Connect_Generic', 'instance' ) );
-
-// OpenID_Connect_Generic::instance();
-
-register_activation_hook( __FILE__, array( 'OpenID_Connect_Generic', 'activation' ) );
-register_deactivation_hook( __FILE__, array( 'OpenID_Connect_Generic', 'deactivation' ) );
+// ── Hitobito fork: the only lines differing from upstream in this file ──────
+// On upgrade, replace everything above with the new upstream and restore
+// these. Deferred to plugins_loaded so core functions are available.
+require_once __DIR__ . '/includes/hitobito-plugin.php';
+add_action( 'plugins_loaded', array( 'Hitobito_Plugin', 'instance' ) );
+register_activation_hook( __FILE__, array( 'Hitobito_Plugin', 'activation' ) );
+register_deactivation_hook( __FILE__, array( 'Hitobito_Plugin', 'deactivation' ) );
+// ────────────────────────────────────────────────────────────────────────────
 
 // Provide publicly accessible plugin helper functions.
 require_once 'includes/functions.php';

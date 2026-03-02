@@ -31,14 +31,14 @@ class OpenID_Connect_Generic_Client_Wrapper {
 	 *
 	 * @var OpenID_Connect_Generic_Option_Settings
 	 */
-	private $settings;
+	protected $settings;
 
 	/**
 	 * The logger object instance.
 	 *
 	 * @var OpenID_Connect_Generic_Option_Logger
 	 */
-	private $logger;
+	protected $logger;
 
 	/**
 	 * The token refresh info cookie key.
