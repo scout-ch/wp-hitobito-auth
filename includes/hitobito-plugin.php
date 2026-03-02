@@ -50,15 +50,8 @@ class Hitobito_Plugin extends OpenID_Connect_Generic {
 	/**
 	 * Bootstrap the Hitobito plugin.
 	 *
-	 * Mirrors upstream bootstrap() exactly — Hitobito additions are clearly
-	 * marked so diffs against future upstream versions are trivial.
-	 *
-	 * Hitobito changes vs upstream:
-	 *   + spl_autoload_register for hitobito_autoload          ← Hitobito
-	 *   + Hitobito_Role_Mapper::register()                     ← Hitobito
-	 *   ~ new Hitobito_Option_Settings() instead of upstream   ← Hitobito
-	 *
-	 * To change defaults edit the hitobito-option-settings-<tab>.php files.
+	 * Mirrors upstream bootstrap(); Hitobito additions are marked ← Hitobito
+	 * so diffs against future upstream versions stay trivial.
 	 *
 	 * @return void
 	 */
@@ -71,6 +64,8 @@ class Hitobito_Plugin extends OpenID_Connect_Generic {
 
 		// ← Hitobito: register debug/role-mapping AJAX endpoint.
 		Hitobito_Role_Mapper::register();
+		// ← Hitobito
+		Hitobito_OpenID_Discovery::register();
 
 		// ← Hitobito: defaults live in hitobito-option-settings.php.
 		$settings = new Hitobito_Option_Settings();
@@ -82,6 +77,9 @@ class Hitobito_Plugin extends OpenID_Connect_Generic {
 		$plugin = new self( $settings, $logger );
 
 		add_action( 'init', array( $plugin, 'init' ) );
+
+		// ← Hitobito
+		add_action( 'admin_enqueue_scripts', array( $plugin, 'enqueue_admin_scripts' ) );
 
 		add_action( 'template_redirect', array( $plugin, 'enforce_privacy_redirect' ), 0 );
 		add_filter( 'the_content_feed', array( $plugin, 'enforce_privacy_feeds' ), 999 );
@@ -130,6 +128,44 @@ class Hitobito_Plugin extends OpenID_Connect_Generic {
 		if ( is_admin() ) {
 			// ← Hitobito: use our tabbed settings page.
 			Hitobito_Settings_Page::register( $this->settings, $this->logger );
+		}
+	}
+
+	/**
+	 * Enqueue admin scripts and styles.
+	 *
+	 * ← Hitobito: Enqueue auto-configuration JS on settings pages.
+	 *
+	 * @param string $hook The current page hook.
+	 *
+	 * @return void
+	 */
+	public function enqueue_admin_scripts( $hook ) {
+		// Only enqueue on OpenID Connect settings pages.
+		if ( false === strpos( $hook, 'openid' ) && false === strpos( $hook, 'hitobito' ) ) {
+			return;
+		}
+
+		$auto_config_js = __DIR__ . '/js/hitobito-auto-config.js';
+
+		if ( file_exists( $auto_config_js ) ) {
+			wp_enqueue_script(
+				'hitobito-auto-config',
+				plugins_url( 'includes/js/hitobito-auto-config.js', dirname( __FILE__ ) ),
+				array(),
+				filemtime( $auto_config_js ),
+				true
+			);
+
+			// Pass nonce for AJAX security.
+			wp_localize_script(
+				'hitobito-auto-config',
+				'hitobitoConfig',
+				array(
+					'nonce' => wp_create_nonce( 'hitobito-discovery' ),
+					'ajax_url' => admin_url( 'admin-ajax.php' ),
+				)
+			);
 		}
 	}
 }

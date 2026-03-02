@@ -180,7 +180,6 @@
     "WebServerToolWindowPanel.toolwindow.show.date": "false",
     "WebServerToolWindowPanel.toolwindow.show.permissions": "false",
     "WebServerToolWindowPanel.toolwindow.show.size": "false",
-    "git-widget-placeholder": "main",
     "ignore.virus.scanning.warn.message": "true",
     "last_opened_file_path": "C:/Users/sfl/Documents/Projects/wordpress-hitobito-login/upstream",
     "node.js.detected.package.eslint": "true",
@@ -240,6 +239,9 @@
       </set>
     </attachedChunks>
   </component>
+  <component name="StructureViewState">
+    <option name="selectedTab" value="PHP" />
+  </component>
   <component name="TaskManager">
     <task active="true" id="Default" summary="Default task">
       <changelist id="b3be812f-5caf-41be-8e8e-cb2325744753" name="Changes" comment="" />
@@ -254,7 +256,7 @@
       <workItem from="1772294166357" duration="886000" />
       <workItem from="1772295438282" duration="102000" />
       <workItem from="1772295745820" duration="49138000" />
-      <workItem from="1772438747450" duration="12730000" />
+      <workItem from="1772438747450" duration="13693000" />
     </task>
     <servers />
   </component>
