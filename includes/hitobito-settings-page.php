@@ -894,5 +894,4 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
         // Call parent method.
         parent::do_settings_sections();
     }
-
-
+}
