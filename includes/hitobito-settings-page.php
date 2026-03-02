@@ -148,6 +148,110 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
         }
     }
 
+    /**
+     * Override admin_init to properly handle ios_toggle field type.
+     *
+     * ← Hitobito: Handle custom ios_toggle field type routing to do_ios_toggle() callback.
+     *
+     * @return void
+     */
+    public function admin_init() {
+        register_setting(
+            $this->settings_field_group,
+            $this->settings->get_option_name(),
+            array(
+                'sanitize_callback' => array( $this, 'sanitize_settings' ),
+            )
+        );
+
+        $this->settings_fields = $this->get_settings_fields();
+
+        // Add settings sections
+        foreach ( $this->settings_tabs as $tab_key => $tab_caption ) {
+            add_settings_section(
+                $tab_key,
+                $tab_caption,
+                array( $this, $tab_key . '_description' ),
+                $this->options_page_name
+            );
+        }
+
+        // Process and add all fields
+        foreach ( $this->settings_fields as $key => $field ) {
+            // Make sure each key exists in the settings array
+            if ( ! isset( $this->settings->{ $key } ) ) {
+                $this->settings->{ $key } = null;
+            }
+
+            // Store the key in the field array for reference
+            $field['key'] = $key;
+            $field['name'] = $this->settings->get_option_name() . '[' . $key . ']';
+
+            // ← Hitobito: Determine callback with ios_toggle support
+            switch ( $field['type'] ) {
+                case 'checkbox':
+                    $callback = 'do_checkbox';
+                    break;
+
+                case 'ios_toggle':
+                    // ← Hitobito: iOS-style toggle for simple_settings
+                    $callback = 'do_ios_toggle';
+                    break;
+
+                case 'select':
+                    $callback = 'do_select';
+                    break;
+
+                case 'select_custom':
+                    // ← Hitobito: Custom select with text input
+                    $callback = 'do_select_custom';
+                    break;
+
+                case 'role_mappings':
+                    // ← Hitobito: Role mappings table
+                    $callback = 'do_role_mappings';
+                    break;
+
+                case 'user_format_group':
+                    // ← Hitobito: User format group
+                    $callback = 'do_user_format_group';
+                    break;
+
+                case 'bypass_users':
+                    // ← Hitobito: Bypass users selector
+                    $callback = 'do_bypass_users';
+                    break;
+
+                case 'user_identity_manager':
+                    // ← Hitobito: User identity manager
+                    $callback = 'do_user_identity_manager';
+                    break;
+
+                case 'text':
+                case 'number':
+                case 'email':
+                default:
+                    $callback = 'do_text_field';
+                    break;
+            }
+
+            // Skip hidden fields
+            if ( ! empty( $field['hidden'] ) ) {
+                continue;
+            }
+
+            // Add the field
+            add_settings_field(
+                $key,
+                $field['title'],
+                array( $this, $callback ),
+                $this->options_page_name,
+                $field['section'],
+                $field
+            );
+        }
+    }
+
     // ── Field definitions ──────────────────────────────────────────────────────
 
     /**
@@ -387,86 +491,7 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
 
     // ── WordPress admin hooks ─────────────────────────────────────────────────
 
-    /**
-     * @param string $section_slug Section identifier.
-     * @return bool
-     */
-    protected function section_has_visible_fields( $section_slug ) {
-        foreach ( $this->settings_fields as $field ) {
-            if ( $field['section'] === $section_slug && empty( $field['hidden'] ) ) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Register settings, sections, and fields with WordPress.
-     *
-     * @return void
-     */
-    public function admin_init() {
-        register_setting(
-            $this->settings_field_group,
-            $this->settings->get_option_name(),
-            array( $this, 'sanitize_settings' )
-        );
-
-        $sections = array(
-            'client_settings'        => __( 'Client Settings',         'daggerhart-openid-connect-generic' ),
-            'user_settings'          => __( 'WordPress User Settings', 'daggerhart-openid-connect-generic' ),
-            'authorization_settings' => __( 'Authorization Settings',  'daggerhart-openid-connect-generic' ),
-            'log_settings'           => __( 'Log Settings',            'daggerhart-openid-connect-generic' ),
-        );
-
-        foreach ( $sections as $slug => $title ) {
-            if ( $this->section_has_visible_fields( $slug ) ) {
-                add_settings_section( $slug, $title, array( $this, $slug . '_description' ), $this->options_page_name );
-            }
-        }
-
-        // Field types that are not real scalar option keys.
-        $pseudo_types = array( 'user_format_group', 'role_mappings', 'bypass_users', 'user_identity_manager' );
-
-        $type_callback_map = array(
-            'checkbox'             => 'do_checkbox',
-            'select'               => 'do_select',
-            'select_custom'        => 'do_select_custom',
-            'user_format_group'    => 'do_user_format_group',
-            'role_mappings'        => 'do_role_mappings',
-            'bypass_users'         => 'do_bypass_users',
-            'user_identity_manager'=> 'do_user_identity_manager',
-            'text'                 => 'do_text_field',
-        );
-
-        // AJAX handler for per-user Hitobito ID saves.
-        add_action( 'wp_ajax_hitobito_save_user_identity', array( $this, 'ajax_save_user_identity' ) );
-
-        foreach ( $this->settings_fields as $key => $field ) {
-            if ( ! in_array( $field['type'], $pseudo_types, true ) ) {
-                if ( ! isset( $this->settings->{ $key } ) ) {
-                    $this->settings->{ $key } = null;
-                }
-            }
-
-            if ( ! empty( $field['hidden'] ) ) {
-                continue;
-            }
-
-            $callback = isset( $type_callback_map[ $field['type'] ] )
-                ? $type_callback_map[ $field['type'] ]
-                : 'do_text_field';
-
-            add_settings_field(
-                $key,
-                $field['title'],
-                array( $this, $callback ),
-                $this->options_page_name,
-                $field['section'],
-                $field
-            );
-        }
-    }
+    // ── Section helpers (admin_init already defined above) ────────────────────
 
     /**
      * Register the settings page in the WordPress admin menu.
