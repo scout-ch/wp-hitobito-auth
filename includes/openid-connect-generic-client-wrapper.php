@@ -482,6 +482,36 @@ class OpenID_Connect_Generic_Client_Wrapper {
 		}
 
 		/**
+		 * ← Upstream (new in 3.11.3): JWT Signature Verification
+		 *
+		 * If JWKS endpoint is configured, verify JWT signature cryptographically.
+		 * This runs BEFORE any custom Hitobito logic to ensure tokens are validated.
+		 * Signature verification happens before the ID token claim is extracted and
+		 * processed, so all downstream logic can rely on token cryptographic validity.
+		 */
+		if ( ! empty( $this->settings->endpoint_jwks ) ) {
+			$jwt_validator = new OpenID_Connect_Generic_JWT_Validator(
+				$this->settings->endpoint_jwks,
+				$this->settings->issuer ?? '',
+				$this->settings->jwks_cache_ttl,
+				$this->settings->allow_internal_idp,
+				$this->logger
+			);
+
+			// Validate JWT signature using JWKS endpoint keys.
+			$signature_valid = $jwt_validator->validate_signature(
+				$token_response['id_token'],
+				$this->settings->client_id
+			);
+
+			if ( is_wp_error( $signature_valid ) ) {
+				// ← Upstream: If signature validation fails, redirect with error immediately.
+				// This ensures invalid tokens never reach Hitobito role mapping code.
+				$this->error_redirect( $signature_valid );
+			}
+		}
+
+		/**
 		 * The id_token is used to identify the authenticated user, e.g. for SSO.
 		 * The access_token must be used to prove access rights to protected
 		 * resources e.g. for the userinfo endpoint

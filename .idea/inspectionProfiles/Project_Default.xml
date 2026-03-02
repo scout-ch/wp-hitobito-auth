@@ -1,0 +1,162 @@
+<component name="InspectionProjectProfileManager">
+  <profile version="1.0">
+    <option name="myName" value="Project Default" />
+    <inspection_tool class="PyCompatibilityInspection" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="ourVersions">
+        <value>
+          <list size="3">
+            <item index="0" class="java.lang.String" itemvalue="2.7" />
+            <item index="1" class="java.lang.String" itemvalue="3.14" />
+            <item index="2" class="java.lang.String" itemvalue="3.7" />
+          </list>
+        </value>
+      </option>
+    </inspection_tool>
+    <inspection_tool class="PyPackageRequirementsInspection" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="ignoredPackages">
+        <list>
+          <option value="choreographer" />
+          <option value="colorama" />
+          <option value="contourpy" />
+          <option value="cycler" />
+          <option value="dayplot" />
+          <option value="fonttools" />
+          <option value="iniconfig" />
+          <option value="kaleido" />
+          <option value="kiwisolver" />
+          <option value="logistro" />
+          <option value="matplotlib" />
+          <option value="narwhals" />
+          <option value="orjson" />
+          <option value="overrides" />
+          <option value="plotly" />
+          <option value="pluggy" />
+          <option value="pyparsing" />
+          <option value="pytest" />
+          <option value="pytest-timeout" />
+          <option value="pywin32" />
+          <option value="pywinpty" />
+          <option value="simplejson" />
+          <option value="tqdm" />
+          <option value="anyio" />
+          <option value="argon2-cffi" />
+          <option value="argon2-cffi-bindings" />
+          <option value="arrow" />
+          <option value="asttokens" />
+          <option value="async-lru" />
+          <option value="attrs" />
+          <option value="babel" />
+          <option value="beautifulsoup4" />
+          <option value="bleach" />
+          <option value="certifi" />
+          <option value="cffi" />
+          <option value="charset-normalizer" />
+          <option value="comm" />
+          <option value="debugpy" />
+          <option value="decorator" />
+          <option value="defusedxml" />
+          <option value="executing" />
+          <option value="fastjsonschema" />
+          <option value="fqdn" />
+          <option value="h11" />
+          <option value="httpcore" />
+          <option value="httpx" />
+          <option value="idna" />
+          <option value="ipykernel" />
+          <option value="ipython" />
+          <option value="ipython_pygments_lexers" />
+          <option value="isoduration" />
+          <option value="jedi" />
+          <option value="Jinja2" />
+          <option value="json5" />
+          <option value="jsonpointer" />
+          <option value="jsonschema" />
+          <option value="jsonschema-specifications" />
+          <option value="jupyter-events" />
+          <option value="jupyter-lsp" />
+          <option value="jupyter_client" />
+          <option value="jupyter_core" />
+          <option value="jupyter_server" />
+          <option value="jupyter_server_terminals" />
+          <option value="jupyterlab" />
+          <option value="jupyterlab_pygments" />
+          <option value="jupyterlab_server" />
+          <option value="lark" />
+          <option value="MarkupSafe" />
+          <option value="matplotlib-inline" />
+          <option value="mistune" />
+          <option value="nbclient" />
+          <option value="nbconvert" />
+          <option value="nbformat" />
+          <option value="nest-asyncio" />
+          <option value="notebook" />
+          <option value="notebook_shim" />
+          <option value="numpy" />
+          <option value="packaging" />
+          <option value="pandas" />
+          <option value="pandas-stubs" />
+          <option value="pandocfilters" />
+          <option value="parso" />
+          <option value="pillow" />
+          <option value="platformdirs" />
+          <option value="prometheus_client" />
+          <option value="prompt_toolkit" />
+          <option value="psutil" />
+          <option value="pure_eval" />
+          <option value="pycparser" />
+          <option value="Pygments" />
+          <option value="python-dateutil" />
+          <option value="python-json-logger" />
+          <option value="pytz" />
+          <option value="PyYAML" />
+          <option value="pyzmq" />
+          <option value="referencing" />
+          <option value="requests" />
+          <option value="rfc3339-validator" />
+          <option value="rfc3986-validator" />
+          <option value="rfc3987-syntax" />
+          <option value="rpds-py" />
+          <option value="Send2Trash" />
+          <option value="six" />
+          <option value="sniffio" />
+          <option value="soupsieve" />
+          <option value="stack-data" />
+          <option value="terminado" />
+          <option value="tinycss2" />
+          <option value="tornado" />
+          <option value="traitlets" />
+          <option value="types-python-dateutil" />
+          <option value="typing_extensions" />
+          <option value="tzdata" />
+          <option value="uri-template" />
+          <option value="urllib3" />
+          <option value="wcwidth" />
+          <option value="webcolors" />
+          <option value="webencodings" />
+          <option value="websocket-client" />
+        </list>
+      </option>
+    </inspection_tool>
+    <inspection_tool class="PyPep8Inspection" enabled="true" level="WEAK WARNING" enabled_by_default="true">
+      <option name="ignoredErrors">
+        <list>
+          <option value="E501" />
+        </list>
+      </option>
+    </inspection_tool>
+    <inspection_tool class="PyStubPackagesCompatibilityInspection" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="ignoredStubPackages">
+        <list>
+          <option value="pyspark-stubs" />
+        </list>
+      </option>
+    </inspection_tool>
+    <inspection_tool class="PyUnresolvedReferencesInspection" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="ignoredIdentifiers">
+        <list>
+          <option value="P04.streamlit.*" />
+        </list>
+      </option>
+    </inspection_tool>
+  </profile>
+</component>
