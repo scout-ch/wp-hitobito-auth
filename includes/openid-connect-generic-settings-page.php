@@ -169,6 +169,11 @@ class OpenID_Connect_Generic_Settings_Page {
 					$callback = 'do_checkbox';
 					break;
 
+				case 'ios_toggle':
+					// ← Hitobito: iOS-style toggle for simple_settings.
+					$callback = 'do_ios_toggle';
+					break;
+
 				case 'select':
 					$callback = 'do_select';
 					break;

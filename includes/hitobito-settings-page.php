@@ -128,8 +128,8 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
             // Connection tab
             'simple_settings' => array(
                 'title'       => __( 'Simple settings', 'daggerhart-openid-connect-generic' ),
-                'description' => __( 'Show only the simplified Hitobito settings. Uncheck to reveal all plugin settings.', 'daggerhart-openid-connect-generic' ),
-                'type'        => 'checkbox',
+                'description' => __( 'Toggle to show only simplified Hitobito settings or all plugin settings.', 'daggerhart-openid-connect-generic' ),
+                'type'        => 'ios_toggle',
                 'section'     => 'client_settings',
             ),
             'endpoint_url' => array(
@@ -816,4 +816,83 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
             var_dump( $this->settings->get_values() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
         }
     }
-}
+
+    /**
+     * Render an iOS-style toggle switch field.
+     *
+     * ← Hitobito: Custom field renderer for simple_settings toggle.
+     *
+     * @param array<string,mixed> $field Field definition.
+     *
+     * @return void
+     */
+    public function do_ios_toggle( $field ) {
+        $option_name = $this->settings->get_option_name();
+        $key = $field['key'];
+        $value = isset( $this->settings->{$key} ) ? (bool) $this->settings->{$key} : false;
+        ?>
+        <div class="hitobito-ios-toggle-wrapper">
+            <input type="hidden" name="<?php print esc_attr( $option_name . '[' . $key . ']' ); ?>" value="0">
+            <input type="checkbox"
+                   id="<?php print esc_attr( $key ); ?>"
+                   class="hitobito-ios-toggle"
+                   name="<?php print esc_attr( $option_name . '[' . $key . ']' ); ?>"
+                   value="1"
+                   <?php checked( $value, true ); ?>
+                   data-toggle-target="simple-mode">
+            <label for="<?php print esc_attr( $key ); ?>" class="hitobito-toggle-switch"></label>
+            <label for="<?php print esc_attr( $key ); ?>" style="margin: 0; cursor: pointer;">
+                <?php echo $value ? esc_html__( 'Simple Mode (On)', 'daggerhart-openid-connect-generic' ) : esc_html__( 'Advanced Mode (Off)', 'daggerhart-openid-connect-generic' ); ?>
+            </label>
+        </div>
+        <?php
+        $this->do_field_description( $field );
+    }
+
+    /**
+     * Enqueue scripts and styles for Hitobito settings page.
+     *
+     * ← Hitobito: Load CSS for iOS toggle and connection tab improvements.
+     *
+     * @return void
+     */
+    public static function enqueue_settings_assets() {
+        $css_file = __DIR__ . '/../css/hitobito-settings.css';
+        $js_file = __DIR__ . '/js/hitobito-settings-page.js';
+
+        if ( file_exists( $css_file ) ) {
+            wp_enqueue_style(
+                'hitobito-settings',
+                plugins_url( 'css/hitobito-settings.css', dirname( __FILE__ ) ),
+                array(),
+                filemtime( $css_file )
+            );
+        }
+
+        if ( file_exists( $js_file ) ) {
+            wp_enqueue_script(
+                'hitobito-settings-page',
+                plugins_url( 'includes/js/hitobito-settings-page.js', dirname( __FILE__ ) ),
+                array(),
+                filemtime( $js_file ),
+                true
+            );
+        }
+    }
+
+    /**
+     * Override parent method to add iOS toggle support.
+     *
+     * ← Hitobito: Add 'ios_toggle' to the field type switch.
+     *
+     * @return void
+     */
+    public function do_settings_sections() {
+        // Enqueue our custom styles and scripts.
+        $this->enqueue_settings_assets();
+
+        // Call parent method.
+        parent::do_settings_sections();
+    }
+
+

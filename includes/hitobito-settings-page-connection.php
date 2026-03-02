@@ -286,6 +286,7 @@ trait Hitobito_Settings_Page_Connection {
         <div class="hitobito-select-custom-wrapper" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <select id="<?php print esc_attr( $select_id ); ?>"
                     name="<?php print esc_attr( $field['name'] ); ?>"
+                    class="hitobito-endpoint-select"
                     <?php echo $disabled ? ' disabled' : ''; ?>>
                 <?php foreach ( $display_options as $value => $text ) : ?>
                     <option value="<?php print esc_attr( $value ); ?>" <?php selected( $value, $select_value ); ?>><?php print esc_html( $text ); ?></option>
@@ -299,7 +300,16 @@ trait Hitobito_Settings_Page_Connection {
                    value="<?php print esc_attr( $custom_current ); ?>"
                    <?php echo $disabled ? ' disabled' : ''; ?>
                    style="min-width:260px;<?php echo $is_custom_selected ? '' : 'display:none;'; ?>">
+            <!-- ← Hitobito: Auto-configure button for OpenID endpoint discovery -->
+            <button type="button" 
+                    id="hitobito-fetch-config-btn" 
+                    class="button" 
+                    style="white-space:nowrap;">
+                Auto-configure
+            </button>
         </div>
+        <!-- ← Hitobito: Status message area for auto-config results -->
+        <div id="hitobito-config-status" style="margin-top:8px;min-height:20px;font-size:13px;"></div>
         <?php
         // Hidden inputs for derived endpoint_* fields (updated by JS).
         $suffix_map = array();
@@ -359,3 +369,4 @@ trait Hitobito_Settings_Page_Connection {
         $this->do_field_description( $field );
     }
 }
+
