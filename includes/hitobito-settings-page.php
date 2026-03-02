@@ -95,8 +95,14 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
      * @return Hitobito_Settings_Page
      */
     public static function register( OpenID_Connect_Generic_Option_Settings $settings, OpenID_Connect_Generic_Option_Logger $logger ) {
-        // Call parent registration
-        $settings_page = parent::register( $settings, $logger );
+        // Create instance and register (parent register doesn't return)
+        $settings_page = new static( $settings, $logger );
+
+        // Add our options page to the admin menu.
+        add_action( 'admin_menu', array( $settings_page, 'admin_menu' ) );
+
+        // Register our settings.
+        add_action( 'admin_init', array( $settings_page, 'admin_init' ) );
 
         // Add asset enqueuing hook
         add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_settings_assets' ) );
