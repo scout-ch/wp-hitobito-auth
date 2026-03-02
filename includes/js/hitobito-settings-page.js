@@ -3,7 +3,7 @@
  * 
  * Handles:
  * - iOS-style toggle updates and label changes
- * - Simple mode client-side field visibility toggle
+ * - Simple mode client-side field visibility toggle (NO PAGE RELOAD)
  * - Auto-configure button integration
  */
 
@@ -29,8 +29,11 @@
 			const toggle = document.getElementById( 'simple_settings' );
 
 			if ( ! toggle ) {
+				console.log( 'Hitobito: iOS toggle not found (ID: simple_settings)' );
 				return;
 			}
+
+			console.log( 'Hitobito: iOS toggle found, initializing...' );
 
 			// Update label on toggle change
 			toggle.addEventListener( 'change', this.handleToggleChange.bind( this ) );
@@ -45,6 +48,8 @@
 		 */
 		handleToggleChange: function( e ) {
 			const toggle = e.target;
+			console.log( 'Hitobito: Toggle changed to:', toggle.checked );
+			
 			this.updateToggleLabel( toggle );
 			this.updateFieldVisibility( toggle.checked );
 		},
@@ -53,32 +58,61 @@
 		 * Update toggle label text
 		 */
 		updateToggleLabel: function( toggle ) {
-			const label = toggle.nextElementSibling ? toggle.nextElementSibling.nextElementSibling : null;
+			// Find the label next to the toggle switch (3rd element)
+			const wrapper = toggle.closest( '.hitobito-ios-toggle-wrapper' );
+			if ( ! wrapper ) {
+				return;
+			}
 
-			if ( ! label || label.tagName !== 'LABEL' ) {
+			const labels = wrapper.querySelectorAll( 'label' );
+			const textLabel = labels[ 1 ]; // Second label is the text label
+
+			if ( ! textLabel ) {
 				return;
 			}
 
 			if ( toggle.checked ) {
-				label.textContent = 'Simple Mode (On)';
+				textLabel.textContent = 'Simple Mode (On)';
 			} else {
-				label.textContent = 'Advanced Mode (Off)';
+				textLabel.textContent = 'Advanced Mode (Off)';
 			}
 		},
 
 		/**
 		 * Update field visibility based on simple mode toggle
+		 * 
+		 * Simple Mode (ON): Hide advanced endpoint fields
+		 * Advanced Mode (OFF): Show all fields
 		 */
 		updateFieldVisibility: function( isSimpleMode ) {
-			const advancedFields = document.querySelectorAll( '[data-advanced-field]' );
+			console.log( 'Hitobito: Updating field visibility. Simple mode:', isSimpleMode );
 
-			advancedFields.forEach( function( field ) {
-				if ( isSimpleMode ) {
-					// Hide field in simple mode
-					field.style.display = 'none';
-				} else {
-					// Show field in advanced mode
-					field.style.display = '';
+			// List of field IDs to hide in simple mode
+			const advancedFields = [
+				'login_type',
+				'endpoint_login',
+				'endpoint_userinfo',
+				'endpoint_token',
+				'endpoint_end_session',
+				'scope',
+				'client_id',
+				'client_secret'
+			];
+
+			advancedFields.forEach( function( fieldId ) {
+				const row = document.getElementById( fieldId );
+				if ( row ) {
+					// Find the parent <tr> element
+					const tr = row.closest( 'tr' );
+					if ( tr ) {
+						if ( isSimpleMode ) {
+							tr.style.display = 'none';
+							console.log( 'Hitobito: Hiding field:', fieldId );
+						} else {
+							tr.style.display = '';
+							console.log( 'Hitobito: Showing field:', fieldId );
+						}
+					}
 				}
 			} );
 		},
@@ -88,70 +122,32 @@
 		 */
 		initAutoConfigButton: function() {
 			const button = document.getElementById( 'hitobito-fetch-config-btn' );
-			const endpointSelect = document.getElementById( 'endpoint_url' );
-
+			
 			if ( ! button ) {
+				console.log( 'Hitobito: Auto-configure button not found' );
 				return;
 			}
 
-			button.addEventListener( 'click', this.handleAutoConfigClick.bind( this ) );
+			console.log( 'Hitobito: Auto-configure button found' );
 
-			// Enable/disable button based on URL selection
-			if ( endpointSelect ) {
-				endpointSelect.addEventListener( 'change', this.updateButtonState.bind( this ) );
-				this.updateButtonState();
-			}
-		},
-
-		/**
-		 * Update auto-configure button state
-		 */
-		updateButtonState: function() {
-			const button = document.getElementById( 'hitobito-fetch-config-btn' );
-			const endpointSelect = document.getElementById( 'endpoint_url' );
-			const customInput = document.getElementById( 'endpoint_url_custom_input' );
-
-			if ( ! button ) {
-				return;
-			}
-
-			if ( ! endpointSelect ) {
-				return;
-			}
-
-			const hasValue = endpointSelect.value && endpointSelect.value !== '';
-			const isCustom = 'custom' === endpointSelect.value;
-
-			if ( isCustom && customInput ) {
-				button.disabled = ! customInput.value.trim();
-			} else {
-				button.disabled = ! hasValue;
-			}
-		},
-
-		/**
-		 * Handle auto-configure button click
-		 */
-		handleAutoConfigClick: function( e ) {
-			e.preventDefault();
-
-			// Trigger the Hitobito auto-config if available
-			if ( window.HitobitoAutoConfig && window.HitobitoAutoConfig.handleFetchClick ) {
-				window.HitobitoAutoConfig.handleFetchClick( e );
-			}
+			// The button click is handled by hitobito-auto-config.js
+			// We just need to make sure it's available
 		},
 	};
 
 	// Initialize when DOM is ready
 	if ( 'loading' === document.readyState ) {
 		document.addEventListener( 'DOMContentLoaded', function() {
+			console.log( 'Hitobito: DOM loaded, initializing settings page' );
 			HitobitoSettingsPage.init();
 		} );
 	} else {
+		console.log( 'Hitobito: DOM already loaded, initializing settings page' );
 		HitobitoSettingsPage.init();
 	}
 
 	// Expose for testing
 	window.HitobitoSettingsPage = HitobitoSettingsPage;
 })();
+
 

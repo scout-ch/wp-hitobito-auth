@@ -82,6 +82,66 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
         'endpoint_token'    => 'oauth/token',
     );
 
+    // ── Registration & Asset Enqueuing ────────────────────────────────────────
+
+    /**
+     * Register the settings page and enqueue assets.
+     *
+     * ← Hitobito: Override to add CSS/JS enqueuing for iOS toggle and auto-config.
+     *
+     * @param OpenID_Connect_Generic_Option_Settings $settings Settings instance.
+     * @param OpenID_Connect_Generic_Option_Logger   $logger   Logger instance.
+     *
+     * @return Hitobito_Settings_Page
+     */
+    public static function register( OpenID_Connect_Generic_Option_Settings $settings, OpenID_Connect_Generic_Option_Logger $logger ) {
+        // Call parent registration
+        $settings_page = parent::register( $settings, $logger );
+
+        // Add asset enqueuing hook
+        add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_settings_assets' ) );
+
+        return $settings_page;
+    }
+
+    /**
+     * Enqueue scripts and styles for Hitobito settings page.
+     *
+     * ← Hitobito: Load CSS for iOS toggle and connection tab improvements.
+     *
+     * @param string $hook The current admin page hook.
+     *
+     * @return void
+     */
+    public static function enqueue_settings_assets( $hook ) {
+        // Only enqueue on our settings page
+        if ( 'settings_page_openid-connect-generic-settings' !== $hook ) {
+            return;
+        }
+
+        $css_file = __DIR__ . '/../css/hitobito-settings.css';
+        $js_file = __DIR__ . '/js/hitobito-settings-page.js';
+
+        if ( file_exists( $css_file ) ) {
+            wp_enqueue_style(
+                'hitobito-settings',
+                plugins_url( 'css/hitobito-settings.css', dirname( __FILE__ ) ),
+                array(),
+                filemtime( $css_file )
+            );
+        }
+
+        if ( file_exists( $js_file ) ) {
+            wp_enqueue_script(
+                'hitobito-settings-page',
+                plugins_url( 'includes/js/hitobito-settings-page.js', dirname( __FILE__ ) ),
+                array(),
+                filemtime( $js_file ),
+                true
+            );
+        }
+    }
+
     // ── Field definitions ──────────────────────────────────────────────────────
 
     /**
@@ -847,51 +907,5 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
         </div>
         <?php
         $this->do_field_description( $field );
-    }
-
-    /**
-     * Enqueue scripts and styles for Hitobito settings page.
-     *
-     * ← Hitobito: Load CSS for iOS toggle and connection tab improvements.
-     *
-     * @return void
-     */
-    public static function enqueue_settings_assets() {
-        $css_file = __DIR__ . '/../css/hitobito-settings.css';
-        $js_file = __DIR__ . '/js/hitobito-settings-page.js';
-
-        if ( file_exists( $css_file ) ) {
-            wp_enqueue_style(
-                'hitobito-settings',
-                plugins_url( 'css/hitobito-settings.css', dirname( __FILE__ ) ),
-                array(),
-                filemtime( $css_file )
-            );
-        }
-
-        if ( file_exists( $js_file ) ) {
-            wp_enqueue_script(
-                'hitobito-settings-page',
-                plugins_url( 'includes/js/hitobito-settings-page.js', dirname( __FILE__ ) ),
-                array(),
-                filemtime( $js_file ),
-                true
-            );
-        }
-    }
-
-    /**
-     * Override parent method to add iOS toggle support.
-     *
-     * ← Hitobito: Add 'ios_toggle' to the field type switch.
-     *
-     * @return void
-     */
-    public function do_settings_sections() {
-        // Enqueue our custom styles and scripts.
-        $this->enqueue_settings_assets();
-
-        // Call parent method.
-        parent::do_settings_sections();
     }
 }
