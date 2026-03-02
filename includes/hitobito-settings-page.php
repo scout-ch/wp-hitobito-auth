@@ -38,23 +38,46 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
 
     /**
      * Connection-tab fields hidden when "Simple settings" is on.
+     * Simple mode shows: Hitobito URL, Client ID, Client Secret, Scope
+     * Advanced mode shows: All connection settings including endpoints, login type, etc.
      * Users / Authorization / Logging tabs are NEVER affected by this toggle.
      *
      * @var array<string>
      */
     protected $advanced_settings = array(
+        // OAuth/OpenID endpoints (hidden in simple mode - auto-configured from Hitobito URL)
         'login_type',
         'endpoint_login',
         'endpoint_userinfo',
         'endpoint_token',
         'endpoint_end_session',
+        
+        // Advanced authentication settings
         'acr_values',
         'identity_key',
+        'nickname_key',
+        
+        // Technical settings
         'no_sslverify',
         'http_request_timeout',
+        'enforce_privacy',
+        
+        // Redirect and state management
         'alternate_redirect_uri',
+        'redirect_user_back',
         'state_time_limit',
+        
+        // Token management
         'token_refresh_enable',
+        
+        // User linking
+        'link_existing_users',
+        'create_if_does_not_exist',
+        
+        // Display settings
+        'nickname_key',
+        'displayname_format',
+        'identify_with_username',
     );
 
     /**

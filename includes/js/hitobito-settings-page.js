@@ -81,22 +81,48 @@
 		/**
 		 * Update field visibility based on simple mode toggle
 		 * 
-		 * Simple Mode (ON): Hide advanced endpoint fields
+		 * Simple Mode (ON): Show Hitobito URL, Client ID, Client Secret, Scope
 		 * Advanced Mode (OFF): Show all fields
 		 */
 		updateFieldVisibility: function( isSimpleMode ) {
 			console.log( 'Hitobito: Updating field visibility. Simple mode:', isSimpleMode );
 
 			// List of field IDs to hide in simple mode
+			// Simple mode shows: endpoint_url, client_id, client_secret, scope
+			// Advanced mode shows everything
 			const advancedFields = [
+				// OAuth/OpenID endpoints
 				'login_type',
 				'endpoint_login',
 				'endpoint_userinfo',
 				'endpoint_token',
 				'endpoint_end_session',
-				'scope',
-				'client_id',
-				'client_secret'
+				
+				// Advanced authentication
+				'acr_values',
+				'identity_key',
+				'nickname_key',
+				
+				// Technical settings
+				'no_sslverify',
+				'http_request_timeout',
+				'enforce_privacy',
+				
+				// Redirect and state
+				'alternate_redirect_uri',
+				'redirect_user_back',
+				'state_time_limit',
+				
+				// Token management
+				'token_refresh_enable',
+				
+				// User linking
+				'link_existing_users',
+				'create_if_does_not_exist',
+				
+				// Display settings
+				'displayname_format',
+				'identify_with_username'
 			];
 
 			advancedFields.forEach( function( fieldId ) {
@@ -149,5 +175,6 @@
 	// Expose for testing
 	window.HitobitoSettingsPage = HitobitoSettingsPage;
 })();
+
 
 
