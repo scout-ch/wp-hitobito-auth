@@ -19,14 +19,25 @@
 	 */
 	const HitobitoAutoConfig = {
 		/**
+		 * Base URL map - will be set from the settings page.
+		 * Maps select option values (like 'pbs_test') to full URLs.
+		 */
+		baseMap: {},
+
+		/**
 		 * Initialize the auto-configuration UI.
 		 */
 		init: function() {
-			const endpointUrlField = document.getElementById( 'endpoint_url_select' );
+			const endpointUrlField = document.getElementById( 'endpoint_url' );
 			const customInput = document.querySelector( '.hitobito-select-custom-input' );
 
 			if ( ! endpointUrlField ) {
 				return;
+			}
+
+			// Try to get baseMap from window if it was set by the settings page
+			if ( window.hitobitoEndpointBaseMap ) {
+				this.baseMap = window.hitobitoEndpointBaseMap;
 			}
 
 			// Create and insert the fetch button after the endpoint URL select.
@@ -128,8 +139,12 @@
 				return this.customInput ? this.customInput.value.trim() : '';
 			}
 
-			// For predefined options, might need to map to base URLs.
-			// Or return empty if using old hardcoded approach.
+			// For predefined options, map to actual base URLs using baseMap
+			if ( selectValue && 'custom' !== selectValue && this.baseMap[ selectValue ] ) {
+				return this.baseMap[ selectValue ];
+			}
+
+			// If no mapping found but has a value, might be an old custom URL
 			return selectValue && 'custom' !== selectValue ? selectValue : '';
 		},
 
@@ -146,10 +161,19 @@
 			const data = new FormData();
 			data.append( 'action', 'hitobito_discover_endpoints' );
 			// Get nonce from localized script data (passed via wp_localize_script).
-			data.append( 'nonce', ( window.hitobitoConfig && window.hitobitoConfig.nonce ) || '' );
+			const nonce = ( window.hitobitoConfig && window.hitobitoConfig.nonce ) || '';
+			if ( ! nonce ) {
+				this.showError( 'Security token missing. Please reload the page.' );
+				this.button.disabled = false;
+				this.spinner.style.display = 'none';
+				return;
+			}
+			data.append( 'nonce', nonce );
 			data.append( 'base_url', baseUrl );
 
-			fetch( ajaxurl, {
+			const ajaxUrl = ( window.hitobitoConfig && window.hitobitoConfig.ajax_url ) || window.ajaxurl || ajaxurl;
+
+			fetch( ajaxUrl, {
 				method: 'POST',
 				body: data,
 			} )
@@ -174,36 +198,56 @@
 		/**
 		 * Apply discovered configuration to form fields.
 		 *
+		 * Writes to both the visible text input (so the user sees the value) and
+		 * the hidden input created by the select_custom component (so form submission
+		 * works correctly).  Both have the same form name so the last one in the DOM
+		 * wins on save – we keep both in sync so it does not matter which wins.
+		 *
 		 * @param {Object} endpoints The discovered endpoints object.
 		 */
 		applyConfiguration: function( endpoints ) {
-			const formElement = document.querySelector( 'form' );
-
-			if ( ! formElement ) {
+			if ( ! endpoints || typeof endpoints !== 'object' ) {
 				return;
 			}
 
-			// Map discovered endpoints to form fields.
+			// fieldId => [ keys to look up in the discovery response, in priority order ]
+			// PHP normalises the keys (endpoint_end_session) but we also accept raw
+			// OIDC names (end_session_endpoint / jwks_uri) as a fallback.
 			const fieldMap = {
-				endpoint_login: 'endpoint_login',
-				endpoint_token: 'endpoint_token',
-				endpoint_userinfo: 'endpoint_userinfo',
-				issuer: 'issuer',
-				endpoint_jwks: 'endpoint_jwks',
+				endpoint_login:       [ 'endpoint_login',       'authorization_endpoint' ],
+				endpoint_token:       [ 'endpoint_token',       'token_endpoint' ],
+				endpoint_userinfo:    [ 'endpoint_userinfo',    'userinfo_endpoint' ],
+				endpoint_end_session: [ 'endpoint_end_session', 'end_session_endpoint' ],
+				endpoint_jwks:        [ 'endpoint_jwks',        'jwks_uri' ],
+				issuer:               [ 'issuer' ],
 			};
 
-			for ( const [ key, fieldName ] of Object.entries( fieldMap ) ) {
-				if ( endpoints[ key ] ) {
-					const field = formElement.elements[ 'openid_connect_generic_settings[' + fieldName + ']' ];
+			const setField = function( el, value ) {
+				if ( ! el ) { return; }
+				el.value = value;
+				el.dispatchEvent( new Event( 'input',  { bubbles: true } ) );
+				el.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+			};
 
-					if ( field ) {
-						field.value = endpoints[ key ];
-
-						// Trigger change event to update dependent fields.
-						const event = new Event( 'change', { bubbles: true } );
-						field.dispatchEvent( event );
+			for ( const [ fieldId, sourceKeys ] of Object.entries( fieldMap ) ) {
+				// Resolve value from response.
+				let value = '';
+				for ( const key of sourceKeys ) {
+					if ( endpoints[ key ] ) {
+						value = endpoints[ key ];
+						break;
 					}
 				}
+				if ( ! value ) { continue; }
+
+				// Write to the visible text input (id = fieldId).
+				// This is the <input> the user sees on the settings page.
+				setField( document.getElementById( fieldId ), value );
+
+				// Also write to the hidden input created by the select_custom
+				// component (id = hitobito-hidden-<fieldId>).  Both share the same
+				// form field name so keeping them in sync avoids stale values on save.
+				setField( document.getElementById( 'hitobito-hidden-' + fieldId ), value );
 			}
 		},
 
@@ -273,5 +317,16 @@
 	// Expose for testing/external access.
 	window.HitobitoAutoConfig = HitobitoAutoConfig;
 })();
+
+
+
+
+
+
+
+
+
+
+
 
 

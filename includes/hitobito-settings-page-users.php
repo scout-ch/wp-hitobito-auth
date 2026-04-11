@@ -610,45 +610,21 @@ trait Hitobito_Settings_Page_Users {
                         .then(function(r){ return r.json(); })
                         .then(function(resp){
                             btn.disabled = false;
-                            if ( resp.success ) {
-                                /* Success — green tick, clear after 3s, reset input style */
-                                input.style.borderColor = '';
-                                input.style.boxShadow   = '';
-                                input.setAttribute('data-original', hid);
-                                if ( status ) {
+                            if ( status ) {
+                                if ( resp.success ) {
                                     status.textContent = '✓ ' + ( resp.data && resp.data.message ? resp.data.message : 'Saved' );
                                     status.style.color = '#1e7e34';
-                                    setTimeout(function(){ status.textContent = ''; }, 3000);
-                                }
-                            } else {
-                                /* Error — red highlight on input, message stays until input changes */
-                                input.style.borderColor = '#c5221f';
-                                input.style.boxShadow   = '0 0 0 1px #c5221f';
-                                if ( status ) {
+                                    input.setAttribute('data-original', hid);
+                                } else {
                                     status.textContent = '✗ ' + ( resp.data || 'Error' );
-                                    status.style.color  = '#c5221f';
-                                    status.style.display = 'block';
-                                    status.style.marginTop = '3px';
-                                    status.style.fontSize = '12px';
+                                    status.style.color = '#c5221f';
                                 }
-                                /* Clear error state as soon as the admin edits the field */
-                                input.addEventListener('input', function clearErr(){
-                                    input.style.borderColor = '';
-                                    input.style.boxShadow   = '';
-                                    if ( status ) {
-                                        status.textContent   = '';
-                                        status.style.display = '';
-                                        status.style.marginTop = '';
-                                    }
-                                    input.removeEventListener('input', clearErr);
-                                });
+                                setTimeout(function(){ status.textContent = ''; }, 4000);
                             }
                         })
                         .catch(function(){
                             btn.disabled = false;
-                            input.style.borderColor = '#c5221f';
-                            input.style.boxShadow   = '0 0 0 1px #c5221f';
-                            if ( status ) { status.textContent = '✗ Request failed'; status.style.color = '#c5221f'; }
+                            if ( status ) { status.textContent = '✗ Error'; status.style.color = '#c5221f'; }
                         });
                 });
             });

@@ -59,6 +59,7 @@ class Hitobito_Option_Settings extends OpenID_Connect_Generic_Option_Settings {
 
 			// ── Connection tab ────────────────────────────────────────────────
 			// Fields hidden in "simple settings" mode are marked (advanced).
+			'simple_settings'        => 0,                                                       // iOS-style toggle for simple/advanced view
 			'endpoint_url'           => 'pbs_prod',                                              // Hitobito URL dropdown (simple mode)
 			'login_type'             => defined( 'OIDC_LOGIN_TYPE' )            ? OIDC_LOGIN_TYPE            : 'button',
 			'client_id'              => defined( 'OIDC_CLIENT_ID' )             ? OIDC_CLIENT_ID             : '',
@@ -68,6 +69,7 @@ class Hitobito_Option_Settings extends OpenID_Connect_Generic_Option_Settings {
 			'endpoint_userinfo'      => defined( 'OIDC_ENDPOINT_USERINFO_URL' ) ? OIDC_ENDPOINT_USERINFO_URL : '',           // (advanced)
 			'endpoint_token'         => defined( 'OIDC_ENDPOINT_TOKEN_URL' )    ? OIDC_ENDPOINT_TOKEN_URL    : '',           // (advanced)
 			'endpoint_end_session'   => defined( 'OIDC_ENDPOINT_LOGOUT_URL' )   ? OIDC_ENDPOINT_LOGOUT_URL   : '',           // (advanced)
+			'endpoint_jwks'          => '',                                                      // (advanced) JWKS URI for JWT validation
 			'acr_values'             => defined( 'OIDC_ACR_VALUES' )            ? OIDC_ACR_VALUES            : '',           // (advanced)
 			'no_sslverify'           => 0,                                                       // (advanced)
 			'http_request_timeout'   => 5,                                                       // (advanced)

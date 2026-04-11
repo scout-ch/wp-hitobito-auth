@@ -17,7 +17,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 // Each file contains one trait with the methods for that settings tab.
 require_once __DIR__ . '/hitobito-settings-page-connection.php';
 require_once __DIR__ . '/hitobito-settings-page-users.php';
-require_once __DIR__ . '/hitobito-settings-page-debug.php';
 
 /**
  * Hitobito_Settings_Page class.
@@ -26,13 +25,11 @@ require_once __DIR__ . '/hitobito-settings-page-debug.php';
  * Tab-specific logic lives in traits:
  *   Hitobito_Settings_Page_Connection  — Connection tab (endpoint URL helpers, do_select_custom)
  *   Hitobito_Settings_Page_Users       — Users tab (format group, role-mappings table)
- *   Hitobito_Settings_Page_Debug       — Role Debug tab
  */
 class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
 
     use Hitobito_Settings_Page_Connection;
     use Hitobito_Settings_Page_Users;
-    use Hitobito_Settings_Page_Debug;
 
     // ── Properties ────────────────────────────────────────────────────────────
 
@@ -40,7 +37,10 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
      * Connection-tab fields hidden when "Simple settings" is on.
      * Simple mode shows: Hitobito URL, Client ID, Client Secret, Scope
      * Advanced mode shows: All connection settings including endpoints, login type, etc.
-     * Users / Authorization / Logging tabs are NEVER affected by this toggle.
+     * 
+     * IMPORTANT: This list should ONLY contain fields from the Connection tab (client_settings section).
+     * Fields from other tabs (Users, Authorization, Logging) are NEVER affected by this toggle
+     * to avoid confusion - the simple/advanced toggle is connection-specific only.
      *
      * @var array<string>
      */
@@ -52,38 +52,52 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
         'endpoint_token',
         'endpoint_end_session',
         'endpoint_jwks',
-        
-        // Advanced authentication settings
+
+        // Scope is fixed for Hitobito - always "openid with_roles"
+        // Advanced users can override it, but it is hidden in simple mode.
+        'scope',
+
+        // Advanced authentication settings (Connection tab only)
         'acr_values',
-        'identity_key',
+        // NOTE: identity_key is NOT in this list - it's completely hidden
+        // because Hitobito uses username_format instead.
+        // Subject identity is always 'sub' from the ID token (hard-coded in upstream).
         'nickname_key',
         
-        // Technical settings
+        // Technical settings (Connection tab only)
         'no_sslverify',
         'http_request_timeout',
-        'enforce_privacy',
         
-        // Redirect and state management
-        'alternate_redirect_uri',
-        'redirect_user_back',
+        // State management (Connection tab only)
         'state_time_limit',
         
-        // Token management
+        // Token management (Connection tab only)
         'token_refresh_enable',
         
-        // User linking
-        'link_existing_users',
-        'create_if_does_not_exist',
-        
-        // Display settings
-        'nickname_key',
-        'displayname_format',
-        'identify_with_username',
+        // ──────────────────────────────────────────────────────────────────────
+        // ALWAYS VISIBLE (even in simple mode):
+        // ──────────────────────────────────────────────────────────────────────
+        // - 'alternate_redirect_uri' → Important: affects callback URL that must
+        //   be registered in Hitobito. Admins need to see this to know which
+        //   redirect URI to configure.
+        //
+        // REMOVED: User tab fields (always visible regardless of simple mode)
+        // ──────────────────────────────────────────────────────────────────────
+        // - 'link_existing_users' → Users tab, always visible
+        // - 'create_if_does_not_exist' → Users tab, always visible
+        // - 'redirect_user_back' → Users tab, always visible
+        // - 'enforce_privacy' → Authorization tab, always visible
+        // - 'displayname_format' → Removed (doesn't exist - using user_format_group)
+        // - 'identify_with_username' → Hidden completely (not used)
     );
 
     /**
      * Map of selectable endpoint URL identifiers to their base URLs.
      * Used by Hitobito_Settings_Page_Connection trait.
+     * 
+     * ← Note: Endpoint paths (oauth/authorize, oauth/token, etc.) are no longer 
+     *   hardcoded here. They are auto-discovered via .well-known/openid-configuration
+     *   when admin clicks "Auto-configure" button.
      *
      * @var array<string,string>
      */
@@ -95,15 +109,16 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
     );
 
     /**
-     * Relative suffixes appended to the base URL per endpoint.
-     * Used by Hitobito_Settings_Page_Connection trait.
+     * Settings page tabs definition.
+     * Maps tab ID to tab label.
      *
      * @var array<string,string>
      */
-    protected $endpoint_suffix_map = array(
-        'endpoint_login'    => 'oauth/authorize',
-        'endpoint_userinfo' => 'oauth/userinfo',
-        'endpoint_token'    => 'oauth/token',
+    protected $settings_tabs = array(
+        'connection'    => 'Connection',
+        'users'         => 'Users',
+        'authorization' => 'Authorization',
+        'logging'       => 'Logging',
     );
 
     // ── Registration & Asset Enqueuing ────────────────────────────────────────
@@ -383,6 +398,14 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
             }
         }
 
+        // ← Hitobito: Hide identity_key completely - we use username_format instead.
+        // Subject identity is always 'sub' from ID token (hard-coded in upstream client).
+        // The identity_key setting only affects username generation, which we override
+        // via username_format + our filter_alter_user_claim() injection.
+        if ( isset( $original_fields['identity_key'] ) ) {
+            $original_fields['identity_key']['hidden'] = true;
+        }
+
         return apply_filters( 'openid-connect-generic-settings-fields', array_merge( $new_fields, $original_fields ) );
     }
 
@@ -482,15 +505,14 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
         if ( isset( $options['endpoint_url'] ) && ! $this->is_valid_endpoint_url_choice( $options['endpoint_url'] ) ) {
             $options['endpoint_url'] = '';
         }
-
         if ( $simple_after ) {
             foreach ( $this->advanced_settings as $field_key ) {
                 if ( ! isset( $input[ $field_key ] ) && isset( $current_values[ $field_key ] ) ) {
                     $options[ $field_key ] = $current_values[ $field_key ];
                 }
             }
-            $this->sync_endpoint_url_selection( $options, $current_values );
-            $this->apply_endpoint_url_mapping( $options );
+            // ← Note: apply_endpoint_url_mapping() removed - endpoints are now auto-discovered via button
+            // ← Note: sync_endpoint_url_selection() removed - no longer needed with auto-discover
         } else {
             if ( ! isset( $input['endpoint_url'] ) && isset( $current_values['endpoint_url'] ) ) {
                 $options['endpoint_url'] = $current_values['endpoint_url'];
@@ -591,14 +613,11 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
             $redirect_uri = site_url( '/openid-connect-authorize' );
         }
 
-        $nonce = wp_create_nonce( 'hitobito_debug_roles' );
-
         $tabs = array(
             'connection'    => __( 'Connection',    'daggerhart-openid-connect-generic' ),
             'users'         => __( 'Users',         'daggerhart-openid-connect-generic' ),
             'authorization' => __( 'Authorization', 'daggerhart-openid-connect-generic' ),
             'logging'       => __( 'Logging',       'daggerhart-openid-connect-generic' ),
-            'debug'         => __( 'Role Debug',    'daggerhart-openid-connect-generic' ),
         );
 
         $section_map = array(
@@ -606,7 +625,6 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
             'users'         => 'user_settings',
             'authorization' => 'authorization_settings',
             'logging'       => 'log_settings',
-            'debug'         => null,
         );
         ?>
         <div class="wrap">
@@ -664,9 +682,6 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
                             </div>
                         <?php endif; ?>
 
-                        <?php if ( 'debug' === $id ) : ?>
-                            <?php $this->render_debug_tab_content( $nonce ); ?>
-                        <?php endif; ?>
 
                     </div>
                 <?php endforeach; ?>
@@ -691,8 +706,6 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
         (function () {
             var panels      = document.querySelectorAll( '.hitobito-tab-panel' );
             var links       = document.querySelectorAll( '.hitobito-tab-link' );
-            var footer      = document.getElementById( 'hitobito-settings-footer' );
-            var submitWrap  = document.getElementById( 'hitobito-submit-wrap' );
             var STORAGE_KEY = 'hitobito_active_tab';
 
             function activate( tabId ) {
@@ -706,9 +719,6 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
                     if ( l.getAttribute( 'data-tab' ) === tabId ) { l.classList.add( 'nav-tab-active' ); }
                 } );
 
-                var isDebug = ( tabId === 'debug' );
-                if ( submitWrap ) { submitWrap.style.display = isDebug ? 'none' : ''; }
-                if ( footer )     { footer.style.display     = isDebug ? 'none' : ''; }
 
                 try { sessionStorage.setItem( STORAGE_KEY, tabId ); } catch ( e ) {}
             }

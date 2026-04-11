@@ -82,14 +82,16 @@
 		 * Update field visibility based on simple mode toggle
 		 * 
 		 * Simple Mode (ON): Show Hitobito URL, Client ID, Client Secret, Scope
-		 * Advanced Mode (OFF): Show all fields
+		 * Advanced Mode (OFF): Show all Connection tab fields
+		 * 
+		 * IMPORTANT: Only affects Connection tab fields. Fields from other tabs
+		 * (Users, Authorization, Logging) are NEVER hidden by this toggle.
 		 */
 		updateFieldVisibility: function( isSimpleMode ) {
 			console.log( 'Hitobito: Updating field visibility. Simple mode:', isSimpleMode );
 
-			// List of field IDs to hide in simple mode
-			// Simple mode shows: endpoint_url, client_id, client_secret, scope
-			// Advanced mode shows everything
+			// List of field IDs to hide in simple mode (Connection tab ONLY)
+			// This list must match $advanced_settings in hitobito-settings-page.php
 			const advancedFields = [
 				// OAuth/OpenID endpoints
 				'login_type',
@@ -98,32 +100,33 @@
 				'endpoint_token',
 				'endpoint_end_session',
 				'endpoint_jwks',
+
+				// Scope - fixed for Hitobito, hidden in simple mode
+				'scope',
 				
-				// Advanced authentication
+				// Advanced authentication (Connection tab)
 				'acr_values',
-				'identity_key',
 				'nickname_key',
 				
-				// Technical settings
+				// Technical settings (Connection tab)
 				'no_sslverify',
 				'http_request_timeout',
-				'enforce_privacy',
 				
-				// Redirect and state
-				'alternate_redirect_uri',
-				'redirect_user_back',
+				// State management (Connection tab)
 				'state_time_limit',
 				
-				// Token management
+				// Token management (Connection tab)
 				'token_refresh_enable',
 				
-				// User linking
-				'link_existing_users',
-				'create_if_does_not_exist',
+				// NOTE: alternate_redirect_uri is ALWAYS VISIBLE (even in simple mode)
+				// because it affects the callback URL that must be registered in Hitobito.
+				// Admins need to see which redirect URI to use.
 				
-				// Display settings
-				'displayname_format',
-				'identify_with_username'
+				// NOTE: Removed fields that are in other tabs:
+				// - 'link_existing_users' → Users tab (always visible)
+				// - 'create_if_does_not_exist' → Users tab (always visible)
+				// - 'redirect_user_back' → Users tab (always visible)
+				// - 'enforce_privacy' → Authorization tab (always visible)
 			];
 
 			advancedFields.forEach( function( fieldId ) {
@@ -176,6 +179,8 @@
 	// Expose for testing
 	window.HitobitoSettingsPage = HitobitoSettingsPage;
 })();
+
+
 
 
 

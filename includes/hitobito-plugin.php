@@ -62,8 +62,6 @@ class Hitobito_Plugin extends OpenID_Connect_Generic {
 		// ← Hitobito
 		spl_autoload_register( array( 'Hitobito_Plugin', 'hitobito_autoload' ) );
 
-		// ← Hitobito: register debug/role-mapping AJAX endpoint.
-		Hitobito_Role_Mapper::register();
 		// ← Hitobito
 		Hitobito_OpenID_Discovery::register();
 
@@ -80,6 +78,11 @@ class Hitobito_Plugin extends OpenID_Connect_Generic {
 
 		// ← Hitobito
 		add_action( 'admin_enqueue_scripts', array( $plugin, 'enqueue_admin_scripts' ) );
+
+		// ← upstream: JWKS-missing security notice.
+		if ( is_admin() ) {
+			add_action( 'admin_notices', array( $plugin, 'admin_notice_jwks_required' ) );
+		}
 
 		add_action( 'template_redirect', array( $plugin, 'enforce_privacy_redirect' ), 0 );
 		add_filter( 'the_content_feed', array( $plugin, 'enforce_privacy_feeds' ), 999 );

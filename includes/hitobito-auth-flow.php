@@ -635,17 +635,7 @@ class Hitobito_Auth_Flow {
 		//    but that loop appends a bare number (name2). We overwrite user_login
 		//    here with the dash-suffixed version so the final stored value is clean.
 		if ( ! empty( $user_data['user_login'] ) ) {
-			$base = sanitize_user( $user_data['user_login'], true );
-
-			// sanitize_user() in strict mode strips non-ASCII characters — a format
-			// like "{nickname}" with a value of "π" would produce an empty string,
-			// causing an infinite loop or a wp_insert_user() fatal below.
-			// Fall back to the Hitobito subject ID which is always safe ASCII.
-			if ( '' === $base ) {
-				$hitobito_id = $this->extract_hitobito_id( $user_claim );
-				$base        = sanitize_user( 'user-' . ( $hitobito_id ?: uniqid() ), true );
-			}
-
+			$base  = sanitize_user( $user_data['user_login'], true );
 			$login = $base;
 			$count = 1;
 			while ( username_exists( $login ) ) {

@@ -27,14 +27,14 @@ class OpenID_Connect_Generic_Login_Form {
 	 *
 	 * @var OpenID_Connect_Generic_Option_Settings
 	 */
-	private $settings;
+	protected $settings;
 
 	/**
 	 * Plugin client wrapper instance.
 	 *
 	 * @var OpenID_Connect_Generic_Client_Wrapper
 	 */
-	private $client_wrapper;
+	protected $client_wrapper;
 
 	/**
 	 * The class constructor.

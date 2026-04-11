@@ -175,11 +175,12 @@ class Hitobito_OpenID_Discovery {
 
 		// Return normalized endpoint mapping.
 		return array(
-			'endpoint_login'    => $config['authorization_endpoint'],
-			'endpoint_token'    => $config['token_endpoint'],
-			'endpoint_userinfo' => $config['userinfo_endpoint'],
-			'issuer'            => $config['issuer'] ?? '',
-			'endpoint_jwks'     => $config['jwks_uri'] ?? '',
+			'endpoint_login'      => $config['authorization_endpoint'],
+			'endpoint_token'      => $config['token_endpoint'],
+			'endpoint_userinfo'   => $config['userinfo_endpoint'],
+			'endpoint_end_session' => $config['end_session_endpoint'] ?? '',
+			'endpoint_jwks'       => $config['jwks_uri'] ?? '',
+			'issuer'              => $config['issuer'] ?? '',
 		);
 	}
 
@@ -218,4 +219,5 @@ class Hitobito_OpenID_Discovery {
 if ( is_admin() ) {
 	Hitobito_OpenID_Discovery::register();
 }
+
 

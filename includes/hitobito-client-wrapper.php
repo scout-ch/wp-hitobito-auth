@@ -207,15 +207,9 @@ class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
 	/**
 	 * Filter callback: openid-connect-generic-alter-user-claim.
 	 *
-	 * Fired at the very start of create_new_user(), BEFORE the upstream reads
-	 * nickname_key / identity_key from the claim.
-	 *
-	 * This pre-computes our composite format strings and injects the results
-	 * back into the claim under the keys the upstream will look up, so that
-	 * formats like "{first_name} {last_name} v/o {nickname}" work correctly
-	 * instead of failing with "no-nickname".
-	 *
-	 * It also ensures nickname_key is never empty at runtime (fallback: nickname).
+	 * Pre-populates the nickname before upstream's create_new_user() reads it,
+	 * which would otherwise fail composite formats with "no-nickname".
+	 * username_format is not injected - filter_alter_user_data() overwrites it.
 	 *
 	 * @param array $user_claim Hitobito user payload.
 	 *
@@ -232,7 +226,9 @@ class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
 		}
 
 		// ── nickname_format → injected under nickname_key ────────────────────
-		// Allows composite values like "{first_name} {last_name} v/o {nickname}".
+		// REQUIRED: The upstream calls get_nickname_from_claim() which validates
+		// that nickname exists in the claim. Without this injection, composite
+		// nicknames like "{first_name} {last_name}" would fail validation.
 		$nickname_format = isset( $s->nickname_format ) ? trim( (string) $s->nickname_format ) : '';
 		if ( '' !== $nickname_format ) {
 			$computed = $this->auth_flow->format_claim_string( $nickname_format, $user_claim );
@@ -241,16 +237,11 @@ class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
 			}
 		}
 
-		// ── username_format → injected under 'preferred_username' ────────────
-		// identity_key falls back to 'preferred_username' when its configured
-		// key is missing, so we inject the formatted username there.
-		$username_format = isset( $s->username_format ) ? trim( (string) $s->username_format ) : '';
-		if ( '' !== $username_format ) {
-			$computed = $this->auth_flow->format_claim_string( $username_format, $user_claim );
-			if ( '' !== $computed ) {
-				$user_claim['preferred_username'] = $computed;
-			}
-		}
+		// NOTE: username_format injection REMOVED - it was redundant.
+		// The username is set directly in filter_alter_user_data() via the
+		// 'openid-connect-generic-alter-user-data' filter, which runs right
+		// before wp_insert_user() and overwrites upstream's username determination.
+		// See docs/USERNAME_INJECTION_REDUNDANCY.md for full explanation.
 
 		return $user_claim;
 	}

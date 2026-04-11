@@ -22,16 +22,16 @@ class Hitobito_Login_Form extends OpenID_Connect_Generic_Login_Form {
 	/**
 	 * Register the login form with WordPress.
 	 *
-	 * Identical to the upstream register() except it uses `new static()` so
-	 * that PHP instantiates this subclass rather than the parent.
+	 * Uses `new static()` so the subclass is instantiated, not the parent.
 	 *
 	 * @param OpenID_Connect_Generic_Option_Settings $settings       Plugin settings.
 	 * @param OpenID_Connect_Generic_Client_Wrapper  $client_wrapper Plugin client wrapper.
+	 * @param OpenID_Connect_Generic_Client          $client         Plugin client.
 	 *
 	 * @return void
 	 */
-	public static function register( $settings, $client_wrapper ) {
-		$login_form = new static( $settings, $client_wrapper );
+	public static function register( $settings, $client_wrapper, $client ) {
+		$login_form = new static( $settings, $client_wrapper, $client );
 
 		add_filter( 'login_message', array( $login_form, 'handle_login_page' ), 99 );
 		add_shortcode( 'openid_connect_generic_login_button', array( $login_form, 'make_login_button' ) );

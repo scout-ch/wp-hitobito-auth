@@ -1,9 +1,12 @@
 .vs/
 .vscode/
 .ide/
+.idea/
 
 # Devcontainer stuff
 tools/local-env/*
 vendor/
 node_modules/
 grumphp.yml
+upstream/
+docs/
