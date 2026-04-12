@@ -225,23 +225,9 @@ class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
 			$s->nickname_key = 'nickname';
 		}
 
-		// ── nickname_format → injected under nickname_key ────────────────────
-		// REQUIRED: The upstream calls get_nickname_from_claim() which validates
-		// that nickname exists in the claim. Without this injection, composite
-		// nicknames like "{first_name} {last_name}" would fail validation.
-		$nickname_format = isset( $s->nickname_format ) ? trim( (string) $s->nickname_format ) : '';
-		if ( '' !== $nickname_format ) {
-			$computed = $this->auth_flow->format_claim_string( $nickname_format, $user_claim );
-			if ( '' !== $computed ) {
-				$user_claim[ $s->nickname_key ] = $computed;
-			}
-		}
-
-		// NOTE: username_format injection REMOVED - it was redundant.
-		// The username is set directly in filter_alter_user_data() via the
-		// 'openid-connect-generic-alter-user-data' filter, which runs right
-		// before wp_insert_user() and overwrites upstream's username determination.
-		// See docs/USERNAME_INJECTION_REDUNDANCY.md for full explanation.
+		// Fallback chain: nickname_format -> displayname_format ->
+		// username_format -> sub, so nobody ends up nicknamed after a raw sub.
+		$user_claim = $this->auth_flow->ensure_nickname_in_claim( $user_claim );
 
 		return $user_claim;
 	}

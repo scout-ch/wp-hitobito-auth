@@ -675,6 +675,59 @@ class Hitobito_Auth_Flow {
 	}
 
 	/**
+	 * Ensure the configured nickname_key is always populated in the claim.
+	 *
+	 * When nickname_format = '{nickname}' but the Hitobito user has no nickname
+	 * set, the format resolves to empty and the upstream get_nickname_from_claim()
+	 * returns a WP_Error, blocking login entirely.
+	 *
+	 * This method pre-populates nickname_key using a fallback chain so that both
+	 * create_new_user() (via filter_alter_user_claim) and action_update_user_fields()
+	 * always have a non-empty value to work with:
+	 *
+	 *   1. nickname_format   — the admin's explicit choice (may resolve to empty)
+	 *   2. displayname_format — usually "First Last", always human-readable
+	 *   3. username_format    — e.g. "Midata-{id}", always non-empty for Hitobito users
+	 *   4. sub               — absolute fallback, always present per OIDC spec
+	 *
+	 * Must be called AFTER normalize_claim() so that {id} and {sub} are both set.
+	 *
+	 * @param array $user_claim Normalized Hitobito claim.
+	 *
+	 * @return array
+	 */
+	public function ensure_nickname_in_claim( array $user_claim ) {
+		$s            = $this->settings;
+		$nickname_key = ! empty( $s->nickname_key ) ? $s->nickname_key : 'nickname';
+
+		// Already populated from the Hitobito claim — nothing to do.
+		if ( ! empty( $user_claim[ $nickname_key ] ) ) {
+			return $user_claim;
+		}
+
+		// Try configured format strings in preference order.
+		$fallback_keys = array( 'nickname_format', 'displayname_format', 'username_format' );
+		foreach ( $fallback_keys as $key ) {
+			$fmt = isset( $s->{$key} ) ? trim( (string) $s->{$key} ) : '';
+			if ( '' === $fmt ) {
+				continue;
+			}
+			$computed = $this->format_claim_string( $fmt, $user_claim );
+			if ( '' !== $computed ) {
+				$user_claim[ $nickname_key ] = $computed;
+				return $user_claim;
+			}
+		}
+
+		// Absolute fallback: sub is guaranteed by the OIDC spec.
+		if ( ! empty( $user_claim['sub'] ) ) {
+			$user_claim[ $nickname_key ] = (string) $user_claim['sub'];
+		}
+
+		return $user_claim;
+	}
+
+	/**
 	 * Action callback: openid-connect-generic-update-user-using-current-claim.
 	 *
 	 * Fires on EVERY login (new and existing) from inside login_user().
@@ -691,6 +744,7 @@ class Hitobito_Auth_Flow {
 	 */
 	public function action_update_user_fields( WP_User $user, array $user_claim ) {
 		$user_claim = $this->normalize_claim( $user_claim );
+		$user_claim = $this->ensure_nickname_in_claim( $user_claim );
 
 		$format_map = array(
 			'firstname_format'   => 'first_name',
