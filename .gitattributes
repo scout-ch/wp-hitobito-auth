@@ -1,0 +1,7 @@
+# Ensure shell scripts always use LF line endings (never CRLF)
+*.sh text eol=lf
+
+# PHP and JS use auto line ending normalization
+*.php text=auto
+*.js text=auto
+*.json text=auto

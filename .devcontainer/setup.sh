@@ -2,6 +2,11 @@
 
 set -eu
 
+# Allow wp-cli to run as root (needed when exec'd via docker compose as root user)
+export WP_CLI_ALLOW_ROOT=1
+
+echo "[setup] Starting dev environment setup..."
+
 # Make sure these env vars are always defined (even outside Codespaces)
 CODESPACES="${CODESPACES:-}"
 CODESPACE_NAME="${CODESPACE_NAME:-}"
@@ -11,8 +16,10 @@ GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN="${GITHUB_CODESPACES_PORT_FORWARDING_DO
 # false always return 1
 if [ -z "${CODESPACES}" ] ; then
     SITE_HOST="http://localhost:8080"
+    echo "[setup] Running locally → site URL: ${SITE_HOST}"
 else
     SITE_HOST="https://${CODESPACE_NAME}-8080.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}"
+    echo "[setup] Running in Codespaces → site URL: ${SITE_HOST}"
 fi
 
 PLUGIN_DIR=/workspaces/wordpress-hitobito-login
@@ -23,53 +30,78 @@ DB_USER=wordpress
 DB_PASS=wordpress
 DB_HOST=db
 
+echo "[setup] Plugin dir: ${PLUGIN_DIR}"
+echo "[setup] WordPress dir: ${WP_DIR}"
+
+# Fix git safe directory if needed (Windows bind mounts with root user cause dubious ownership errors)
+if ! git -C "${PLUGIN_DIR}" rev-parse --git-dir >/dev/null 2>&1; then
+    echo "[setup] Adding git safe.directory exception for ${PLUGIN_DIR}..."
+    git config --global --add safe.directory "${PLUGIN_DIR}" || true
+fi
+
 # Attempt to make ipv4 traffic have a higher priority than ipv6 (best-effort).
+echo "[setup] Configuring IPv4 priority..."
 if command -v sudo >/dev/null 2>&1; then
     sudo sh -c "grep -q '::ffff:0:0/96 100' /etc/gai.conf || echo 'precedence ::ffff:0:0/96 100' >> /etc/gai.conf" || true
 fi
 
 # Ensure we can actually write to the mounted dirs (important on Windows)
+echo "[setup] Fixing mount permissions..."
 if command -v sudo >/dev/null 2>&1; then
     sudo chown -R wp_php:wp_php "${PLUGIN_DIR}" "${WP_DIR}" 2>/dev/null || true
 fi
 
 # --- Composer dependencies (plugin repo) ---
+# --no-dev skips test/linting tools and johnpbloch/wordpress-core (a ~50MB zip that
+# times out on Windows bind mounts). WP core is installed separately via wp core download.
+echo "[setup] Installing Composer dependencies (--no-dev)..."
 cd "${PLUGIN_DIR}"
-echo "Installing Composer dependencies..."
 COMPOSER_NO_INTERACTION=1 COMPOSER_ALLOW_XDEBUG=0 COMPOSER_MEMORY_LIMIT=-1 \
-    composer install --no-progress
+    composer install --no-dev --no-progress
+echo "[setup] Composer done."
 
-# --- NPM dependencies (plugin repo) ---
+# --- NPM dependencies (plugin repo, optional) ---
+# Only needed to compile JS/CSS assets. Skip with: SKIP_NPM=1 bash .devcontainer/setup.sh
+# WARNING: slow on Windows bind mounts (~20+ min for a fresh install).
 cd "${PLUGIN_DIR}"
-if [ ! -d "node_modules" ]; then
-    echo "Installing NPM dependencies..."
+if [ "${SKIP_NPM:-0}" = "1" ]; then
+    echo "[setup] Skipping NPM (SKIP_NPM=1)."
+elif [ ! -d "node_modules" ]; then
+    echo "[setup] Installing NPM dependencies (this is slow on Windows)..."
     npm ci
+    echo "[setup] NPM done."
+else
+    echo "[setup] NPM dependencies already installed, skipping."
 fi
 
 # --- WordPress core in /app ---
 cd "${WP_DIR}"
+echo "[setup] Checking WordPress core in ${WP_DIR}..."
 
 # If wp-load.php is missing, there is no WordPress core yet → download it
 if [ ! -f "wp-load.php" ]; then
-    echo "Downloading WordPress core into ${WP_DIR}..."
+    echo "[setup] wp-load.php not found — downloading WordPress core..."
     wp core download --force --skip-content
+    echo "[setup] WordPress core downloaded."
+else
+    echo "[setup] WordPress core already present."
 fi
 
 # Wait for the DB to be reachable (simple retry loop)
-echo "Waiting for database at ${DB_HOST}..."
+echo "[setup] Waiting for database at ${DB_HOST}..."
 max_retries=30
 for i in $(seq 1 "${max_retries}"); do
     if wp db check --quiet >/dev/null 2>&1; then
-        echo "Database is reachable."
+        echo "[setup] Database is reachable."
         break
     fi
-    echo "  Attempt ${i}/${max_retries} failed, retrying in 2s..."
+    echo "[setup]   Attempt ${i}/${max_retries} failed, retrying in 2s..."
     sleep 2
 done
 
 # Create wp-config.php if it doesn't exist
 if [ ! -f "wp-config.php" ]; then
-    echo "Creating wp-config.php..."
+    echo "[setup] Creating wp-config.php..."
     wp config create \
         --dbname="${DB_NAME}" \
         --dbuser="${DB_USER}" \
@@ -77,11 +109,14 @@ if [ ! -f "wp-config.php" ]; then
         --dbhost="${DB_HOST}" \
         --skip-check \
         --quiet
+    echo "[setup] wp-config.php created."
+else
+    echo "[setup] wp-config.php already exists, skipping."
 fi
 
 # Now install WordPress if not installed yet
 if ! wp core is-installed >/dev/null 2>&1; then
-    echo "Setting up WordPress at ${SITE_HOST}..."
+    echo "[setup] Installing WordPress at ${SITE_HOST}..."
     wp core install \
         --url="${SITE_HOST}" \
         --title="OpenID Connect Development" \
@@ -89,16 +124,17 @@ if ! wp core is-installed >/dev/null 2>&1; then
         --admin_email="admin@example.com" \
         --admin_password="password" \
         --skip-email
+    echo "[setup] WordPress installed. Login: admin / password"
+else
+    echo "[setup] WordPress already installed, skipping."
 fi
 
-#
-# 4) Enable debug logging (always keep this on in dev)
-#
-echo "Ensuring WP debug constants are set..."
-
+# Enable debug logging (always keep this on in dev)
+echo "[setup] Setting WP debug constants..."
 wp config set WP_DEBUG true --raw --type=constant --quiet
 wp config set WP_DEBUG_LOG true --raw --type=constant --quiet
 wp config set WP_DEBUG_DISPLAY false --raw --type=constant --quiet
 wp config set SCRIPT_DEBUG true --raw --type=constant --quiet
+echo "[setup] Debug constants set."
 
-echo "Done!"
+echo "[setup] Setup complete!"
