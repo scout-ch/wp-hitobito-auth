@@ -70,6 +70,12 @@ class Hitobito_Option_Settings extends OpenID_Connect_Generic_Option_Settings {
 			'endpoint_token'         => defined( 'OIDC_ENDPOINT_TOKEN_URL' )    ? OIDC_ENDPOINT_TOKEN_URL    : '',           // (advanced)
 			'endpoint_end_session'   => defined( 'OIDC_ENDPOINT_LOGOUT_URL' )   ? OIDC_ENDPOINT_LOGOUT_URL   : '',           // (advanced)
 			'endpoint_jwks'          => '',                                                      // (advanced) JWKS URI for JWT validation
+			// Upstream 3.11.3 takes these positionally; without defaults they
+			// arrive null and JWT validation fails silently.
+			'issuer'                 => '',      // Expected `iss` claim; auto-configure fills it in  // (advanced)
+			'jwks_cache_ttl'         => 3600,    // Seconds to cache the JWKS response                // (advanced)
+			'allow_internal_idp'     => 0,       // Permit private-network IdPs (disables SSRF guard) // (advanced)
+			'login_button_text'      => '',      // Upstream 3.11.3; empty means "use the default"    // (advanced)
 			'acr_values'             => defined( 'OIDC_ACR_VALUES' )            ? OIDC_ACR_VALUES            : '',           // (advanced)
 			'no_sslverify'           => 0,                                                       // (advanced)
 			'http_request_timeout'   => 5,                                                       // (advanced)

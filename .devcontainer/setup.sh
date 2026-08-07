@@ -30,6 +30,9 @@ DB_USER=wordpress
 DB_PASS=wordpress
 DB_HOST=db
 
+# Attempt to make ipv4 traffic have a higher priority than ipv6.
+grep -qxF 'precedence ::ffff:0:0/96 100' /etc/gai.conf || sudo sh -c "echo 'precedence ::ffff:0:0/96 100' >> /etc/gai.conf"
+
 echo "[setup] Plugin dir: ${PLUGIN_DIR}"
 echo "[setup] WordPress dir: ${WP_DIR}"
 

@@ -94,8 +94,9 @@ class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
 			add_action( 'parse_request', array( $client_wrapper, 'alternate_redirect_uri_parse_request' ) );
 		}
 
-		if ( is_user_logged_in() ) {
-			add_action( 'wp_loaded', array( $client_wrapper, 'ensure_tokens_still_fresh' ) );
+		// Realigned with upstream in 3.11.3; the old form ignored this setting.
+		if ( $settings->token_refresh_enable ) {
+			add_action( 'init', array( $client_wrapper, 'ensure_tokens_still_fresh' ) );
 		}
 
 		// ── Hitobito-specific hooks: NEW-user creation ────────────────────────────
