@@ -69,6 +69,32 @@ if ( ! function_exists( 'esc_html__' ) ) {
 		return $text; }
 }
 
+// ── 0. The version must be stated identically in all three places ───────────
+// These drifted before: readme.txt still claimed upstream's 3.10.0 while the
+// plugin was 1.0.0. WordPress reads the header, the updater reads the readme,
+// and the class constant drives the upgrade routine — a mismatch means one of
+// them is lying to somebody.
+$plugin_src = file_get_contents( $root . '/openid-connect-generic.php' );
+$readme_src = file_get_contents( $root . '/readme.txt' );
+
+preg_match( '/^ \* Version:\s+(\S+)/m', $plugin_src, $m_header );
+preg_match( "/const VERSION\s*=\s*'([^']+)'/", $plugin_src, $m_const );
+preg_match( '/^Stable tag:\s*(\S+)/m', $readme_src, $m_readme );
+
+$versions = array(
+	'plugin header'      => isset( $m_header[1] ) ? $m_header[1] : '?',
+	'VERSION constant'   => isset( $m_const[1] ) ? $m_const[1] : '?',
+	'readme Stable tag'  => isset( $m_readme[1] ) ? $m_readme[1] : '?',
+);
+
+if ( count( array_unique( $versions ) ) !== 1 ) {
+	$parts = array();
+	foreach ( $versions as $where => $v ) {
+		$parts[] = "$where=$v";
+	}
+	$fail[] = 'version disagrees between sources: ' . implode( ', ', $parts );
+}
+
 // ── 1. Composer runtime dependencies must actually be autoloaded ────────────
 $composer = json_decode( file_get_contents( $root . '/composer.json' ), true );
 $runtime  = array_diff_key(
