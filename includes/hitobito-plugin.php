@@ -56,6 +56,18 @@ class Hitobito_Plugin extends OpenID_Connect_Generic {
 	 * @return void
 	 */
 	public static function bootstrap() {
+		// ← upstream: firebase/php-jwt is a runtime dependency, so this is
+		// required. Guarded because upstream's bare require_once white-screens
+		// the site when it is missing; an admin notice keeps the site up.
+		$autoloader = dirname( __DIR__ ) . '/vendor/autoload.php';
+
+		if ( ! file_exists( $autoloader ) ) {
+			add_action( 'admin_notices', array( __CLASS__, 'admin_notice_missing_dependencies' ) );
+			return;
+		}
+
+		require_once $autoloader;
+
 		// Upstream autoloader (handles OpenID_Connect_Generic_ prefix).
 		spl_autoload_register( array( 'OpenID_Connect_Generic', 'autoload' ) );
 
@@ -98,6 +110,9 @@ class Hitobito_Plugin extends OpenID_Connect_Generic {
 	 * @return void
 	 */
 	public function init() {
+		// ← upstream
+		$this->settings = apply_filters( 'openid-connect-generic-settings', $this->settings );
+
 		// ← upstream (identical)
 		$this->client = new OpenID_Connect_Generic_Client(
 			$this->settings->client_id,
@@ -124,7 +139,7 @@ class Hitobito_Plugin extends OpenID_Connect_Generic {
 			return;
 		}
 
-		OpenID_Connect_Generic_Login_Form::register( $this->settings, $this->client_wrapper );
+		OpenID_Connect_Generic_Login_Form::register( $this->settings, $this->client_wrapper, $this->client );
 
 		add_shortcode( 'openid_connect_generic_auth_url', array( $this->client_wrapper, 'get_authentication_url' ) );
 
@@ -136,6 +151,34 @@ class Hitobito_Plugin extends OpenID_Connect_Generic {
 			// ← Hitobito: use our tabbed settings page.
 			Hitobito_Settings_Page::register( $this->settings, $this->logger );
 		}
+	}
+
+	/**
+	 * Admin notice shown when the Composer dependencies are missing.
+	 *
+	 * ← Hitobito. Reached only when vendor/autoload.php is absent, which means
+	 * the plugin was installed from a source tree rather than a release build.
+	 *
+	 * @return void
+	 */
+	public static function admin_notice_missing_dependencies() {
+		if ( ! current_user_can( 'activate_plugins' ) ) {
+			return;
+		}
+		?>
+		<div class="notice notice-error">
+			<p>
+				<strong><?php esc_html_e( 'Hitobito Auth is inactive: dependencies are missing.', 'wordpress-hitobito-login' ); ?></strong>
+			</p>
+			<p>
+				<?php esc_html_e( 'The plugin needs its bundled libraries to verify Hitobito login tokens, and vendor/autoload.php was not found. Login via Hitobito is unavailable until this is resolved; the rest of the site is unaffected.', 'wordpress-hitobito-login' ); ?>
+			</p>
+			<p>
+				<?php esc_html_e( 'Install the official release archive, or from a source checkout run:', 'wordpress-hitobito-login' ); ?>
+				<code>composer install --no-dev --optimize-autoloader</code>
+			</p>
+		</div>
+		<?php
 	}
 
 	/**

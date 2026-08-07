@@ -69,6 +69,47 @@ Finally, share the vendor branch so every clone computes the same merge base:
 bash tools/upstream/upstream.sh push
 ```
 
+## Runtime dependencies are committed
+
+Since upstream 3.11.3 the plugin has a real runtime dependency —
+`firebase/php-jwt`, used to verify Hitobito ID token signatures — and
+`bootstrap()` requires `vendor/autoload.php`. Without it every login dies with
+`Class "Firebase\JWT\JWT" not found`.
+
+So the **runtime** dependency tree is committed to the repository: a plain
+checkout, and therefore any release zip, works with no build step. `.gitignore`
+un-ignores exactly `vendor/autoload.php`, `vendor/composer/` and
+`vendor/firebase/`; dev dependencies stay ignored, and `composer/installers`
+is excluded because it is a composer-plugin that never loads at runtime.
+
+**If an upstream merge changes `composer.json` or `composer.lock`, refresh it
+and commit the result:**
+
+```bash
+composer install --no-dev --optimize-autoloader
+```
+
+```bash
+git add vendor && git commit -m "Refresh bundled runtime dependencies"
+```
+
+Two safety nets, because this failure is invisible until someone else installs
+the plugin:
+
+- `upstream.sh verify` fails if fewer than five files under `vendor/` are
+  tracked by git — which is what a stray `vendor/` line in `.gitignore` causes.
+  Note git cannot re-include anything beneath an excluded *directory*, so a
+  bare `vendor` rule silently defeats the un-ignore rules. That is exactly what
+  the 3.11.3 merge reintroduced from upstream's `.gitignore`.
+- If `vendor/autoload.php` is ever missing at runtime, `bootstrap()` shows an
+  admin notice and returns instead of white-screening the site. Hitobito login
+  becomes unavailable; nothing else breaks.
+
+Running plain `composer install` (with dev dependencies) will rewrite the
+autoload maps to include them. Re-run the `--no-dev` command above before
+committing, or you will ship autoload maps referencing packages that are not
+in the zip.
+
 ## Getting told about new releases
 
 Upgrades happen locally, so the reminder should too:
@@ -121,9 +162,55 @@ Two `new self()` calls are deliberately **not** listed —
 `OpenID_Connect_Generic_Login_Form::register()`. Those are worked around by
 overriding `register()` in the Hitobito subclass instead of editing upstream.
 
-## What `doctor` cannot catch
+## What `doctor` cannot catch — run `verify`
 
-Invariants are textual. A merge can still break the fork in ways only PHP sees:
+Invariants are textual, and text stayed green through three separate fatals
+during the 3.11.3 upgrade. Every one was an upstream API change that only PHP
+itself can see. So there is a second check:
+
+```bash
+bash tools/upstream/upstream.sh verify
+```
+
+It loads the real class hierarchy with WordPress stubbed out, so PHP performs
+its own compatibility checks. No database, no WordPress, no dev dependencies —
+it uses a local `php` if there is one, otherwise a throwaway Docker container.
+`merge` runs it automatically after committing.
+
+It checks four things:
+
+1. **Syntax** of every plugin file. Catches a method declared twice, which is
+   what happens when the fork cherry-picked something upstream later shipped
+   at a different position in the file.
+2. **Declaration compatibility** — parents loaded before subclasses, so PHP
+   raises *"must be compatible with"* itself. This is what catches an override
+   that is missing a return type upstream has added.
+3. **Override signatures** via reflection: return types and parameter counts
+   against each parent. `__construct` is treated separately because PHP exempts
+   it, though a constructor needing more arguments than its parent still breaks
+   inherited callers.
+4. **Runtime dependencies**: if `composer.json` requires anything beyond `php`,
+   assert something loads `vendor/autoload.php`, that it exists, and that the
+   class actually resolves. A package can sit in `vendor/` and still not be in
+   the autoload map — that exact state broke every login after 3.11.3.
+
+### What even `verify` cannot catch
+
+Call sites. `OpenID_Connect_Generic_Login_Form::register()` grew a third
+argument in 3.11.3; the declaration is fine, the *call* in
+`Hitobito_Plugin::init()` was wrong, and only executing that line reveals it.
+That needs real static analysis:
+
+```bash
+composer phpstan
+```
+
+`phpstan.neon.dist` came back with the 3.11.3 merge. Run it once `vendor/` is
+healthy.
+
+Neither replaces logging in. This is an authentication plugin.
+
+## Other things a merge can break, which no check covers:
 
 - **Changed constructor signatures.** `Hitobito_Plugin::init()` calls
   `new OpenID_Connect_Generic_Client( … )` positionally. Upstream 3.11.3 grew

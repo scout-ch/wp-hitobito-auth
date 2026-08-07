@@ -154,7 +154,7 @@ class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
 	 *
 	 * @return void
 	 */
-	public function login_user( $user, $token_response, $id_token_claim, $user_claim, $subject_identity ) {
+	public function login_user( $user, $token_response, $id_token_claim, $user_claim, $subject_identity ): void {
 		$is_new_user                 = ( null !== $this->newly_created_user_id && $user->ID === $this->newly_created_user_id );
 		$this->newly_created_user_id = null;
 

@@ -459,6 +459,69 @@ cmd_patch() {
 	fi
 }
 
+# Checks that need PHP itself, because `doctor` only compares text — and text
+# stayed green through three separate fatals after the 3.11.3 merge.
+#
+# Uses a local `php` if there is one, otherwise a throwaway Docker container.
+# Never needs dev dependencies, a database, or a WordPress install.
+cmd_verify() {
+	local php_run
+	if command -v php >/dev/null 2>&1; then
+		php_run="php"
+		info "using local php ($(php -r 'echo PHP_VERSION;' 2>/dev/null))"
+	elif command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+		php_run="docker run --rm -v ${REPO_ROOT}:/app -w /app php:8.1-cli-alpine php"
+		info "no local php; using docker (php:8.1-cli-alpine)"
+	else
+		warn "neither php nor a running docker daemon is available - skipping"
+		warn "this is the check that catches upstream API changes; do not skip it before releasing"
+		return 0
+	fi
+
+	local rc=0
+
+	echo
+	info "1/3 syntax"
+	local f
+	for f in "${REPO_ROOT}/openid-connect-generic.php" "${REPO_ROOT}"/includes/*.php; do
+		local rel="${f#$REPO_ROOT/}"
+		if ! MSYS_NO_PATHCONV=1 $php_run -l "$rel" >/dev/null 2>&1; then
+			echo "  ${C_RED}FAIL${C_RESET} ${rel}"
+			MSYS_NO_PATHCONV=1 $php_run -l "$rel" 2>&1 | sed 's/^/      /'
+			rc=1
+		fi
+	done
+	[ "$rc" -eq 0 ] && echo "  ${C_GREEN}all files parse${C_RESET}"
+
+	# The runtime dependency tree is committed so a checkout or release zip
+	# needs no build step. A stray `vendor/` line in .gitignore silently undoes
+	# that, and the symptom only shows up on someone else's install.
+	info "2/3 runtime dependencies are committed, not just present locally"
+	local tracked_vendor
+	tracked_vendor="$(git -C "$REPO_ROOT" ls-files vendor/ | wc -l | tr -d ' ')"
+	if [ "$tracked_vendor" -lt 5 ]; then
+		echo "  ${C_RED}FAIL${C_RESET} only ${tracked_vendor} file(s) under vendor/ are tracked by git"
+		echo "      a fresh clone would have no autoloader and every login would fail"
+		echo "      check .gitignore for a rule excluding the vendor directory itself"
+		rc=1
+	else
+		echo "  ${C_GREEN}${tracked_vendor} files tracked${C_RESET}"
+	fi
+
+	info "3/3 class declarations, overrides and runtime dependencies"
+	if MSYS_NO_PATHCONV=1 $php_run tools/upstream/verify.php 2>&1 | sed 's/^/  /'; then
+		:
+	else
+		rc=1
+	fi
+
+	echo
+	if [ "$rc" -ne 0 ]; then
+		die "verification failed - see above"
+	fi
+	info "${C_GREEN}verify passed${C_RESET}"
+}
+
 # Regenerate fork-invariants.tsv from the fork's actual delta against its base,
 # so the file cannot drift out of date as the fork evolves.
 cmd_learn() {
@@ -666,7 +729,8 @@ cmd_merge() {
 		echo
 		echo "  Then finish with:"
 		echo "    bash tools/upstream/upstream.sh patch     # re-apply private->protected"
-		echo "    bash tools/upstream/upstream.sh doctor    # verify nothing regressed"
+		echo "    bash tools/upstream/upstream.sh doctor    # textual invariants"
+		echo "    bash tools/upstream/upstream.sh verify    # PHP-level: the one that catches API changes"
 		echo "    echo ${version} > tools/upstream/UPSTREAM_VERSION"
 		echo "    git add -A && git commit"
 		echo
@@ -712,7 +776,19 @@ with tools/upstream/upstream.sh. See UPGRADING.md."
 
 	echo
 	info "${C_GREEN}merged cleanly${C_RESET} - now at upstream ${version}"
-	info "next: run the test suite and check the Hitobito subclasses still line up"
+
+	# Run the PHP-level checks after committing rather than before. A merge that
+	# changes composer.json legitimately needs `composer install` before verify
+	# can pass, so a failure here means "there is follow-up work", not "the
+	# merge was wrong" — blocking the commit would be the wrong call.
+	echo
+	if ( cmd_verify ); then
+		info "next: test an actual login; runtime behaviour is still unverified"
+	else
+		echo
+		warn "the merge is committed, but the checks above must be resolved before this works"
+		warn "re-run with: bash tools/upstream/upstream.sh verify"
+	fi
 }
 
 # Share the vendor branch so every clone computes the same merge base.
@@ -741,6 +817,7 @@ ${C_BOLD}Everyday use${C_RESET}
 
 ${C_BOLD}Fork invariants${C_RESET}  (the private->protected / self->static edits)
   doctor              fail if upstream's version of those lines came back
+  verify              load the PHP: syntax, overrides, runtime deps
   patch               re-apply them
   learn               re-derive the invariant list from the current delta
 
@@ -776,6 +853,7 @@ main() {
 		install-hooks)   cmd_install_hooks "$@" ;;
 		uninstall-hooks) cmd_uninstall_hooks "$@" ;;
 		doctor)  cmd_doctor "$@" ;;
+		verify)  cmd_verify "$@" ;;
 		patch)   cmd_patch "$@" ;;
 		learn)   cmd_learn "$@" ;;
 		init)    cmd_init "$@" ;;
