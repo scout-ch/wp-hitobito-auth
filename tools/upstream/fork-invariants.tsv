@@ -1,0 +1,50 @@
+# Fork invariants — edits this fork MUST keep applied to upstream files.
+#
+# The Hitobito layer works by subclassing upstream classes (see UPGRADING.md).
+# That only works because a handful of upstream members were widened from
+# `private` to `protected`, and two factory calls were changed from `self` to
+# `static`. Every upstream merge can silently reintroduce upstream's version of
+# those lines — and the failure is quiet: PHP fatals at runtime, or the parent
+# class gets instantiated instead of the Hitobito subclass.
+#
+#   upstream.sh doctor   fails if any upstream text below is present again
+#   upstream.sh patch    rewrites upstream text -> fork text
+#   upstream.sh learn    regenerates this file from the current fork delta
+#
+# Format, tab-separated:   <path>  <upstream text>  <fork text>
+# Matching is literal substring, not regex.
+#
+# NOTE: `new self(` in client-wrapper.php and login-form.php is deliberately
+# NOT listed. Those are worked around by overriding register() in
+# Hitobito_Client_Wrapper / Hitobito_Login_Form instead of editing upstream.
+
+openid-connect-generic.php	private $settings;	protected $settings;
+openid-connect-generic.php	private $logger;	protected $logger;
+openid-connect-generic.php	private $client;	protected $client;
+openid-connect-generic.php	self::bootstrap();	static::bootstrap();
+
+includes/openid-connect-generic-client-wrapper.php	private $settings;	protected $settings;
+includes/openid-connect-generic-client-wrapper.php	private $logger;	protected $logger;
+
+includes/openid-connect-generic-login-form.php	private $settings;	protected $settings;
+includes/openid-connect-generic-login-form.php	private $client_wrapper;	protected $client_wrapper;
+
+includes/openid-connect-generic-option-settings.php	private $values;	protected $values;
+includes/openid-connect-generic-option-settings.php	private $default_settings;	protected $default_settings;
+includes/openid-connect-generic-option-settings.php	private $environment_settings = array(	protected $environment_settings = array(
+
+includes/openid-connect-generic-option-logger.php	private $default_message_type = 'none';	protected $default_message_type = 'none';
+includes/openid-connect-generic-option-logger.php	private $log_limit = 1000;	protected $log_limit = 1000;
+includes/openid-connect-generic-option-logger.php	private $logging_enabled = true;	protected $logging_enabled = true;
+includes/openid-connect-generic-option-logger.php	private $logs;	protected $logs;
+includes/openid-connect-generic-option-logger.php	private function make_message(	protected function make_message(
+includes/openid-connect-generic-option-logger.php	private function upkeep_logs(	protected function upkeep_logs(
+includes/openid-connect-generic-option-logger.php	private function save_logs(	protected function save_logs(
+
+includes/openid-connect-generic-settings-page.php	private $settings;	protected $settings;
+includes/openid-connect-generic-settings-page.php	private $logger;	protected $logger;
+includes/openid-connect-generic-settings-page.php	private $settings_fields = array();	protected $settings_fields = array();
+includes/openid-connect-generic-settings-page.php	private $options_page_name = 'openid-connect-generic-settings';	protected $options_page_name = 'openid-connect-generic-settings';
+includes/openid-connect-generic-settings-page.php	private $settings_field_group;	protected $settings_field_group;
+includes/openid-connect-generic-settings-page.php	private function get_settings_fields(	protected function get_settings_fields(
+includes/openid-connect-generic-settings-page.php	new self( $settings, $logger )	new static( $settings, $logger )

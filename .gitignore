@@ -8,5 +8,7 @@ tools/local-env/*
 vendor/
 node_modules/
 grumphp.yml
-upstream/
-docs/
+# Anchored: the vendored upstream release copies at the repo root.
+# Must not match tools/upstream/, which holds the sync tooling.
+/upstream/
+/docs/

@@ -1,6 +1,14 @@
 # Ensure shell scripts always use LF line endings (never CRLF)
 *.sh text eol=lf
 
+# Upstream sync tooling data files. These are parsed by shell scripts, and the
+# last field of a fork-invariants.tsv row is replacement text written straight
+# into PHP source — a CRLF checkout would smuggle a carriage return into it.
+# Pinning to LF also stops UPSTREAM_VERSION showing as permanently modified
+# on Windows checkouts, where the script rewrites it with LF.
+tools/upstream/UPSTREAM_VERSION text eol=lf
+tools/upstream/fork-invariants.tsv text eol=lf
+
 # PHP and JS use auto line ending normalization
 *.php text=auto
 *.js text=auto

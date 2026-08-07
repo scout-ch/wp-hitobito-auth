@@ -1,0 +1,790 @@
+#!/usr/bin/env bash
+#
+# Upstream sync helper.
+#
+# Maintains a "vendor branch": an orphan branch holding pristine upstream
+# releases, one commit each. Being an ancestor of main, it lets `git merge` do
+# a real 3-way merge instead of hand-diffing release zips. See UPGRADING.md.
+#
+#   bash tools/upstream/upstream.sh <command>
+#
+# Run `bash tools/upstream/upstream.sh help` for the command list.
+
+set -euo pipefail
+
+UPSTREAM_URL="${UPSTREAM_URL:-https://github.com/oidc-wp/openid-connect-generic.git}"
+UPSTREAM_REMOTE="upstream"
+
+# Upstream tags live in their own ref namespace so they never show up in
+# `git tag` or get pushed to Codeberg by accident.
+TAG_NS="refs/upstream-tags"
+
+VENDOR_BRANCH="upstream-vendor"
+VENDOR_TAG_PREFIX="vendor"
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+VERSION_FILE="${REPO_ROOT}/tools/upstream/UPSTREAM_VERSION"
+INVARIANTS_FILE="${REPO_ROOT}/tools/upstream/fork-invariants.tsv"
+
+# ── output helpers ──────────────────────────────────────────────────────────
+
+if [ -t 1 ]; then
+	C_RESET=$'\033[0m'; C_BOLD=$'\033[1m'; C_DIM=$'\033[2m'
+	C_RED=$'\033[31m'; C_GREEN=$'\033[32m'; C_YELLOW=$'\033[33m'
+else
+	C_RESET=''; C_BOLD=''; C_DIM=''; C_RED=''; C_GREEN=''; C_YELLOW=''
+fi
+
+info() { echo "${C_BOLD}[upstream]${C_RESET} $*"; }
+warn() { echo "${C_YELLOW}[upstream] $*${C_RESET}" >&2; }
+die()  { echo "${C_RED}[upstream] error: $*${C_RESET}" >&2; exit 1; }
+
+# ── plumbing ────────────────────────────────────────────────────────────────
+
+# Ensure the upstream remote exists and points where we expect.
+ensure_remote() {
+	if git remote get-url "$UPSTREAM_REMOTE" >/dev/null 2>&1; then
+		local current
+		current="$(git remote get-url "$UPSTREAM_REMOTE")"
+		if [ "$current" != "$UPSTREAM_URL" ]; then
+			warn "remote '${UPSTREAM_REMOTE}' points at ${current}, updating to ${UPSTREAM_URL}"
+			git remote set-url "$UPSTREAM_REMOTE" "$UPSTREAM_URL"
+		fi
+	else
+		info "adding remote '${UPSTREAM_REMOTE}' -> ${UPSTREAM_URL}"
+		git remote add "$UPSTREAM_REMOTE" "$UPSTREAM_URL"
+	fi
+}
+
+# Fetch upstream tags into our private namespace. No branches, no clutter.
+fetch_upstream() {
+	ensure_remote
+	info "fetching upstream tags from ${UPSTREAM_URL}"
+	git fetch --quiet --no-tags "$UPSTREAM_REMOTE" "+refs/tags/*:${TAG_NS}/*"
+}
+
+# All upstream release versions, oldest first.
+upstream_versions() {
+	git for-each-ref --format='%(refname:strip=2)' "${TAG_NS}/" \
+		| grep -E '^[0-9]+\.[0-9]+(\.[0-9]+)?$' \
+		| sort -V
+}
+
+latest_upstream_version() {
+	upstream_versions | tail -n 1
+}
+
+upstream_ref() {
+	echo "${TAG_NS}/$1"
+}
+
+require_upstream_version() {
+	local version="$1"
+	git rev-parse --verify --quiet "$(upstream_ref "$version")^{commit}" >/dev/null \
+		|| die "unknown upstream version '${version}'. Run '$0 list' (after '$0 fetch')."
+}
+
+# The version this fork is currently based on.
+current_base() {
+	if [ -f "$VERSION_FILE" ]; then
+		tr -d '[:space:]' < "$VERSION_FILE"
+	else
+		echo ""
+	fi
+}
+
+vendor_branch_exists() {
+	git rev-parse --verify --quiet "refs/heads/${VENDOR_BRANCH}" >/dev/null
+}
+
+# A fresh clone gets origin/upstream-vendor but no local branch of that name,
+# so adopt it rather than telling the user to re-run init (which would build a
+# second, unrelated vendor history and silently break every future merge base).
+ensure_vendor_branch() {
+	vendor_branch_exists && return 0
+
+	if git rev-parse --verify --quiet "refs/remotes/origin/${VENDOR_BRANCH}" >/dev/null; then
+		git branch --quiet "$VENDOR_BRANCH" "origin/${VENDOR_BRANCH}"
+		info "adopted ${VENDOR_BRANCH} from origin"
+		return 0
+	fi
+
+	return 1
+}
+
+# Version currently at the tip of the vendor branch, derived from git rather
+# than from the version file so the two can be cross-checked.
+vendor_head_version() {
+	vendor_branch_exists || return 0
+	git for-each-ref --format='%(refname:strip=3)' "refs/tags/${VENDOR_TAG_PREFIX}/" \
+		| while read -r v; do
+			if [ "$(git rev-parse "refs/tags/${VENDOR_TAG_PREFIX}/${v}^{commit}")" \
+			   = "$(git rev-parse "refs/heads/${VENDOR_BRANCH}")" ]; then
+				echo "$v"
+			fi
+		done | sort -V | tail -n 1
+}
+
+# NOTE: no require_clean_worktree() here on purpose. Two git binaries on a
+# Windows box (Git for Windows vs MSYS2) write incompatible index stat data,
+# so `git status` reported "modified" for CRLF/LF files that had not changed.
+# Addressed directly instead: `merge` stages only the paths it touched, and
+# git itself still refuses a merge that would overwrite real local changes.
+
+# Point the vendor branch at an upstream release, using pure plumbing so the
+# working tree is never touched — no branch switching, no risk to the local
+# WordPress dev environment bind-mounted into this directory.
+vendor_commit() {
+	local version="$1"
+	local tree parent commit
+	tree="$(git rev-parse "$(upstream_ref "$version")^{tree}")"
+
+	if vendor_branch_exists; then
+		parent="$(git rev-parse "refs/heads/${VENDOR_BRANCH}")"
+		if [ "$(git rev-parse "${parent}^{tree}")" = "$tree" ]; then
+			echo "$parent"
+			return 0
+		fi
+		commit="$(git commit-tree "$tree" -p "$parent" \
+			-m "Upstream openid-connect-generic ${version}")"
+	else
+		commit="$(git commit-tree "$tree" \
+			-m "Upstream openid-connect-generic ${version}")"
+	fi
+
+	git update-ref "refs/heads/${VENDOR_BRANCH}" "$commit"
+	git tag -f "${VENDOR_TAG_PREFIX}/${version}" "$commit" >/dev/null
+	echo "$commit"
+}
+
+# Paths that exist in this repo and also came from upstream — the files a
+# merge can actually touch.
+tracked_upstream_paths() {
+	git ls-files -- \
+		'openid-connect-generic.php' \
+		'includes/openid-connect-generic-*.php' \
+		'includes/functions.php' \
+		'css/styles-admin.css' \
+		'languages/*' \
+		'readme.txt' 'CHANGELOG.md' 'SECURITY.md' 'codecov.yml' \
+		'composer.json' 'package.json' 'wp-cli.yml' \
+		'tools/apache/*' 'tools/php/*' 'docker-compose.yml'
+}
+
+# ── commands ────────────────────────────────────────────────────────────────
+
+cmd_fetch() {
+	fetch_upstream
+	info "$(upstream_versions | wc -l | tr -d ' ') upstream releases available, latest: $(latest_upstream_version)"
+}
+
+cmd_list() {
+	if [ -z "$(upstream_versions)" ]; then
+		die "no upstream tags known yet. Run '$0 fetch' first."
+	fi
+	local base
+	base="$(current_base)"
+	upstream_versions | while read -r v; do
+		if [ "$v" = "$base" ]; then
+			echo "  ${C_GREEN}${v}${C_RESET}  ${C_DIM}<- current base${C_RESET}"
+		else
+			echo "  ${v}"
+		fi
+	done
+}
+
+cmd_status() {
+	local base latest vendor_v newer
+	base="$(current_base)"
+	latest="$(latest_upstream_version || true)"
+	vendor_v="$(vendor_head_version || true)"
+
+	echo
+	echo "  ${C_BOLD}fork base${C_RESET}        ${base:-${C_RED}not initialised${C_RESET}}"
+	echo "  ${C_BOLD}vendor branch${C_RESET}    ${vendor_v:-${C_DIM}absent${C_RESET}}"
+	echo "  ${C_BOLD}latest upstream${C_RESET}  ${latest:-${C_DIM}unknown - run '$0 fetch'${C_RESET}}"
+	echo
+
+	if [ -z "$base" ]; then
+		echo "  Run: ${C_BOLD}$0 init <version>${C_RESET}   (the release this fork was branched from)"
+		echo
+		return 0
+	fi
+
+	if [ -n "$latest" ]; then
+		newer="$(upstream_versions | sed -n "/^${base}\$/,\$p" | tail -n +2)"
+		if [ -z "$newer" ]; then
+			echo "  ${C_GREEN}Up to date with upstream.${C_RESET}"
+		else
+			echo "  ${C_YELLOW}Behind upstream by $(echo "$newer" | wc -l | tr -d ' ') release(s):${C_RESET}"
+			echo "$newer" | sed 's/^/    /'
+			echo
+			echo "  Next: ${C_BOLD}$0 preview ${latest}${C_RESET} then ${C_BOLD}$0 merge ${latest}${C_RESET}"
+		fi
+	fi
+	echo
+}
+
+# CI-friendly: quiet, exits 1 when a newer upstream release exists.
+cmd_check() {
+	fetch_upstream >/dev/null
+	local base latest
+	base="$(current_base)"
+	latest="$(latest_upstream_version)"
+	[ -n "$base" ] || die "no base version recorded in ${VERSION_FILE}"
+
+	echo "base=${base}"
+	echo "latest=${latest}"
+	if [ "$base" = "$latest" ]; then
+		echo "status=up-to-date"
+		return 0
+	fi
+	echo "status=behind"
+	echo "pending=$(upstream_versions | sed -n "/^${base}\$/,\$p" | tail -n +2 | tr '\n' ',' | sed 's/,$//')"
+	return 1
+}
+
+# ── local notification ──────────────────────────────────────────────────────
+
+HOOK_MARKER='# managed by tools/upstream/upstream.sh'
+HOOK_NAMES="post-merge post-checkout"
+
+# Print a banner when upstream has releases we have not merged.
+#
+# Runs from a git hook, so the rules are: never block, never fail, never be
+# noisy when there is nothing to say, and never hit the network more than
+# once a day. Every failure path is a silent success.
+cmd_notify() {
+	local interval stamp now last base newer count
+
+	base="$(current_base)"
+	[ -n "$base" ] || return 0
+
+	interval="${UPSTREAM_CHECK_INTERVAL:-86400}"
+	stamp="$(git rev-parse --git-dir)/upstream-check-stamp"
+	now="$(date +%s 2>/dev/null || echo 0)"
+	[ "$now" != "0" ] || return 0
+
+	if [ -f "$stamp" ]; then
+		last="$(cat "$stamp" 2>/dev/null || echo 0)"
+		case "$last" in
+			''|*[!0-9]*) last=0 ;;
+		esac
+		[ "$(( now - last ))" -ge "$interval" ] || return 0
+	fi
+
+	# Offline, DNS down, GitHub unreachable — all silent. Do not stamp, so the
+	# next pull retries rather than going quiet for a day.
+	fetch_upstream >/dev/null 2>&1 || return 0
+	echo "$now" > "$stamp" 2>/dev/null || true
+
+	newer="$(upstream_versions 2>/dev/null | sed -n "/^${base}\$/,\$p" | tail -n +2)"
+	[ -n "$newer" ] || return 0
+
+	count="$(echo "$newer" | wc -l | tr -d ' ')"
+	echo
+	echo "  ${C_YELLOW}${C_BOLD}upstream${C_RESET} openid-connect-generic has ${count} release(s) we have not merged."
+	echo "  ${C_DIM}on ${base}, latest is $(echo "$newer" | tail -n 1)${C_RESET}"
+	echo "  ${C_DIM}review:${C_RESET} bash tools/upstream/upstream.sh preview"
+	echo
+	return 0
+}
+
+cmd_install_hooks() {
+	local hooks_dir hook name
+	hooks_dir="$(git rev-parse --git-path hooks)"
+	mkdir -p "$hooks_dir"
+
+	for name in $HOOK_NAMES; do
+		hook="${hooks_dir}/${name}"
+		if [ -e "$hook" ] && ! grep -qF "$HOOK_MARKER" "$hook" 2>/dev/null; then
+			warn "skipping ${name}: a hook we did not write is already there"
+			warn "  inspect ${hook}, remove it, then re-run"
+			continue
+		fi
+
+		cat > "$hook" <<EOF
+#!/bin/sh
+${HOOK_MARKER}
+#
+# Reports an unmerged upstream release. Cannot get in your way: all paths
+# return 0, failures are silent, and it hits the network at most once every
+# 24h (UPSTREAM_CHECK_INTERVAL, seconds).
+#
+# Install/remove: upstream.sh install-hooks / uninstall-hooks
+command -v bash >/dev/null 2>&1 || exit 0
+bash "\$(git rev-parse --show-toplevel)/tools/upstream/upstream.sh" notify 2>/dev/null || true
+exit 0
+EOF
+		chmod +x "$hook" 2>/dev/null || true
+		info "installed ${name}"
+	done
+
+	echo
+	info "you will be told after a 'git pull' or branch checkout, at most once a day"
+	info "${C_DIM}these live in .git/hooks and are not version controlled -${C_RESET}"
+	info "${C_DIM}every clone needs to run install-hooks once${C_RESET}"
+}
+
+cmd_uninstall_hooks() {
+	local hooks_dir hook name removed=0
+	hooks_dir="$(git rev-parse --git-path hooks)"
+
+	for name in $HOOK_NAMES; do
+		hook="${hooks_dir}/${name}"
+		if [ -e "$hook" ] && grep -qF "$HOOK_MARKER" "$hook" 2>/dev/null; then
+			rm -f "$hook"
+			info "removed ${name}"
+			removed=$((removed + 1))
+		fi
+	done
+
+	[ "$removed" -gt 0 ] || info "nothing of ours was installed"
+}
+
+# Show what upstream itself changed between our base and a target release.
+cmd_preview() {
+	local target="${1:-}"
+	local base
+	base="$(current_base)"
+	[ -n "$base" ] || die "no base version recorded. Run '$0 init <version>' first."
+	[ -n "$target" ] || target="$(latest_upstream_version)"
+	require_upstream_version "$base"
+	require_upstream_version "$target"
+
+	info "upstream changes ${base} -> ${target}"
+	echo
+	echo "${C_BOLD}Files this fork tracks (these can conflict):${C_RESET}"
+	local paths
+	paths="$(tracked_upstream_paths)"
+	# shellcheck disable=SC2086
+	git diff --stat "$(upstream_ref "$base")" "$(upstream_ref "$target")" -- $paths \
+		| sed 's/^/  /'
+	echo
+	echo "${C_BOLD}Everything upstream changed:${C_RESET}"
+	git diff --stat "$(upstream_ref "$base")" "$(upstream_ref "$target")" \
+		| tail -n 1 | sed 's/^/  /'
+	echo
+	echo "${C_DIM}  Full diff:  git diff ${TAG_NS}/${base} ${TAG_NS}/${target}${C_RESET}"
+	echo
+}
+
+# Show what this fork changed relative to its upstream base.
+cmd_delta() {
+	local base paths
+	base="$(current_base)"
+	[ -n "$base" ] || die "no base version recorded. Run '$0 init <version>' first."
+	require_upstream_version "$base"
+	paths="$(tracked_upstream_paths)"
+
+	info "this fork vs upstream ${base}"
+	echo
+	# shellcheck disable=SC2086
+	git diff --stat "$(upstream_ref "$base")" HEAD -- $paths | sed 's/^/  /'
+	echo
+	echo "${C_DIM}  Full diff:  git diff ${TAG_NS}/${base} HEAD -- <path>${C_RESET}"
+	echo
+}
+
+# ── fork invariants ─────────────────────────────────────────────────────────
+#
+# Subclassing upstream relies on a few members widened private -> protected and
+# two factories using `static` over `self`. A merge can quietly restore
+# upstream's lines, and the breakage is a runtime fatal, not a conflict.
+# These commands make that class of regression impossible to miss.
+
+# Emit "path<TAB>upstream-text<TAB>fork-text" for each invariant.
+read_invariants() {
+	[ -f "$INVARIANTS_FILE" ] || die "missing ${INVARIANTS_FILE}"
+	# Strip CR defensively. .gitattributes pins this file to LF, but that only
+	# takes effect on re-checkout — and the last field is replacement text that
+	# gets written into PHP source, so a stray carriage return would end up in
+	# the code itself.
+	grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$INVARIANTS_FILE" | tr -d '\r'
+}
+
+cmd_doctor() {
+	local violations=0 checked=0 path find repl
+
+	while IFS=$'\t' read -r path find repl; do
+		[ -n "${path:-}" ] || continue
+		checked=$((checked + 1))
+		if [ ! -f "${REPO_ROOT}/${path}" ]; then
+			warn "invariant target missing: ${path}"
+			violations=$((violations + 1))
+			continue
+		fi
+		if grep -qF -- "$find" "${REPO_ROOT}/${path}"; then
+			if [ "$violations" -eq 0 ]; then
+				echo
+				echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
+				echo
+			fi
+			printf '  %s\n' "${C_BOLD}${path}${C_RESET}"
+			printf '    found upstream: %s\n' "${C_RED}${find}${C_RESET}"
+			printf '    expected fork:  %s\n' "${C_GREEN}${repl}${C_RESET}"
+			grep -nF -- "$find" "${REPO_ROOT}/${path}" | sed 's/^/    line /'
+			echo
+			violations=$((violations + 1))
+		fi
+	done <<< "$(read_invariants)"
+
+	if [ "$violations" -gt 0 ]; then
+		echo "  ${violations} of ${checked} invariants broken."
+		echo "  Fix automatically:  ${C_BOLD}$0 patch${C_RESET}"
+		echo
+		return 1
+	fi
+
+	info "${C_GREEN}all ${checked} fork invariants hold${C_RESET}"
+}
+
+cmd_patch() {
+	local applied=0 path find repl
+
+	while IFS=$'\t' read -r path find repl; do
+		[ -n "${path:-}" ] || continue
+		[ -f "${REPO_ROOT}/${path}" ] || { warn "skipping missing ${path}"; continue; }
+		if grep -qF -- "$find" "${REPO_ROOT}/${path}"; then
+			FIND="$find" REPL="$repl" perl -pi -e 's/\Q$ENV{FIND}\E/$ENV{REPL}/g' "${REPO_ROOT}/${path}"
+			info "${path}: ${C_YELLOW}${find}${C_RESET} -> ${C_GREEN}${repl}${C_RESET}"
+			applied=$((applied + 1))
+		fi
+	done <<< "$(read_invariants)"
+
+	if [ "$applied" -eq 0 ]; then
+		info "${C_GREEN}nothing to patch - all invariants already hold${C_RESET}"
+	else
+		info "re-applied ${applied} fork invariant(s)"
+	fi
+}
+
+# Regenerate fork-invariants.tsv from the fork's actual delta against its base,
+# so the file cannot drift out of date as the fork evolves.
+cmd_learn() {
+	local base paths
+	base="$(current_base)"
+	[ -n "$base" ] || die "no base version recorded. Run '$0 init <version>' first."
+	require_upstream_version "$base"
+	paths="$(tracked_upstream_paths)"
+
+	info "deriving invariants from the delta against upstream ${base}"
+
+	# shellcheck disable=SC2086
+	git diff -U0 --no-color "$(upstream_ref "$base")" HEAD -- $paths \
+		| awk '
+			/^\+\+\+ b\// { path = substr($0, 7); next }
+			/^-/ && !/^---/ { old = substr($0, 2); next }
+			/^\+/ && !/^\+\+\+/ {
+				new = substr($0, 2)
+				if (old == "") next
+				o = old; n = new
+				gsub(/^[ \t]+|[ \t]+$/, "", o)
+				gsub(/^[ \t]+|[ \t]+$/, "", n)
+				# Only the two mechanical rewrites we care about.
+				probe = o
+				sub(/^private /, "protected ", probe)
+				if (probe == n && o ~ /^private /) { print path "\t" o "\t" n; old = ""; next }
+				probe = o
+				gsub(/new self\(/, "new static(", probe)
+				gsub(/self::/, "static::", probe)
+				if (probe == n) { print path "\t" o "\t" n }
+				old = ""
+			}
+		' | sort -u | sed 's/  */ /g'
+
+	echo
+	warn "review the list above, then merge it into ${INVARIANTS_FILE} by hand"
+	warn "(printed rather than written so a bad diff can never silently rewrite the file)"
+}
+
+# One-time setup: create the vendor branch at the release this fork was
+# branched from, and record it as an ancestor of the current branch without
+# changing a single file (merge strategy 'ours' keeps our tree verbatim).
+# That graft is what makes every future `merge` a proper 3-way merge.
+cmd_init() {
+	local version="${1:-}"
+	[ -n "$version" ] || die "usage: $0 init <version>   (the release this fork was branched from)"
+
+	fetch_upstream
+	require_upstream_version "$version"
+
+	# No clean-worktree check on purpose: the graft below is `git merge -s ours`,
+	# whose tree is identical to HEAD, so uncommitted work is untouched. On
+	# Windows the CRLF cache made "is it clean?" answer inconsistently and
+	# blocked setup for nothing. `merge` still checks - it actually commits.
+
+	local commit
+	commit="$(vendor_commit "$version")"
+	info "vendor branch '${VENDOR_BRANCH}' at upstream ${version} (${commit:0:8})"
+
+	if git merge-base --is-ancestor "$commit" HEAD 2>/dev/null; then
+		info "already recorded as an ancestor of $(git rev-parse --abbrev-ref HEAD) - nothing to do"
+	else
+		info "recording it as merge base of $(git rev-parse --abbrev-ref HEAD) (tree unchanged)"
+		git merge -s ours --allow-unrelated-histories --no-edit "$commit" \
+			-m "Record upstream ${version} as merge base for future upstream syncs
+
+Empty-tree merge: keeps this branch's content byte for byte. Its only
+purpose is to give git a common ancestor with the ${VENDOR_BRANCH} branch,
+so future upstream releases can be merged with a real 3-way merge.
+
+See UPGRADING.md."
+	fi
+
+	# Only rewrite when the value actually changes: an unconditional write
+	# leaves the file looking modified on Windows checkouts and then blocks
+	# the very next command on its clean-worktree check.
+	mkdir -p "$(dirname "$VERSION_FILE")"
+	if [ "$(current_base)" != "$version" ]; then
+		echo "$version" > "$VERSION_FILE"
+		info "recorded base version ${version} in tools/upstream/UPSTREAM_VERSION"
+		echo
+		info "${C_GREEN}ready${C_RESET} - commit the UPSTREAM_VERSION file, then run '$0 status'"
+	else
+		info "base version ${version} already recorded"
+		echo
+		info "${C_GREEN}ready${C_RESET} - run '$0 status'"
+	fi
+}
+
+# Advance the vendor branch to a release without merging it.
+cmd_prepare() {
+	local version="${1:-}"
+	[ -n "$version" ] || die "usage: $0 prepare <version>"
+	fetch_upstream
+	require_upstream_version "$version"
+	ensure_vendor_branch || die "no vendor branch here or on origin. Run '$0 init <base-version>' first."
+
+	local commit
+	commit="$(vendor_commit "$version")"
+	info "vendor branch '${VENDOR_BRANCH}' now at upstream ${version} (${commit:0:8})"
+}
+
+# The actual upgrade: 3-way merge upstream's delta into the current branch.
+cmd_merge() {
+	local version="${1:-}"
+	local base branch
+	base="$(current_base)"
+	[ -n "$base" ] || die "no base version recorded. Run '$0 init <version>' first."
+	[ -n "$version" ] || { fetch_upstream; version="$(latest_upstream_version)"; }
+
+	# Any merge already in progress must be dealt with first — that one git
+	# does answer reliably.
+	if [ -e "$(git rev-parse --git-path MERGE_HEAD)" ]; then
+		die "a merge is already in progress. Finish it, or run 'git merge --abort'."
+	fi
+
+	ensure_vendor_branch || die "no vendor branch here or on origin. Run '$0 init <base-version>' first."
+	fetch_upstream
+	require_upstream_version "$version"
+
+	if [ "$version" = "$base" ]; then
+		info "already based on upstream ${version} - nothing to merge"
+		return 0
+	fi
+
+	branch="$(git rev-parse --abbrev-ref HEAD)"
+	info "merging upstream ${base} -> ${version} into ${branch}"
+
+	local commit
+	commit="$(vendor_commit "$version")"
+
+	# Settle the index with *this* git binary before merging. A different git
+	# (Git for Windows vs MSYS2) may have written stat data this one distrusts,
+	# leaving files that only differ by CRLF looking modified — enough for git
+	# to refuse the merge outright.
+	git status --porcelain >/dev/null 2>&1 || true
+
+	set +e
+	local merge_out merge_rc
+	merge_out="$(git merge --no-ff --no-commit "$commit" 2>&1)"
+	merge_rc=$?
+	set -e
+
+	# Three outcomes that must not be confused:
+	#   rc=0,  MERGE_HEAD present -> merged cleanly
+	#   rc!=0, MERGE_HEAD present -> merged with conflicts
+	#   rc!=0, MERGE_HEAD absent  -> git REFUSED; nothing happened
+	# Treating the third as success once committed a version bump for a merge
+	# that never ran. A refusal may be stale index data (see note above), so
+	# refresh and retry once.
+	if [ ! -e "$(git rev-parse --git-path MERGE_HEAD)" ] && [ "$merge_rc" -ne 0 ] \
+		&& echo "$merge_out" | grep -q "would be overwritten by merge"; then
+		warn "git reported local changes; refreshing the index and retrying once"
+		git update-index -q --refresh >/dev/null 2>&1 || true
+		git status --porcelain >/dev/null 2>&1 || true
+
+		set +e
+		merge_out="$(git merge --no-ff --no-commit "$commit" 2>&1)"
+		merge_rc=$?
+		set -e
+	fi
+
+	if [ ! -e "$(git rev-parse --git-path MERGE_HEAD)" ]; then
+		if [ "$merge_rc" -eq 0 ]; then
+			info "nothing to merge - already contains upstream ${version}"
+			return 0
+		fi
+		echo >&2
+		echo "$merge_out" >&2
+		echo >&2
+		echo "  If the files listed show no real change (\`git diff\` is empty for" >&2
+		echo "  them), the index was written by a different git binary. Fix with:" >&2
+		echo "    git add --renormalize . && git checkout -- ." >&2
+		echo >&2
+		die "git refused to start the merge (output above). Nothing was changed."
+	fi
+
+	# Upstream touched a file this fork had deleted (its CI config, test suite,
+	# build scaffolding). We keep those rather than re-deleting them on every
+	# release, so take upstream's version and move on.
+	local restored
+	restored="$(git status --porcelain | sed -n 's/^DU //p')"
+	if [ -n "$restored" ]; then
+		while read -r p; do
+			[ -n "$p" ] || continue
+			git checkout --quiet "$commit" -- "$p"
+			git add -- "$p"
+		done <<< "$restored"
+		info "restored $(echo "$restored" | wc -l | tr -d ' ') upstream file(s) this fork had dropped:"
+		echo "$restored" | sed 's/^/    /'
+	fi
+
+	local remaining
+	remaining="$(git diff --name-only --diff-filter=U)"
+
+	if [ -n "$remaining" ]; then
+		echo
+		warn "merge stopped with conflicts - resolve these by hand:"
+		echo
+		echo "$remaining" | sed 's/^/    /'
+		echo
+		echo "  Keep the Hitobito changes, take upstream's new code. Reference copies:"
+		echo "    git show ${TAG_NS}/${base}:<path>      # what we forked from"
+		echo "    git show ${TAG_NS}/${version}:<path>   # what upstream ships now"
+		echo
+		echo "  Then finish with:"
+		echo "    bash tools/upstream/upstream.sh patch     # re-apply private->protected"
+		echo "    bash tools/upstream/upstream.sh doctor    # verify nothing regressed"
+		echo "    echo ${version} > tools/upstream/UPSTREAM_VERSION"
+		echo "    git add -A && git commit"
+		echo
+		echo "  To bail out:  git merge --abort"
+		echo
+		return 1
+	fi
+
+	# No conflicts left — but a clean merge is exactly how the private/protected
+	# edits get silently reverted, so re-apply and verify before committing.
+	echo
+	cmd_patch
+
+	# Stage only what we touched. `git add -A` would sweep any unrelated local
+	# edit into the merge commit, and on this platform we cannot reliably tell
+	# whether such edits exist (see the note above require_clean_worktree's
+	# removal). The merge result itself is already in the index.
+	local inv_path
+	while IFS=$'\t' read -r inv_path _ _; do
+		[ -n "${inv_path:-}" ] || continue
+		[ -f "${REPO_ROOT}/${inv_path}" ] || continue
+		git add -- "${REPO_ROOT}/${inv_path}"
+	done <<< "$(read_invariants)"
+
+	if ! cmd_doctor; then
+		die "fork invariants still broken after patching - resolve by hand, then 'git commit'"
+	fi
+
+	echo "$version" > "$VERSION_FILE"
+	git add "$VERSION_FILE"
+	git commit --no-edit --quiet -m "Merge upstream openid-connect-generic ${version}
+
+Brings in upstream's changes from ${base} to ${version} via the
+${VENDOR_BRANCH} vendor branch. Fork invariants re-applied and verified
+with tools/upstream/upstream.sh. See UPGRADING.md."
+
+	# Belt and braces: a commit claiming to be a merge must actually have two
+	# parents. If it does not, something went wrong upstream of here and the
+	# message would be a lie.
+	if [ "$(git log -1 --format='%P' | wc -w | tr -d ' ')" -lt 2 ]; then
+		die "the commit just created is not a merge commit - please inspect 'git show HEAD'"
+	fi
+
+	echo
+	info "${C_GREEN}merged cleanly${C_RESET} - now at upstream ${version}"
+	info "next: run the test suite and check the Hitobito subclasses still line up"
+}
+
+# Share the vendor branch so every clone computes the same merge base.
+cmd_push() {
+	ensure_vendor_branch || die "no vendor branch here or on origin. Run '$0 init <base-version>' first."
+	info "pushing '${VENDOR_BRANCH}' and vendor tags to origin"
+	git push origin "refs/heads/${VENDOR_BRANCH}:refs/heads/${VENDOR_BRANCH}"
+	git push origin "refs/tags/${VENDOR_TAG_PREFIX}/*"
+	info "${C_GREEN}pushed${C_RESET}"
+}
+
+cmd_help() {
+	cat <<EOF
+${C_BOLD}Upstream sync helper${C_RESET}  -  keeps this fork in step with
+oidc-wp/openid-connect-generic without hand-diffing release zips.
+
+  ${C_BOLD}bash tools/upstream/upstream.sh <command>${C_RESET}
+
+${C_BOLD}Everyday use${C_RESET}
+  status              where we are, what is available, what to do next
+  fetch               refresh the list of upstream releases
+  list                all upstream releases, current base highlighted
+  preview [version]   what upstream changed between our base and <version>
+  delta               what this fork changed on top of its base
+  merge [version]     3-way merge upstream's changes in (defaults to latest)
+
+${C_BOLD}Fork invariants${C_RESET}  (the private->protected / self->static edits)
+  doctor              fail if upstream's version of those lines came back
+  patch               re-apply them
+  learn               re-derive the invariant list from the current delta
+
+${C_BOLD}Getting told about new releases${C_RESET}
+  install-hooks       nudge after 'git pull' / checkout, max once a day
+  uninstall-hooks     remove them again
+  notify              the check itself; silent unless there is news
+
+${C_BOLD}Setup / maintenance${C_RESET}
+  init <version>      one-time: seed the vendor branch at the release this
+                      fork was branched from (does not alter any file)
+  prepare <version>   advance the vendor branch without merging
+  push                publish the vendor branch + tags to Codeberg
+  check               CI mode: exit 1 and print key=value when behind
+
+See UPGRADING.md for the full workflow.
+EOF
+}
+
+# ── dispatch ────────────────────────────────────────────────────────────────
+
+main() {
+	local cmd="${1:-status}"
+	shift || true
+	case "$cmd" in
+		fetch)   cmd_fetch "$@" ;;
+		list)    cmd_list "$@" ;;
+		status)  cmd_status "$@" ;;
+		check)   cmd_check "$@" ;;
+		preview) cmd_preview "$@" ;;
+		delta)   cmd_delta "$@" ;;
+		notify)  cmd_notify "$@" ;;
+		install-hooks)   cmd_install_hooks "$@" ;;
+		uninstall-hooks) cmd_uninstall_hooks "$@" ;;
+		doctor)  cmd_doctor "$@" ;;
+		patch)   cmd_patch "$@" ;;
+		learn)   cmd_learn "$@" ;;
+		init)    cmd_init "$@" ;;
+		prepare) cmd_prepare "$@" ;;
+		merge)   cmd_merge "$@" ;;
+		push)    cmd_push "$@" ;;
+		help|-h|--help) cmd_help ;;
+		*) die "unknown command '${cmd}'. Run '$0 help'." ;;
+	esac
+}
+
+main "$@"
