@@ -1,0 +1,143 @@
+# Build a WordPress-installable zip and publish it as a Codeberg release.
+#
+# Triggered by pushing a tag: `git tag v0.1.0 && git push origin v0.1.0`.
+#
+# What ships is defined declaratively by the export-ignore rules in
+# .gitattributes, which `git archive` honours — not by a list kept in here that
+# would drift. Build the exact same artifact locally with:
+#
+#   git archive --prefix=wordpress-hitobito-login/ --format=zip HEAD -o plugin.zip
+#
+# The archive includes vendor/, because firebase/php-jwt is a runtime
+# dependency: a zip without it cannot verify a login token.
+#
+# See UPGRADING.md.
+
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: codeberg-tiny
+    steps:
+      - uses: actions/checkout@v6
+
+      # A tag that disagrees with the plugin's own version produces an archive
+      # that lies about itself, and WordPress would show something different
+      # from what the release page claims. Refuse before building anything.
+      - name: Check the tag matches the plugin version
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF#refs/tags/}"
+          VERSION="${TAG#v}"
+          HEADER=$(sed -n 's/^ \* Version:[[:space:]]*//p' openid-connect-generic.php | head -1)
+          CONST=$(sed -n "s/.*const VERSION = '\([^']*\)'.*/\1/p" openid-connect-generic.php | head -1)
+          README=$(sed -n 's/^Stable tag:[[:space:]]*//p' readme.txt | head -1)
+          echo "tag=$VERSION header=$HEADER const=$CONST readme=$README"
+          for v in "$HEADER" "$CONST" "$README"; do
+            if [ "$v" != "$VERSION" ]; then
+              echo "::error::version mismatch - tag says $VERSION but the sources say header=$HEADER const=$CONST readme=$README"
+              exit 1
+            fi
+          done
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      # Cheap, no network, and a release is the worst possible place to ship a
+      # fork whose private->protected edits have silently reverted.
+      - name: Check fork invariants
+        run: bash tools/upstream/upstream.sh doctor
+
+      - name: Build the plugin archive
+        run: |
+          set -euo pipefail
+          ZIP="wordpress-hitobito-login-${VERSION}.zip"
+          git archive --prefix=wordpress-hitobito-login/ --format=zip HEAD -o "$ZIP"
+          echo "ZIP=$ZIP" >> "$GITHUB_ENV"
+          echo "Built $ZIP ($(du -h "$ZIP" | cut -f1))"
+          unzip -l "$ZIP" | tail -n 1
+
+      # Sanity-check the artifact rather than trusting the rules produced it:
+      # a zip missing the autoloader installs fine and then fails every login.
+      - name: Verify the archive is installable
+        run: |
+          set -euo pipefail
+
+          # `unzip -Z1` prints one bare path per line. The columnar `unzip -l`
+          # output is not worth parsing: its alignment varies between distros
+          # and locales, which is exactly how the first version of this step
+          # reported a file as missing that was sitting in the archive.
+          # Listed once into a variable so nothing depends on pipe behaviour.
+          LIST=$(unzip -Z1 "$ZIP")
+
+          fail() {
+            echo "::error::$1"
+            echo "--- archive actually contains ---"
+            printf '%s\n' "$LIST"
+            exit 1
+          }
+
+          for f in \
+            wordpress-hitobito-login/openid-connect-generic.php \
+            wordpress-hitobito-login/readme.txt \
+            wordpress-hitobito-login/vendor/autoload.php \
+            wordpress-hitobito-login/vendor/firebase/php-jwt/src/JWT.php
+          do
+            printf '%s\n' "$LIST" | grep -Fxq "$f" || fail "missing from archive: $f"
+          done
+
+          # Development scaffolding must not ship.
+          for f in tools/ tests/ .forgejo/ composer.json; do
+            if printf '%s\n' "$LIST" | grep -Fq "wordpress-hitobito-login/$f"; then
+              fail "development file leaked into the archive: $f"
+            fi
+          done
+
+          echo "archive contents OK ($(printf '%s\n' "$LIST" | grep -cv '/$') files)"
+
+      # The one place a token is genuinely needed. An unset secret expands to
+      # an empty string rather than failing, so fall back to the token Forgejo
+      # injects per job.
+      - name: Publish the release
+        env:
+          TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          API="${GITHUB_SERVER_URL}/api/v1/repos/${GITHUB_REPOSITORY}"
+          TAG="${GITHUB_REF#refs/tags/}"
+
+          # 0.x is not a stable release; say so on the release page.
+          PRERELEASE=false
+          case "$VERSION" in 0.*) PRERELEASE=true ;; esac
+
+          # Kept to one line with no quotes or backslashes, so it can be
+          # embedded in JSON with printf and needs no encoder on the runner.
+          BODY="Built from ${TAG}. Install ${ZIP} through Plugins > Add New > Upload Plugin. The archive bundles its runtime dependencies, so no build step is required."
+
+          RESPONSE=$(curl -sS -X POST "${API}/releases" \
+            -H "Authorization: token ${TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "$(printf '{"tag_name":"%s","name":"%s","body":"%s","draft":false,"prerelease":%s}' \
+                  "$TAG" "$TAG" "$BODY" "$PRERELEASE")")
+
+          # Forgejo returns the release object with its own id first; the
+          # nested author id comes later, so the first match is the one we want.
+          ID=$(printf '%s' "$RESPONSE" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
+
+          if [ -z "$ID" ]; then
+            echo "::error::could not create the release. API said:"
+            printf '%s\n' "$RESPONSE"
+            exit 1
+          fi
+
+          echo "release id ${ID}"
+
+          curl -sS -X POST "${API}/releases/${ID}/assets?name=${ZIP}" \
+            -H "Authorization: token ${TOKEN}" \
+            -F "attachment=@${ZIP}" > /dev/null
+
+          echo "published ${ZIP} to release ${TAG}"

@@ -14,6 +14,33 @@ tools/upstream/fork-invariants.tsv text eol=lf
 *.js text=auto
 *.json text=auto
 
+# ── Release archive contents ─────────────────────────────────────────────────
+# `git archive` honours export-ignore, so these rules ARE the packaging spec:
+# what is left is exactly what ships to a WordPress site. Everything below is
+# development scaffolding a site owner has no use for.
+#
+# Note vendor/ is deliberately NOT excluded — firebase/php-jwt is a runtime
+# dependency and the plugin cannot verify a login token without it.
+#
+# Build and inspect locally with:
+#   git archive --prefix=wordpress-hitobito-login/ -o /tmp/plugin.zip HEAD
+/.devcontainer/ export-ignore
+/.forgejo/ export-ignore
+/.github/ export-ignore
+/.vscode/ export-ignore
+/.gitpod.yml export-ignore
+/tests/ export-ignore
+/tools/ export-ignore
+/docker-compose.yml export-ignore
+/UPGRADING.md export-ignore
+/HOWTO.md export-ignore
+/CHANGELOG.md export-ignore
+/README.md export-ignore
+/SECURITY.md export-ignore
+/codecov.yml export-ignore
+/wp-cli.yml export-ignore
+/logginflow_design.drawio export-ignore
+
 # Ignored files during export.
 /.editorconfig export-ignore
 /.gitattributes export-ignore
