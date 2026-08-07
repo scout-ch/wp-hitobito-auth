@@ -795,7 +795,26 @@ with tools/upstream/upstream.sh. See UPGRADING.md."
 cmd_push() {
 	ensure_vendor_branch || die "no vendor branch here or on origin. Run '$0 init <base-version>' first."
 	info "pushing '${VENDOR_BRANCH}' and vendor tags to origin"
-	git push origin "refs/heads/${VENDOR_BRANCH}:refs/heads/${VENDOR_BRANCH}"
+
+	# On Windows this often fails with "Permission denied (publickey)" even
+	# though pushing from PowerShell works. Two different SSH clients: git run
+	# from MSYS bash uses /usr/bin/ssh, which cannot reach the Windows
+	# ssh-agent service where the key actually lives. Setting core.sshCommand
+	# to the Windows ssh.exe is not a reliable fix either — MSYS rewrites the
+	# path on its way into git config, and the result is not executable from
+	# every bash install. So detect it and hand over the equivalent commands.
+	if ! git push origin "refs/heads/${VENDOR_BRANCH}:refs/heads/${VENDOR_BRANCH}"; then
+		echo >&2
+		warn "push failed. If that was an SSH key error, your key is loaded in the"
+		warn "Windows ssh-agent, which this shell's ssh cannot see. Run these in"
+		warn "PowerShell instead:"
+		echo >&2
+		echo "    git push origin refs/heads/${VENDOR_BRANCH}:refs/heads/${VENDOR_BRANCH}" >&2
+		echo "    git push origin \"refs/tags/${VENDOR_TAG_PREFIX}/*\"" >&2
+		echo >&2
+		return 1
+	fi
+
 	git push origin "refs/tags/${VENDOR_TAG_PREFIX}/*"
 	info "${C_GREEN}pushed${C_RESET}"
 }
