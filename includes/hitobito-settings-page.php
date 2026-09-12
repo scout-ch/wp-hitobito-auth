@@ -653,34 +653,40 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
                 </button>
             </div>
 
-            <div id="hitobito-tab-bar" style="display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap;">
-                <div id="hitobito-simple-toggle-wrap" style="padding-bottom:8px;">
-                    <?php
-                    // Rendered here (rather than inside a tab's field table) so
-                    // the toggle reads as a page-wide mode switch. See the
-                    // 'hidden' note on the simple_settings field definition.
-                    $simple_field         = $this->settings_fields['simple_settings'];
-                    $simple_field['key']  = 'simple_settings';
-                    $simple_field['name'] = $this->settings->get_option_name() . '[simple_settings]';
-                    $this->do_ios_toggle( $simple_field );
-                    ?>
-                </div>
-
-                <?php // Keeps its native WP core border-bottom (border touches the tabs, as before). ?>
-                <nav class="nav-tab-wrapper wp-clearfix" id="hitobito-tab-nav" style="flex:1;">
-                    <?php foreach ( $tabs as $id => $label ) : ?>
-                        <a href="#hitobito-tab-<?php echo esc_attr( $id ); ?>"
-                           class="nav-tab hitobito-tab-link"
-                           data-tab="<?php echo esc_attr( $id ); ?>"
-                           <?php echo in_array( $id, $this->advanced_tabs, true ) ? 'data-advanced-tab="1"' : ''; ?>>
-                            <?php echo esc_html( $label ); ?>
-                        </a>
-                    <?php endforeach; ?>
-                </nav>
-            </div>
-
             <form method="post" action="options.php" id="hitobito-settings-form">
                 <?php settings_fields( $this->settings_field_group ); ?>
+
+                <?php
+                // The toggle's checkbox/hidden inputs (from do_ios_toggle())
+                // must be descendants of the form to be submitted at all —
+                // this block used to sit above <form>, so simple_settings was
+                // silently dropped from every save and always came back off.
+                ?>
+                <div id="hitobito-tab-bar" style="display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap;">
+                    <div id="hitobito-simple-toggle-wrap" style="padding-bottom:8px;">
+                        <?php
+                        // Rendered here (rather than inside a tab's field table) so
+                        // the toggle reads as a page-wide mode switch. See the
+                        // 'hidden' note on the simple_settings field definition.
+                        $simple_field         = $this->settings_fields['simple_settings'];
+                        $simple_field['key']  = 'simple_settings';
+                        $simple_field['name'] = $this->settings->get_option_name() . '[simple_settings]';
+                        $this->do_ios_toggle( $simple_field );
+                        ?>
+                    </div>
+
+                    <?php // Keeps its native WP core border-bottom (border touches the tabs, as before). ?>
+                    <nav class="nav-tab-wrapper wp-clearfix" id="hitobito-tab-nav" style="flex:1;">
+                        <?php foreach ( $tabs as $id => $label ) : ?>
+                            <a href="#hitobito-tab-<?php echo esc_attr( $id ); ?>"
+                               class="nav-tab hitobito-tab-link"
+                               data-tab="<?php echo esc_attr( $id ); ?>"
+                               <?php echo in_array( $id, $this->advanced_tabs, true ) ? 'data-advanced-tab="1"' : ''; ?>>
+                                <?php echo esc_html( $label ); ?>
+                            </a>
+                        <?php endforeach; ?>
+                    </nav>
+                </div>
 
                 <?php foreach ( $tabs as $id => $label ) : ?>
                     <div id="hitobito-tab-<?php echo esc_attr( $id ); ?>"
