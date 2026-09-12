@@ -20,3 +20,14 @@
 
 package.json
 package-lock.json
+codecov.yml
+Gruntfile.js
+.nvmrc
+.vscode/tasks.json
+.github/dependabot.yml
+.github/workflows/i18n.yml
+.github/workflows/linting.yml
+.github/workflows/pr-unit-testing.yml
+.github/workflows/release.yml
+.github/workflows/static-analysis.yml
+.github/workflows/unit-testing.yml

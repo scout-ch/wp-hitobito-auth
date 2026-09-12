@@ -63,19 +63,11 @@ COMPOSER_NO_INTERACTION=1 COMPOSER_ALLOW_XDEBUG=0 COMPOSER_MEMORY_LIMIT=-1 \
     composer install --no-dev --no-progress
 echo "[setup] Composer done."
 
-# --- NPM dependencies (plugin repo, optional) ---
-# Only needed to compile JS/CSS assets. Skip with: SKIP_NPM=1 bash .devcontainer/setup.sh
-# WARNING: slow on Windows bind mounts (~20+ min for a fresh install).
-cd "${PLUGIN_DIR}"
-if [ "${SKIP_NPM:-0}" = "1" ]; then
-    echo "[setup] Skipping NPM (SKIP_NPM=1)."
-elif [ ! -d "node_modules" ]; then
-    echo "[setup] Installing NPM dependencies (this is slow on Windows)..."
-    npm ci
-    echo "[setup] NPM done."
-else
-    echo "[setup] NPM dependencies already installed, skipping."
-fi
+# NOTE: there used to be an NPM install step here. It existed only for
+# upstream's Grunt-based build (package.json/Gruntfile.js) - this fork's own
+# CSS/JS (css/*.css, includes/js/*.js) are plain, hand-written, directly-served
+# files with no compile step, ever. package.json is gone (see git log), so
+# there is nothing left for `npm ci` to install against.
 
 # --- WordPress core in /app ---
 cd "${WP_DIR}"
