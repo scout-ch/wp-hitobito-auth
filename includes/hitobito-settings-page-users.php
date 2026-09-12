@@ -173,6 +173,112 @@ trait Hitobito_Settings_Page_Users {
         </script>
         <?php
         $this->do_field_description( $field );
+
+        // ── Group Explorer ──────────────────────────────────────────────────
+        // Iframe showing a real wagon's group/role tree; src set on first click.
+        // git archive skips submodules, so the release build copies the dist/
+        // output to assets/ (see release.yml) - the submodule path is only a
+        // source-checkout fallback.
+        $group_explorer_release_path = dirname( __DIR__ ) . '/assets/hitobito-group-explorer.html';
+        $group_explorer_dev_path     = dirname( __DIR__ ) . '/tools/hitobito-group-explorer/dist/hitobito-group-explorer.html';
+
+        if ( file_exists( $group_explorer_release_path ) ) {
+            $group_explorer_src = plugins_url( 'assets/hitobito-group-explorer.html', dirname( __FILE__ ) );
+        } elseif ( file_exists( $group_explorer_dev_path ) ) {
+            $group_explorer_src = plugins_url( 'tools/hitobito-group-explorer/dist/hitobito-group-explorer.html', dirname( __FILE__ ) );
+        } else {
+            $group_explorer_src = '';
+        }
+        ?>
+        <p style="margin-top:16px;padding-top:12px;border-top:1px solid #dcdcde;">
+            <button type="button" class="button" id="hitobito-group-explorer-toggle">
+                <?php esc_html_e( 'Explore Groups', 'daggerhart-openid-connect-generic' ); ?>
+            </button>
+        </p>
+        <div id="hitobito-group-explorer-error" class="notice notice-error inline" style="display:none;margin:8px 0 12px;max-width:700px;">
+            <p id="hitobito-group-explorer-error-text"></p>
+        </div>
+        <div id="hitobito-group-explorer-wrap" style="display:none;margin-top:8px;">
+            <iframe id="hitobito-group-explorer-frame"
+                    data-src="<?php echo esc_url( $group_explorer_src ); ?>"
+                    style="width:100%;height:700px;border:none;outline:none;background:transparent;"
+                    title="<?php esc_attr_e( 'Hitobito Group Explorer', 'daggerhart-openid-connect-generic' ); ?>"></iframe>
+        </div>
+        <script>
+        (function(){
+            var btn       = document.getElementById('hitobito-group-explorer-toggle');
+            var wrap      = document.getElementById('hitobito-group-explorer-wrap');
+            var frame     = document.getElementById('hitobito-group-explorer-frame');
+            var errorBox  = document.getElementById('hitobito-group-explorer-error');
+            var errorText = document.getElementById('hitobito-group-explorer-error-text');
+            var issuerField = document.getElementById('issuer');
+            if ( ! btn || ! wrap || ! frame || ! errorBox || ! errorText ) { return; }
+
+            var openLabel      = <?php echo wp_json_encode( __( 'Explore Groups', 'daggerhart-openid-connect-generic' ) ); ?>;
+            var closeLabel     = <?php echo wp_json_encode( __( 'Hide Group Explorer', 'daggerhart-openid-connect-generic' ) ); ?>;
+            var noIssuerText   = <?php echo wp_json_encode( __( 'Set an Issuer URL on the Connection tab first — the Group Explorer needs it to know which Hitobito wagon to load.', 'daggerhart-openid-connect-generic' ) ); ?>;
+            var notAvailableText = <?php echo wp_json_encode( __( 'The Group Explorer app is not available in this install.', 'daggerhart-openid-connect-generic' ) ); ?>;
+
+            // Bare hostname from the Issuer field: subdomains kept, protocol,
+            // port, path and trailing slash stripped. Delegates to the
+            // browser's own URL parser instead of hand-rolled regex/slicing
+            // so odd input (a path, a query string, a bracketed IPv6 host...)
+            // is handled the same way a real browser would handle it.
+            function issuerDomain() {
+                var raw = ( issuerField ? issuerField.value : '' ).trim();
+                if ( ! raw ) { return ''; }
+                var withProto = /^https?:\/\//i.test( raw ) ? raw : 'https://' + raw;
+                try {
+                    return new URL( withProto ).hostname;
+                } catch ( e ) {
+                    return '';
+                }
+            }
+
+            function isVisible( el ) {
+                return el.style.display !== 'none';
+            }
+
+            btn.addEventListener('click', function(){
+                if ( isVisible( wrap ) || isVisible( errorBox ) ) {
+                    wrap.style.display = 'none';
+                    errorBox.style.display = 'none';
+                    btn.textContent = openLabel;
+                    return;
+                }
+
+                if ( ! frame.getAttribute('data-src') ) {
+                    errorText.textContent = notAvailableText;
+                    errorBox.style.display = '';
+                    btn.textContent = closeLabel;
+                    return;
+                }
+
+                var domain = issuerDomain();
+
+                if ( ! domain ) {
+                    errorText.textContent = noIssuerText;
+                    errorBox.style.display = '';
+                    btn.textContent = closeLabel;
+                    return;
+                }
+
+                // (Re)load if this is the first open, or the Issuer changed
+                // since the iframe was last loaded.
+                if ( frame.getAttribute('data-loaded-domain') !== domain ) {
+                    var url = new URL( frame.getAttribute('data-src'), window.location.href );
+                    url.searchParams.set( 'wagon', domain );
+                    url.searchParams.set( 'hideBack', '1' );
+                    frame.setAttribute( 'src', url.toString() );
+                    frame.setAttribute( 'data-loaded-domain', domain );
+                }
+
+                wrap.style.display = '';
+                btn.textContent = closeLabel;
+            });
+        })();
+        </script>
+        <?php
     }
 
     /**
