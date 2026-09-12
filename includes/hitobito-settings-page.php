@@ -693,6 +693,94 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
                          class="hitobito-tab-panel"
                          style="display:none;">
 
+                        <?php if ( 'connection' === $id ) : ?>
+                            <?php
+                            // A real empty-<th> row rather than a margin guess, so
+                            // it lines up with the field column below and keeps
+                            // doing so if core changes its <th> width.
+                            ?>
+                            <table class="form-table" role="presentation" style="margin-bottom:0;">
+                                <tr>
+                                    <th scope="row"></th>
+                                    <td>
+                                        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                                            <button type="button"
+                                                    class="button button-secondary"
+                                                    id="hitobito-test-connection-btn"
+                                                    data-nonce="<?php echo esc_attr( wp_create_nonce( Hitobito_Connection_Test::NONCE_ACTION ) ); ?>">
+                                                <?php esc_html_e( 'Test Connection', 'daggerhart-openid-connect-generic' ); ?>
+                                            </button>
+                                            <span id="hitobito-test-connection-result"></span>
+                                        </div>
+                                        <p class="description">
+                                            <?php esc_html_e( 'Tests the currently saved Client ID, Client Secret and endpoints against Hitobito in a popup — save any changes first.', 'daggerhart-openid-connect-generic' ); ?>
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
+                            <script>
+                            (function(){
+                                var btn    = document.getElementById('hitobito-test-connection-btn');
+                                var result = document.getElementById('hitobito-test-connection-result');
+                                if ( ! btn || ! result ) { return; }
+
+                                var testingLabel = <?php echo wp_json_encode( __( 'Testing…', 'daggerhart-openid-connect-generic' ) ); ?>;
+                                var blockedLabel = <?php echo wp_json_encode( __( 'Could not open the test window — check your popup blocker.', 'daggerhart-openid-connect-generic' ) ); ?>;
+
+                                var popup = null;
+                                var pollTimer = null;
+
+                                function setResult( color, message ) {
+                                    result.textContent = message;
+                                    result.style.color = color;
+                                }
+
+                                function stopPolling() {
+                                    if ( pollTimer ) {
+                                        clearInterval( pollTimer );
+                                        pollTimer = null;
+                                    }
+                                }
+
+                                window.addEventListener( 'message', function( event ) {
+                                    if ( event.origin !== window.location.origin || ! event.data || ! event.data.hitobitoConnectionTest ) {
+                                        return;
+                                    }
+                                    setResult( event.data.success ? '#00a32a' : '#d63638', event.data.message );
+                                    stopPolling();
+                                    if ( popup && ! popup.closed ) {
+                                        popup.close();
+                                    }
+                                    btn.disabled = false;
+                                } );
+
+                                btn.addEventListener( 'click', function(){
+                                    var nonce = btn.getAttribute( 'data-nonce' );
+                                    var url = ( window.ajaxurl || 'admin-ajax.php' ) + '?action=hitobito_test_connection&nonce=' + encodeURIComponent( nonce );
+
+                                    btn.disabled = true;
+                                    setResult( '#646970', testingLabel );
+
+                                    popup = window.open( url, 'hitobito_connection_test', 'width=500,height=650' );
+
+                                    if ( ! popup ) {
+                                        setResult( '#d63638', blockedLabel );
+                                        btn.disabled = false;
+                                        return;
+                                    }
+
+                                    stopPolling();
+                                    pollTimer = setInterval( function(){
+                                        if ( popup.closed ) {
+                                            stopPolling();
+                                            btn.disabled = false;
+                                        }
+                                    }, 500 );
+                                } );
+                            })();
+                            </script>
+                        <?php endif; ?>
+
                         <?php if ( isset( $section_map[ $id ] ) && null !== $section_map[ $id ] ) : ?>
                             <table class="form-table" role="presentation">
                                 <?php do_settings_fields( $this->options_page_name, $section_map[ $id ] ); ?>

@@ -134,6 +134,12 @@ class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
 			10, 2
 		);
 
+		// Test Connection: a real OAuth round-trip that stops once a token is
+		// obtained - never creates or logs in a user.
+		if ( is_admin() ) {
+			Hitobito_Connection_Test::register( $client_wrapper, $settings );
+		}
+
 		return $client_wrapper;
 	}
 
@@ -281,11 +287,8 @@ class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
 	 * Logs the real error but redirects with a fixed generic code, where upstream
 	 * would leak the detail into ?login-error=&message=.
 	 *
-	 * The upstream puts both the error code and the human-readable message into
-	 * the redirect URL (?login-error=...&message=...) which leaks internal detail.
-	 * Here we:
-	 *  1. Log the real WP_Error via the upstream logger (verbose level — same as before).
-	 *  2. Redirect with a fixed, generic code so the login form only shows "Access denied."
+	 * Exception: a Test Connection run reports the real error unredacted - for an
+	 * admin diagnostic, seeing the reason is the point.
 	 *
 	 * @param WP_Error $error The real error from the flow.
 	 *
@@ -294,6 +297,14 @@ class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
 	public function error_redirect( $error ) {
 		// $this->logger is protected upstream - a fork invariant, see UPGRADING.md.
 		$this->logger->log( $error );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only state lookup, not a form submission.
+		$state = isset( $_GET['state'] ) ? sanitize_text_field( wp_unslash( $_GET['state'] ) ) : '';
+
+		if ( Hitobito_Connection_Test::is_test_state( $state ) ) {
+			Hitobito_Connection_Test::report_failure( $error );
+			return; // report_failure() always exits; this satisfies static analysis.
+		}
 
 		// 2. Redirect with a generic message only — no internal detail in the URL.
 		wp_redirect(
