@@ -25,6 +25,7 @@ VENDOR_TAG_PREFIX="vendor"
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 VERSION_FILE="${REPO_ROOT}/tools/upstream/UPSTREAM_VERSION"
 INVARIANTS_FILE="${REPO_ROOT}/tools/upstream/fork-invariants.tsv"
+PRUNED_TOOLING_FILE="${REPO_ROOT}/tools/upstream/pruned-upstream-tooling.txt"
 
 # ── output helpers ──────────────────────────────────────────────────────────
 
@@ -167,7 +168,7 @@ tracked_upstream_paths() {
 		'css/styles-admin.css' \
 		'languages/*' \
 		'readme.txt' 'CHANGELOG.md' 'SECURITY.md' 'codecov.yml' \
-		'composer.json' 'package.json' 'wp-cli.yml' \
+		'composer.json' 'wp-cli.yml' \
 		'tools/apache/*' 'tools/php/*' 'docker-compose.yml'
 }
 
@@ -403,6 +404,29 @@ read_invariants() {
 	grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$INVARIANTS_FILE" | tr -d '\r'
 }
 
+# Emit one path per line from pruned-upstream-tooling.txt (comments/blanks stripped).
+read_pruned_tooling() {
+	[ -f "$PRUNED_TOOLING_FILE" ] || return 0
+	grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$PRUNED_TOOLING_FILE" | tr -d '\r'
+}
+
+# Re-remove upstream tooling this fork opted out of; without it a merge
+# restores them the moment upstream next touches them (see
+# pruned-upstream-tooling.txt). `git rm` so the removal is staged like the
+# invariant paths cmd_merge already handles.
+prune_unwanted_tooling() {
+	local path pruned=0
+	while IFS= read -r path; do
+		[ -n "${path:-}" ] || continue
+		[ -f "${REPO_ROOT}/${path}" ] || continue
+		git -C "$REPO_ROOT" rm --quiet -f -- "$path"
+		info "removed unwanted upstream file: ${path}"
+		pruned=$((pruned + 1))
+	done <<< "$(read_pruned_tooling)"
+
+	[ "$pruned" -eq 0 ] || info "pruned ${pruned} unwanted upstream file(s)"
+}
+
 cmd_doctor() {
 	local violations=0 checked=0 path find repl
 
@@ -457,6 +481,8 @@ cmd_patch() {
 	else
 		info "re-applied ${applied} fork invariant(s)"
 	fi
+
+	prune_unwanted_tooling
 }
 
 # Checks that need PHP itself, because `doctor` only compares text — and text
@@ -837,7 +863,7 @@ ${C_BOLD}Everyday use${C_RESET}
 ${C_BOLD}Fork invariants${C_RESET}  (the private->protected / self->static edits)
   doctor              fail if upstream's version of those lines came back
   verify              load the PHP: syntax, overrides, runtime deps
-  patch               re-apply them
+  patch               re-apply them, and re-remove pruned-upstream-tooling.txt
   learn               re-derive the invariant list from the current delta
 
 ${C_BOLD}Getting told about new releases${C_RESET}

@@ -17,6 +17,11 @@
 # NOTE: `new self(` in client-wrapper.php and login-form.php is deliberately
 # NOT listed. Those are worked around by overriding register() in
 # Hitobito_Client_Wrapper / Hitobito_Login_Form instead of editing upstream.
+#
+# NOTE: whole upstream files this fork wants gone (not a text edit within a
+# kept file) live separately in pruned-upstream-tooling.txt - a merge
+# restoring one of those isn't a private/protected-style invariant break,
+# it needs `git rm`, not a text substitution. Also handled by `patch`.
 
 openid-connect-generic.php	private $settings;	protected $settings;
 openid-connect-generic.php	private $logger;	protected $logger;
