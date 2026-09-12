@@ -198,6 +198,7 @@
     background: #fff;
     z-index: 1;
     box-shadow: 0 1px 0 #dcdcde;
+}
 
 /* Discovery Document Import Form */
 .oidc-discovery-section {
