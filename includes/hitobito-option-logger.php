@@ -88,6 +88,35 @@ class Hitobito_Option_Logger extends OpenID_Connect_Generic_Option_Logger {
 		return is_string( $type ) && strncmp( $type, 'hitobito-', 9 ) === 0;
 	}
 
+	/**
+	 * Surface the real reason behind a wrapped 'failed-user-creation' error.
+	 *
+	 * create_new_user() wraps the real WP_Error inside a generic
+	 * 'failed-user-creation' one, and upstream's make_message() only reads the
+	 * outer code - so every failure logged identically. Unwrapped here first.
+	 *
+	 * {@inheritdoc}
+	 */
+	protected function make_message( $data, $type, $processing_time, $time, $user_ID, $request_uri ) {
+		if ( is_wp_error( $data ) && 'failed-user-creation' === $data->get_error_code() ) {
+			$inner = $data->get_error_data( 'failed-user-creation' );
+
+			if ( is_wp_error( $inner ) ) {
+				$data = new WP_Error(
+					'failed-user-creation',
+					sprintf(
+						/* translators: %1$s: inner WP_Error code (e.g. existing_user_email), %2$s: inner WP_Error message. */
+						__( 'Failed user creation: %1$s — %2$s', 'daggerhart-openid-connect-generic' ),
+						$inner->get_error_code(),
+						$inner->get_error_message()
+					)
+				);
+			}
+		}
+
+		return parent::make_message( $data, $type, $processing_time, $time, $user_ID, $request_uri );
+	}
+
 	// ── Formatted log table ───────────────────────────────────────────────────
 
 	/**
