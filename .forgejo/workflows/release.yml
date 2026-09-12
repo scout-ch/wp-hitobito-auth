@@ -7,9 +7,26 @@
 # would drift. Build the exact same artifact locally with:
 #
 #   git archive --prefix=wordpress-hitobito-login/ --format=zip HEAD -o plugin.zip
+#   python3 -c "import zipfile; zipfile.ZipFile('plugin.zip', 'a', zipfile.ZIP_DEFLATED).write('tools/hitobito-group-explorer/dist/hitobito-group-explorer.html', 'wordpress-hitobito-login/assets/hitobito-group-explorer.html')"
 #
 # The archive includes vendor/, because firebase/php-jwt is a runtime
 # dependency: a zip without it cannot verify a login token.
+#
+# The second command is the one exception to "git archive defines the
+# archive": tools/hitobito-group-explorer is a git submodule (the Group
+# Explorer client-side app), and git archive never includes submodule content
+# regardless of export-ignore rules. So this workflow separately copies its
+# compiled tools/hitobito-group-explorer/dist/ output into
+# assets/hitobito-group-explorer.html inside the built zip — see the
+# "Build the plugin archive" step below and
+# includes/hitobito-settings-page-users.php, which prefers that path and
+# falls back to the submodule's dist/ path only for a development checkout.
+#
+# The submodule's own repo is private. The runner authenticates to it with a
+# read-only deploy key: the public half is a Deploy Key on the
+# hitobito-group-explorer repo, the private half is this repo's
+# EXPLORER_DEPLOY_KEY Actions secret, loaded by the "Load submodule deploy
+# key" step below before checkout.
 #
 # See UPGRADING.md.
 
@@ -25,7 +42,29 @@ jobs:
   release:
     runs-on: codeberg-tiny
     steps:
+      # tools/hitobito-group-explorer is a private submodule, so plain
+      # checkout has no way to fetch it. Load the read-only deploy key (its
+      # public half is a Deploy Key on the hitobito-group-explorer repo) into
+      # an agent so the submodule fetch in the next step can authenticate.
+      # Uses plain ssh-agent/ssh-add rather than a marketplace action, since
+      # this runner's action resolution for third-party (non-actions/*)
+      # actions isn't guaranteed.
+      - name: Load submodule deploy key
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          ssh-keyscan codeberg.org >> ~/.ssh/known_hosts 2>/dev/null
+          eval "$(ssh-agent -s)"
+          echo "$EXPLORER_DEPLOY_KEY" | ssh-add -
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          echo "SSH_AGENT_PID=$SSH_AGENT_PID" >> "$GITHUB_ENV"
+        env:
+          EXPLORER_DEPLOY_KEY: ${{ secrets.EXPLORER_DEPLOY_KEY }}
+
       - uses: actions/checkout@v6
+        with:
+          submodules: true
 
       # A tag that disagrees with the plugin's own version produces an archive
       # that lies about itself, and WordPress would show something different
@@ -57,6 +96,23 @@ jobs:
           set -euo pipefail
           ZIP="wordpress-hitobito-login-${VERSION}.zip"
           git archive --prefix=wordpress-hitobito-login/ --format=zip HEAD -o "$ZIP"
+
+          # git archive never includes submodule content, so the Group
+          # Explorer app (tools/hitobito-group-explorer/, a submodule) would
+          # otherwise be entirely absent from a real install. Inject its
+          # already-compiled dist/ output at a plain path instead - see the
+          # header comment above and includes/hitobito-settings-page-users.php.
+          EXPLORER_SRC="tools/hitobito-group-explorer/dist/hitobito-group-explorer.html"
+          if [ ! -f "$EXPLORER_SRC" ]; then
+            echo "::error::$EXPLORER_SRC not found - was the submodule checked out (submodules: true)?"
+            exit 1
+          fi
+          python3 -c "
+          import zipfile
+          with zipfile.ZipFile('$ZIP', 'a', zipfile.ZIP_DEFLATED) as z:
+              z.write('$EXPLORER_SRC', 'wordpress-hitobito-login/assets/hitobito-group-explorer.html')
+          "
+
           echo "ZIP=$ZIP" >> "$GITHUB_ENV"
           echo "Built $ZIP ($(du -h "$ZIP" | cut -f1))"
           unzip -l "$ZIP" | tail -n 1
@@ -85,7 +141,8 @@ jobs:
             wordpress-hitobito-login/openid-connect-generic.php \
             wordpress-hitobito-login/readme.txt \
             wordpress-hitobito-login/vendor/autoload.php \
-            wordpress-hitobito-login/vendor/firebase/php-jwt/src/JWT.php
+            wordpress-hitobito-login/vendor/firebase/php-jwt/src/JWT.php \
+            wordpress-hitobito-login/assets/hitobito-group-explorer.html
           do
             printf '%s\n' "$LIST" | grep -Fxq "$f" || fail "missing from archive: $f"
           done
