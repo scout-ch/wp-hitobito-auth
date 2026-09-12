@@ -58,13 +58,17 @@ class Hitobito_Option_Settings extends OpenID_Connect_Generic_Option_Settings {
 		return array(
 
 			// ── Connection tab ────────────────────────────────────────────────
-			// Fields hidden in "simple settings" mode are marked (advanced).
-			'simple_settings'        => 0,                                                       // iOS-style toggle for simple/advanced view
+			// (advanced) marks fields hidden in simple mode. A fresh install
+			// shows only Hitobito URL, credentials and scope; the rest comes
+			// from Auto-configure and does not need hand-editing.
+			'simple_settings'        => 1,                                                       // iOS-style toggle for simple/advanced view
 			'endpoint_url'           => 'pbs_prod',                                              // Hitobito URL dropdown (simple mode)
 			'login_type'             => defined( 'OIDC_LOGIN_TYPE' )            ? OIDC_LOGIN_TYPE            : 'button',
 			'client_id'              => defined( 'OIDC_CLIENT_ID' )             ? OIDC_CLIENT_ID             : '',
 			'client_secret'          => defined( 'OIDC_CLIENT_SECRET' )         ? OIDC_CLIENT_SECRET         : '',
-			'scope'                  => defined( 'OIDC_CLIENT_SCOPE' )           ? OIDC_CLIENT_SCOPE          : 'with_roles', // with_roles delivers nickname + roles[]
+			// Without `openid` Hitobito issues no authorization code and login
+			// fails with "Invalid token response"; `with_roles` adds roles[].
+			'scope'                  => defined( 'OIDC_CLIENT_SCOPE' )           ? OIDC_CLIENT_SCOPE          : 'openid with_roles',
 			'endpoint_login'         => defined( 'OIDC_ENDPOINT_LOGIN_URL' )    ? OIDC_ENDPOINT_LOGIN_URL    : '',           // (advanced)
 			'endpoint_userinfo'      => defined( 'OIDC_ENDPOINT_USERINFO_URL' ) ? OIDC_ENDPOINT_USERINFO_URL : '',           // (advanced)
 			'endpoint_token'         => defined( 'OIDC_ENDPOINT_TOKEN_URL' )    ? OIDC_ENDPOINT_TOKEN_URL    : '',           // (advanced)

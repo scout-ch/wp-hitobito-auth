@@ -20,6 +20,7 @@
 		init: function() {
 			this.initSimpleToggle();
 			this.initAutoConfigButton();
+			this.initUnsavedChangesWarning();
 		},
 
 		/**
@@ -162,6 +163,45 @@
 
 			// The button click is handled by hitobito-auto-config.js
 			// We just need to make sure it's available
+		},
+
+		/**
+		 * Warn the admin with the browser's native "leave site?" prompt if the
+		 * settings form has unsaved changes (including ones written by
+		 * Auto-configure, which dispatches 'input'/'change' events on the
+		 * fields it fills in).
+		 */
+		initUnsavedChangesWarning: function() {
+			const form = document.getElementById( 'hitobito-settings-form' );
+
+			if ( ! form ) {
+				return;
+			}
+
+			let isDirty = false;
+
+			form.addEventListener( 'input', function() {
+				isDirty = true;
+			} );
+			form.addEventListener( 'change', function() {
+				isDirty = true;
+			} );
+
+			// Saving is a real navigation (POST to options.php), so don't warn then.
+			form.addEventListener( 'submit', function() {
+				isDirty = false;
+			} );
+
+			window.addEventListener( 'beforeunload', function( e ) {
+				if ( ! isDirty ) {
+					return;
+				}
+
+				// Modern browsers ignore any custom string and show their own
+				// generic message; setting returnValue is what triggers the prompt.
+				e.preventDefault();
+				e.returnValue = '';
+			} );
 		},
 	};
 

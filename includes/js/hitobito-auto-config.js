@@ -181,7 +181,7 @@
 				.then( ( result ) => {
 					if ( result.success ) {
 						this.applyConfiguration( result.data.endpoints );
-						this.showSuccess( 'Configuration auto-configured successfully!' );
+						this.showSuccess( 'Configuration auto-configured successfully! Review the settings below and click "Save Changes" to apply.' );
 					} else {
 						this.showError( result.data.message || 'Failed to fetch configuration.' );
 					}
@@ -248,6 +248,29 @@
 				// component (id = hitobito-hidden-<fieldId>).  Both share the same
 				// form field name so keeping them in sync avoids stale values on save.
 				setField( document.getElementById( 'hitobito-hidden-' + fieldId ), value );
+			}
+
+			// Without `openid` in the scope, Hitobito never issues an
+			// authorization code and login fails with "Invalid token response",
+			// which points nowhere near the cause. Missing scopes are added;
+			// anything the admin added is preserved.
+			const scopeField = document.getElementById( 'scope' );
+
+			if ( scopeField ) {
+				const scopes = String( scopeField.value ).split( /\s+/ ).filter( Boolean );
+
+				if ( ! scopes.includes( 'openid' ) ) {
+					scopes.unshift( 'openid' );
+				}
+
+				// `with_roles` is what makes Hitobito return the nickname and
+				// the roles[] array that the role mapping depends on.
+				if ( ! scopes.includes( 'with_roles' ) ) {
+					scopes.push( 'with_roles' );
+				}
+
+				setField( scopeField, scopes.join( ' ' ) );
+				setField( document.getElementById( 'hitobito-hidden-scope' ), scopes.join( ' ' ) );
 			}
 		},
 
