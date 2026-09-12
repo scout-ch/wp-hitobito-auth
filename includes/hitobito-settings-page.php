@@ -143,6 +143,9 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
         // Register our settings.
         add_action( 'admin_init', array( $settings_page, 'admin_init' ) );
 
+        // AJAX: per-user Hitobito ID link/unlink from the Users tab.
+        add_action( 'wp_ajax_hitobito_save_user_identity', array( $settings_page, 'ajax_save_user_identity' ) );
+
         // Add asset enqueuing hook
         add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_settings_assets' ) );
 
@@ -346,7 +349,7 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
             // Users tab
             'hitobito_role_mappings' => array(
                 'title'       => __( 'Role mappings', 'daggerhart-openid-connect-generic' ),
-                'description' => __( 'Match Hitobito group IDs and role classes to WordPress roles. Multiple group IDs or role classes can be entered as comma-separated values (e.g. <code>1558, 1559</code> or <code>Group::Pfadi::Einheitsleitung, Group::Pfadi::Mitleitung</code>). Use <code>*</code> as a wildcard. Order matters – the first matching rule wins.', 'daggerhart-openid-connect-generic' ),
+                'description' => __( 'Each row is a rule: if a Hitobito user\'s group and role class both match, they get the selected WordPress role. Enter one or more Group IDs (e.g. <code>1558, 1559</code>) and one or more Role classes (e.g. <code>Group::Pfadi::Einheitsleitung, Group::Pfadi::Mitleitung</code>) separated by commas, or use <code>*</code> to match anything. Rules are checked top to bottom, and the first matching row wins – so put more specific rules above general ones.', 'daggerhart-openid-connect-generic' ),
                 'type'        => 'role_mappings',
                 'section'     => 'user_settings',
             ),

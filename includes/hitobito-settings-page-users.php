@@ -374,7 +374,7 @@ trait Hitobito_Settings_Page_Users {
                 </td>
                 <td><?php echo esc_html( $wp_user->display_name ); ?></td>
                 <td><code><?php echo esc_html( $wp_user->user_login ); ?></code></td>
-                <td><?php echo $hid ? esc_html( '#' . $hid ) : '<span style="color:#bbb;">—</span>'; ?></td>
+                <td><?php echo $hid ? esc_html( $hid ) : '<span style="color:#bbb;">—</span>'; ?></td>
                 <td><?php echo $roles ? esc_html( $roles ) : '<span style="color:#bbb;">—</span>'; ?></td>
             </tr>
             <?php
