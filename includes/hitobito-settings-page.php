@@ -34,62 +34,62 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
     // ── Properties ────────────────────────────────────────────────────────────
 
     /**
-     * Connection-tab fields hidden when "Simple settings" is on.
-     * Simple mode shows: Hitobito URL, Client ID, Client Secret, Scope
-     * Advanced mode shows: All connection settings including endpoints, login type, etc.
-     * 
-     * IMPORTANT: This list should ONLY contain fields from the Connection tab (client_settings section).
-     * Fields from other tabs (Users, Authorization, Logging) are NEVER affected by this toggle
-     * to avoid confusion - the simple/advanced toggle is connection-specific only.
+     * Fields hidden when "Simple settings" is on. Must match the advancedFields
+     * array in includes/js/hitobito-settings-page.js.
      *
      * @var array<string>
      */
     protected $advanced_settings = array(
-        // OAuth/OpenID endpoints (hidden in simple mode - auto-configured from Hitobito URL)
+        // Connection tab: OAuth/OpenID endpoints (auto-configured from Hitobito URL)
         'login_type',
         'endpoint_login',
         'endpoint_userinfo',
         'endpoint_token',
         'endpoint_end_session',
         'endpoint_jwks',
+        'issuer',
+        'jwks_cache_ttl',
+        'allow_internal_idp',
 
-        // Scope is fixed for Hitobito - always "openid with_roles"
+        // Connection tab: scope is fixed for Hitobito - always "openid with_roles"
         // Advanced users can override it, but it is hidden in simple mode.
         'scope',
 
-        // Advanced authentication settings (Connection tab only)
+        // Connection tab: advanced authentication settings
         'acr_values',
         // NOTE: identity_key is NOT in this list - it's completely hidden
         // because Hitobito uses username_format instead.
         // Subject identity is always 'sub' from the ID token (hard-coded in upstream).
         'nickname_key',
-        
-        // Technical settings (Connection tab only)
+
+        // Connection tab: technical settings
         'no_sslverify',
         'http_request_timeout',
-        
-        // State management (Connection tab only)
+
+        // Connection tab: state management
         'state_time_limit',
-        
-        // Token management (Connection tab only)
+
+        // Connection tab: token management
         'token_refresh_enable',
-        
-        // ──────────────────────────────────────────────────────────────────────
-        // ALWAYS VISIBLE (even in simple mode):
-        // ──────────────────────────────────────────────────────────────────────
-        // - 'alternate_redirect_uri' → Important: affects callback URL that must
-        //   be registered in Hitobito. Admins need to see this to know which
-        //   redirect URI to configure.
-        //
-        // REMOVED: User tab fields (always visible regardless of simple mode)
-        // ──────────────────────────────────────────────────────────────────────
-        // - 'link_existing_users' → Users tab, always visible
-        // - 'create_if_does_not_exist' → Users tab, always visible
-        // - 'redirect_user_back' → Users tab, always visible
-        // - 'enforce_privacy' → Authorization tab, always visible
-        // - 'displayname_format' → Removed (doesn't exist - using user_format_group)
-        // - 'identify_with_username' → Hidden completely (not used)
+
+        // Users tab
+        'role_mapping_bypass_users',
+        'user_identity_manager',
+        'redirect_user_back',
+        'redirect_on_logout',
+
+        // Deliberately NOT hidden in simple mode: alternate_redirect_uri (admins
+        // need the callback URL), link_existing_users, create_if_does_not_exist,
+        // hitobito_role_mappings, enforce_privacy.
     );
+
+    /**
+     * Whole tabs hidden when "Simple settings" is on, by tab id (see
+     * $settings_tabs).
+     *
+     * @var array<string>
+     */
+    protected $advanced_tabs = array( 'logging', 'authorization' );
 
     /**
      * Map of selectable endpoint URL identifiers to their base URLs.
@@ -325,12 +325,18 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
         // ── Hitobito-specific fields ──────────────────────────────────────────
         $new_fields = array(
 
-            // Connection tab
+            // Rendered manually in settings_page(), to the left of the tab
+            // nav, so it reads as a page-wide mode switch rather than a
+            // Connection-tab-only field — the goal is for Simple/Advanced to
+            // eventually affect every tab, not just Connection. 'hidden' keeps
+            // it out of admin_init()'s normal add_settings_field() loop so it
+            // does not also render a second time inside a tab's field table.
             'simple_settings' => array(
                 'title'       => __( 'Simple settings', 'daggerhart-openid-connect-generic' ),
-                'description' => __( 'Toggle to show only simplified Hitobito settings or all plugin settings.', 'daggerhart-openid-connect-generic' ),
+                'description' => __( 'Toggle to show only simplified settings', 'daggerhart-openid-connect-generic' ),
                 'type'        => 'ios_toggle',
                 'section'     => 'client_settings',
+                'hidden'      => true,
             ),
             'endpoint_url' => array(
                 'title'              => __( 'Hitobito URL', 'daggerhart-openid-connect-generic' ),
@@ -393,13 +399,6 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
                 'section'     => 'log_settings',
             ),
         );
-
-        // Hide advanced Connection new_fields in simple mode.
-        foreach ( $this->advanced_settings as $setting ) {
-            if ( isset( $new_fields[ $setting ] ) ) {
-                $new_fields[ $setting ]['hidden'] = true;
-            }
-        }
 
         // ← Hitobito: Hide identity_key completely - we use username_format instead.
         // Subject identity is always 'sub' from ID token (hard-coded in upstream client).
@@ -654,15 +653,31 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
                 </button>
             </div>
 
-            <nav class="nav-tab-wrapper wp-clearfix" id="hitobito-tab-nav">
-                <?php foreach ( $tabs as $id => $label ) : ?>
-                    <a href="#hitobito-tab-<?php echo esc_attr( $id ); ?>"
-                       class="nav-tab hitobito-tab-link"
-                       data-tab="<?php echo esc_attr( $id ); ?>">
-                        <?php echo esc_html( $label ); ?>
-                    </a>
-                <?php endforeach; ?>
-            </nav>
+            <div id="hitobito-tab-bar" style="display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap;">
+                <div id="hitobito-simple-toggle-wrap" style="padding-bottom:8px;">
+                    <?php
+                    // Rendered here (rather than inside a tab's field table) so
+                    // the toggle reads as a page-wide mode switch. See the
+                    // 'hidden' note on the simple_settings field definition.
+                    $simple_field         = $this->settings_fields['simple_settings'];
+                    $simple_field['key']  = 'simple_settings';
+                    $simple_field['name'] = $this->settings->get_option_name() . '[simple_settings]';
+                    $this->do_ios_toggle( $simple_field );
+                    ?>
+                </div>
+
+                <?php // Keeps its native WP core border-bottom (border touches the tabs, as before). ?>
+                <nav class="nav-tab-wrapper wp-clearfix" id="hitobito-tab-nav" style="flex:1;">
+                    <?php foreach ( $tabs as $id => $label ) : ?>
+                        <a href="#hitobito-tab-<?php echo esc_attr( $id ); ?>"
+                           class="nav-tab hitobito-tab-link"
+                           data-tab="<?php echo esc_attr( $id ); ?>"
+                           <?php echo in_array( $id, $this->advanced_tabs, true ) ? 'data-advanced-tab="1"' : ''; ?>>
+                            <?php echo esc_html( $label ); ?>
+                        </a>
+                    <?php endforeach; ?>
+                </nav>
+            </div>
 
             <form method="post" action="options.php" id="hitobito-settings-form">
                 <?php settings_fields( $this->settings_field_group ); ?>
@@ -725,6 +740,11 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
 
                 try { sessionStorage.setItem( STORAGE_KEY, tabId ); } catch ( e ) {}
             }
+
+            // Exposed so hitobito-settings-page.js can switch away from a tab
+            // that Simple Mode just hid (e.g. Logging) without duplicating
+            // this activation logic.
+            window.hitobitoActivateTab = activate;
 
             links.forEach( function ( link ) {
                 link.addEventListener( 'click', function ( e ) {

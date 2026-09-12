@@ -114,11 +114,11 @@ class Hitobito_Option_Settings extends OpenID_Connect_Generic_Option_Settings {
 			// ── Authorization tab ─────────────────────────────────────────────
 			'enforce_privacy' => defined( 'OIDC_ENFORCE_PRIVACY' ) ? intval( OIDC_ENFORCE_PRIVACY ) : 0,
 
-			// ── Logging tab ───────────────────────────────────────────────────────────────────────
-			// log_level: 0 = off, 1 = basic (hitobito events), 2 = verbose (all endpoint calls).
-			// enable_logging is kept for upstream compatibility and synced from log_level on save.
-			'log_level'      => 0,
-			'enable_logging' => defined( 'OIDC_ENABLE_LOGGING' ) ? intval( OIDC_ENABLE_LOGGING ) : 0,
+			// ── Logging tab ───────────────────────────────────────────────────
+			// log_level: 0 off, 1 basic (hitobito events), 2 verbose. enable_logging
+			// exists for upstream compatibility and is synced from it on save.
+			'log_level'      => 1,
+			'enable_logging' => defined( 'OIDC_ENABLE_LOGGING' ) ? intval( OIDC_ENABLE_LOGGING ) : 1,
 			'log_limit'      => defined( 'OIDC_LOG_LIMIT' )      ? intval( OIDC_LOG_LIMIT )      : 1000,
 
 		);

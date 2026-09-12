@@ -42,6 +42,7 @@
 			// Initial state
 			this.updateToggleLabel( toggle );
 			this.updateFieldVisibility( toggle.checked );
+			this.updateTabVisibility( toggle.checked );
 		},
 
 		/**
@@ -50,9 +51,10 @@
 		handleToggleChange: function( e ) {
 			const toggle = e.target;
 			console.log( 'Hitobito: Toggle changed to:', toggle.checked );
-			
+
 			this.updateToggleLabel( toggle );
 			this.updateFieldVisibility( toggle.checked );
+			this.updateTabVisibility( toggle.checked );
 		},
 
 		/**
@@ -73,61 +75,71 @@
 			}
 
 			if ( toggle.checked ) {
-				textLabel.textContent = 'Simple Mode (On)';
+				textLabel.textContent = 'Simple Mode (On) ';
 			} else {
-				textLabel.textContent = 'Advanced Mode (Off)';
+				textLabel.textContent = 'Simple Mode (Off)';
 			}
 		},
 
 		/**
 		 * Update field visibility based on simple mode toggle
-		 * 
+		 *
 		 * Simple Mode (ON): Show Hitobito URL, Client ID, Client Secret, Scope
 		 * Advanced Mode (OFF): Show all Connection tab fields
-		 * 
-		 * IMPORTANT: Only affects Connection tab fields. Fields from other tabs
-		 * (Users, Authorization, Logging) are NEVER hidden by this toggle.
+		 *
+		 * Affects the Connection and Users tab fields listed below. Whole
+		 * tabs hidden in Simple mode (e.g. Logging) are handled separately
+		 * by updateTabVisibility().
 		 */
 		updateFieldVisibility: function( isSimpleMode ) {
 			console.log( 'Hitobito: Updating field visibility. Simple mode:', isSimpleMode );
 
-			// List of field IDs to hide in simple mode (Connection tab ONLY)
+			// List of field IDs to hide in simple mode.
 			// This list must match $advanced_settings in hitobito-settings-page.php
 			const advancedFields = [
-				// OAuth/OpenID endpoints
+				// Connection tab: OAuth/OpenID endpoints
 				'login_type',
 				'endpoint_login',
 				'endpoint_userinfo',
 				'endpoint_token',
 				'endpoint_end_session',
 				'endpoint_jwks',
+				'issuer',
+				'jwks_cache_ttl',
+				'allow_internal_idp',
 
-				// Scope - fixed for Hitobito, hidden in simple mode
+				// Connection tab: scope - fixed for Hitobito, hidden in simple mode
 				'scope',
-				
-				// Advanced authentication (Connection tab)
+
+				// Connection tab: advanced authentication
 				'acr_values',
 				'nickname_key',
-				
-				// Technical settings (Connection tab)
+
+				// Connection tab: technical settings
 				'no_sslverify',
 				'http_request_timeout',
-				
-				// State management (Connection tab)
+
+				// Connection tab: state management
 				'state_time_limit',
-				
-				// Token management (Connection tab)
+
+				// Connection tab: token management
 				'token_refresh_enable',
-				
+
+				// Users tab
+				'role_mapping_bypass_users',
+				'user_identity_manager',
+				'redirect_user_back',
+				'redirect_on_logout',
+
 				// NOTE: alternate_redirect_uri is ALWAYS VISIBLE (even in simple mode)
 				// because it affects the callback URL that must be registered in Hitobito.
 				// Admins need to see which redirect URI to use.
-				
-				// NOTE: Removed fields that are in other tabs:
-				// - 'link_existing_users' → Users tab (always visible)
-				// - 'create_if_does_not_exist' → Users tab (always visible)
-				// - 'redirect_user_back' → Users tab (always visible)
-				// - 'enforce_privacy' → Authorization tab (always visible)
+
+				// NOTE: Fields that stay always visible:
+				// - 'link_existing_users' → Users tab
+				// - 'create_if_does_not_exist' → Users tab
+				// - 'hitobito_role_mappings' → Users tab (the actual mapping rules)
+				// - 'enforce_privacy' → Authorization tab
 			];
 
 			advancedFields.forEach( function( fieldId ) {
@@ -146,6 +158,34 @@
 					}
 				}
 			} );
+		},
+
+		/**
+		 * Hide/show whole tabs in Simple mode (e.g. Logging).
+		 *
+		 * The tab links to affect are marked server-side with
+		 * data-advanced-tab="1" (see $advanced_tabs in hitobito-settings-page.php).
+		 * If the currently active tab is one being hidden, switch to the
+		 * first remaining visible tab so the page never shows a blank/hidden
+		 * panel.
+		 */
+		updateTabVisibility: function( isSimpleMode ) {
+			const advancedTabLinks = document.querySelectorAll( '.hitobito-tab-link[data-advanced-tab]' );
+			let activeWasHidden = false;
+
+			advancedTabLinks.forEach( function( link ) {
+				link.style.display = isSimpleMode ? 'none' : '';
+				if ( isSimpleMode && link.classList.contains( 'nav-tab-active' ) ) {
+					activeWasHidden = true;
+				}
+			} );
+
+			if ( activeWasHidden && typeof window.hitobitoActivateTab === 'function' ) {
+				const firstVisible = document.querySelector( '.hitobito-tab-link:not([data-advanced-tab])' );
+				if ( firstVisible ) {
+					window.hitobitoActivateTab( firstVisible.getAttribute( 'data-tab' ) );
+				}
+			}
 		},
 
 		/**

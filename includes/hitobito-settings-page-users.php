@@ -340,7 +340,7 @@ trait Hitobito_Settings_Page_Users {
         ) );
 
         if ( empty( $hitobito_users ) ) {
-            echo '<p class="description">' . esc_html__( 'No Hitobito-linked users found yet. Users appear here after their first login via Hitobito.', 'daggerhart-openid-connect-generic' ) . '</p>';
+            echo '<div id="' . esc_attr( $field['key'] ) . '"><p class="description">' . esc_html__( 'No Hitobito-linked users found yet. Users appear here after their first login via Hitobito.', 'daggerhart-openid-connect-generic' ) . '</p></div>';
             $this->do_field_description( $field );
             return;
         }
@@ -393,7 +393,7 @@ trait Hitobito_Settings_Page_Users {
         <?php };
         ?>
 
-        <div>
+        <div id="<?php echo esc_attr( $field['key'] ); ?>">
 
             <?php if ( ! empty( $bypassed_users ) ) : ?>
             <p style="margin:0 0 6px;font-weight:600;font-size:13px;max-width:700px;">
@@ -502,6 +502,7 @@ trait Hitobito_Settings_Page_Users {
             'order'   => 'ASC',
         ) );
         ?>
+        <div id="<?php echo esc_attr( $field['key'] ); ?>">
         <div class="notice notice-warning inline" style="max-width:700px;margin:0 0 12px 0;padding:10px 14px;background:#fffbeb !important;">
             <p style="margin:0;font-size:13px;">
                 <strong style="color:#c5221f;"><?php esc_html_e( 'Warning:', 'daggerhart-openid-connect-generic' ); ?></strong>
@@ -563,6 +564,7 @@ trait Hitobito_Settings_Page_Users {
                 </table>
             </div>
         </details>
+        </div>
 
         <script>
         (function(){
