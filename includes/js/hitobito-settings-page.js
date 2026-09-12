@@ -207,10 +207,19 @@
 
 		/**
 		 * Warn the admin with the browser's native "leave site?" prompt if the
-		 * settings form has unsaved changes (including ones written by
-		 * Auto-configure, which dispatches 'input'/'change' events on the
-		 * fields it fills in). Excludes fields with their own independent
-		 * save mechanism - see isTracked() below.
+		 * settings form's values actually differ from how they were on page
+		 * load (including ones written by Auto-configure, which dispatches
+		 * 'input'/'change' events on the fields it fills in).
+		 *
+		 * Compares a full snapshot of the form rather than just latching a
+		 * "something was touched" flag, so changing a field and then changing
+		 * it back to its original value clears the warning again instead of
+		 * leaving it permanently armed for the rest of the page's life.
+		 *
+		 * Snapshotting via FormData also means fields with no name attribute
+		 * (e.g. .huid-input in "Manage Hitobito links", saved independently
+		 * via its own AJAX button rather than Save Changes) are automatically
+		 * excluded, since FormData only ever includes named controls.
 		 */
 		initUnsavedChangesWarning: function() {
 			const form = document.getElementById( 'hitobito-settings-form' );
@@ -219,28 +228,23 @@
 				return;
 			}
 
-			let isDirty = false;
-
-			// .huid-input (Manage Hitobito links, in the Users tab) has no
-			// name attribute and is never part of this form's own POST data -
-			// it's saved independently via its own AJAX "Save" button
-			// (hitobito_save_user_identity), not by Save Changes. Editing it
-			// must not arm this warning, since its own save never fires a
-			// 'submit' event on this form to clear the flag again.
-			function isTracked( target ) {
-				return ! target.classList.contains( 'huid-input' );
+			function snapshot() {
+				const entries = [];
+				for ( const [ key, value ] of new FormData( form ).entries() ) {
+					entries.push( key + '=' + value );
+				}
+				return entries.sort().join( '&' );
 			}
 
-			form.addEventListener( 'input', function( e ) {
-				if ( isTracked( e.target ) ) {
-					isDirty = true;
-				}
-			} );
-			form.addEventListener( 'change', function( e ) {
-				if ( isTracked( e.target ) ) {
-					isDirty = true;
-				}
-			} );
+			const baseline = snapshot();
+			let isDirty = false;
+
+			function refreshDirtyState() {
+				isDirty = snapshot() !== baseline;
+			}
+
+			form.addEventListener( 'input', refreshDirtyState );
+			form.addEventListener( 'change', refreshDirtyState );
 
 			// Saving is a real navigation (POST to options.php), so don't warn then.
 			form.addEventListener( 'submit', function() {
