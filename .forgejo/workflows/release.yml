@@ -128,7 +128,7 @@ jobs:
 
       - name: Run PHPUnit
         env:
-          WORDPRESS_DB_HOST: 127.0.0.1
+          WORDPRESS_DB_HOST: db
           WORDPRESS_DB_USER: wordpress
           WORDPRESS_DB_PASSWORD: wordpress
           WORDPRESS_TEST_DB_NAME: wordpress_test

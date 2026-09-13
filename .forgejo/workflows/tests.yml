@@ -13,15 +13,19 @@
 # 2-minute budget noted in upstream.yml for codeberg-tiny, so this runs on
 # codeberg-medium instead.
 #
-# The `services:` block below is a core GitHub/Forgejo Actions feature
-# (not a marketplace action), so it should carry over identically. The
-# 127.0.0.1 service address, the PHP install below, and tests/phpunit/
-# wp-tests-config.php's ABSPATH (previously hardcoded to a devcontainer-only
-# path that matched no real checkout, CI included) are now all verified end
-# to end - not against a real Codeberg run itself, which this environment
-# cannot trigger, but against a local container run of the exact runner
-# image (ghcr.io/catthehacker/ubuntu:act-latest) plus a real mariadb:10.11
-# service on the same network, which is what surfaced both bugs originally.
+# The `services:` block below is a core GitHub/Forgejo Actions feature (not
+# a marketplace action). GitHub's own hosted runners forward a service's
+# ports to 127.0.0.1 for a job not running inside a `container:` - Forgejo's
+# runner does not: the first real run here connected fine to the db service
+# by installing PHP (below), then failed the actual test step with
+# "Connection refused" on 127.0.0.1. The service is only reachable by its
+# service name (`db`), which is what WORDPRESS_DB_HOST uses now. A local
+# container run of the exact runner image (ghcr.io/catthehacker/ubuntu:act-
+# latest) plus a real mariadb:10.11 service is what caught this workflow's
+# other two bugs (PHP missing entirely, and wp-tests-config.php's ABSPATH)
+# before a real run had to - this one it did not, since that repro used the
+# service container's name directly rather than routing through 127.0.0.1
+# the way the workflow itself did.
 #
 # Restricted to branches: [main] because .forgejo/workflows/release.yml now
 # runs this same suite itself as a required job before it will publish a
@@ -122,7 +126,7 @@ jobs:
 
       - name: Run PHPUnit
         env:
-          WORDPRESS_DB_HOST: 127.0.0.1
+          WORDPRESS_DB_HOST: db
           WORDPRESS_DB_USER: wordpress
           WORDPRESS_DB_PASSWORD: wordpress
           WORDPRESS_TEST_DB_NAME: wordpress_test
