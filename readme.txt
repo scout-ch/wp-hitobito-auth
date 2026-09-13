@@ -106,6 +106,14 @@ that WordPress account at their next login.
 
 No. The plugin talks only to the Hitobito instance you configure and to your own site.
 
+== Screenshots ==
+
+1. Configure the connection to your Hitobito instance.
+2. It is possible to use the plugin with a custom Hitobito URL.
+3. Map Hitobito groups and roles to WordPress roles and configure user field mappings.
+4. Use the integrated Group Explorer to browse available groups and roles of you Hitobito
+   instance.
+
 == Changelog ==
 
 = 0.1.0 =
