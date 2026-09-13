@@ -54,12 +54,12 @@ trait Hitobito_Settings_Page_Users {
                 $has_toggle = ! in_array( $key, $no_update_toggle, true );
                 ?>
                 <div class="hfg-row">
-                    <label for="<?php echo $input_id; ?>" class="hfg-cell-label">
+                    <label for="<?php echo $input_id; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_attr()'d above. ?>" class="hfg-cell-label">
                         <?php echo esc_html( $label ); ?>
                     </label>
                     <div class="hfg-cell-input">
                         <input type="text"
-                               id="<?php echo $input_id; ?>"
+                               id="<?php echo $input_id; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_attr()'d above. ?>"
                                name="<?php echo esc_attr( $option_name . '[' . $key . ']' ); ?>"
                                value="<?php echo esc_attr( $value ); ?>"
                                class="regular-text">
@@ -363,7 +363,7 @@ trait Hitobito_Settings_Page_Users {
         $roles   = function_exists( 'get_editable_roles' ) ? get_editable_roles() : array();
         $choices = array(
             '' => __( 'Select a role…', 'wordpress-hitobito-login' ),
-            $this->get_role_none_value() => __( 'Deny access (None)', 'wordpress-hitobito-login' ),
+            $this->get_role_none_value() => __( 'No role (None)', 'wordpress-hitobito-login' ),
         );
 
         foreach ( $roles as $slug => $details ) {
@@ -522,6 +522,7 @@ trait Hitobito_Settings_Page_Users {
                     <span style="font-size:11px;color:#646970;">&#9654;</span>
                     <?php
                     printf(
+                        /* translators: %d: number of remaining users not already shown above. */
                         esc_html( _n( 'Add bypass for %d other user…', 'Add bypass for %d other users…', count( $normal_users ), 'wordpress-hitobito-login' ) ),
                         count( $normal_users )
                     );
@@ -620,6 +621,7 @@ trait Hitobito_Settings_Page_Users {
             <summary style="padding:8px 12px;cursor:pointer;font-weight:600;font-size:13px;list-style:none;display:flex;align-items:center;gap:6px;">
                 <span class="huid-arrow" style="font-size:11px;color:#646970;transition:transform .15s;">&#9654;</span>
                 <?php printf(
+                    /* translators: %d: total number of users listed below. */
                     esc_html( _n( 'Manage Hitobito link for %d user…', 'Manage Hitobito links for %d users…', count( $all_users ), 'wordpress-hitobito-login' ) ),
                     count( $all_users )
                 ); ?>

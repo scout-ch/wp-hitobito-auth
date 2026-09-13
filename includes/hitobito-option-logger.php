@@ -230,8 +230,8 @@ class Hitobito_Option_Logger extends OpenID_Connect_Generic_Option_Logger {
 		?>
 		<div class="hitobito-log-card">
 			<div class="hlc-headline">
-				<span class="hlc-username"><?php echo $username; ?></span>
-				<?php if ( $hid ) : ?><span class="hlc-id">(Hitobito #<?php echo $hid; ?>)</span><?php endif; ?>
+				<span class="hlc-username"><?php echo $username; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_html()'d above. ?></span>
+				<?php if ( $hid ) : ?><span class="hlc-id">(Hitobito #<?php echo $hid; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_html()'d above. ?>)</span><?php endif; ?>
 				<?php if ( $all_removed ) : ?>
 					<span class="hlc-badge-warn">Login — all roles removed</span>
 				<?php elseif ( $changed ) : ?>
@@ -316,8 +316,8 @@ class Hitobito_Option_Logger extends OpenID_Connect_Generic_Option_Logger {
 		?>
 		<div class="hitobito-log-card">
 			<div class="hlc-headline">
-				<span class="hlc-username"><?php echo $username; ?></span>
-				<?php if ( $hid ) : ?><span class="hlc-id">(Hitobito #<?php echo $hid; ?>)</span><?php endif; ?>
+				<span class="hlc-username"><?php echo $username; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_html()'d above. ?></span>
+				<?php if ( $hid ) : ?><span class="hlc-id">(Hitobito #<?php echo $hid; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_html()'d above. ?>)</span><?php endif; ?>
 				<span class="hlc-badge-new">New user</span>
 			</div>
 			<?php if ( ! empty( $roles ) ) : ?>
@@ -350,15 +350,15 @@ class Hitobito_Option_Logger extends OpenID_Connect_Generic_Option_Logger {
 		?>
 		<div class="hitobito-log-card">
 			<div class="hlc-headline">
-				<span class="hlc-username"><?php echo $username; ?></span>
+				<span class="hlc-username"><?php echo $username; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_html()'d above. ?></span>
 				<span class="hlc-badge-denied">Login denied</span>
 			</div>
 			<table>
 				<?php if ( $code ) : ?>
-				<tr><td>Code</td><td><?php echo $code; ?></td></tr>
+				<tr><td>Code</td><td><?php echo $code; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_html()'d above. ?></td></tr>
 				<?php endif; ?>
 				<?php if ( $reason ) : ?>
-				<tr><td>Reason</td><td><?php echo $reason; ?></td></tr>
+				<tr><td>Reason</td><td><?php echo $reason; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_html()'d above. ?></td></tr>
 				<?php endif; ?>
 			</table>
 		</div>
@@ -380,7 +380,7 @@ class Hitobito_Option_Logger extends OpenID_Connect_Generic_Option_Logger {
 		?>
 		<div class="hitobito-log-card">
 			<div class="hlc-headline">
-				<span class="hlc-username"><?php echo $username; ?></span>
+				<span class="hlc-username"><?php echo $username; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_html()'d above. ?></span>
 				<span class="hlc-badge-ok">Fields updated</span>
 			</div>
 			<?php if ( ! empty( $changes ) ) : ?>
@@ -392,9 +392,9 @@ class Hitobito_Option_Logger extends OpenID_Connect_Generic_Option_Logger {
 				<tr class="hlc-field-change">
 					<td><?php echo esc_html( $field ); ?></td>
 					<td>
-						<span class="hlc-from"><?php echo $from !== '' ? '"' . $from . '"' : '<em>empty</em>'; ?></span>
+						<span class="hlc-from"><?php echo $from !== '' ? '"' . $from . '"' : '<em>empty</em>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_html()'d above. ?></span>
 						<span class="hlc-arrow">→</span>
-						<span class="hlc-to">"<?php echo $to; ?>"</span>
+						<span class="hlc-to">"<?php echo $to; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_html()'d above. ?>"</span>
 					</td>
 				</tr>
 				<?php endforeach; ?>

@@ -118,6 +118,7 @@ class Hitobito_OpenID_Discovery {
 			return new WP_Error(
 				'discovery-fetch-failed',
 				sprintf(
+					/* translators: %s: the underlying WP_Error message from the failed HTTP request. */
 					__( 'Failed to fetch discovery document: %s', 'wordpress-hitobito-login' ),
 					$response->get_error_message()
 				)
@@ -130,6 +131,7 @@ class Hitobito_OpenID_Discovery {
 			return new WP_Error(
 				'discovery-not-found',
 				sprintf(
+					/* translators: %d: the HTTP status code the discovery endpoint returned. */
 					__( 'OpenID discovery document not found (HTTP %d). Is this a valid Hitobito installation?', 'wordpress-hitobito-login' ),
 					$status_code
 				)
@@ -166,6 +168,7 @@ class Hitobito_OpenID_Discovery {
 				return new WP_Error(
 					'missing-endpoint',
 					sprintf(
+						/* translators: %s: the missing OpenID discovery field name, e.g. "token_endpoint". */
 						__( 'Discovery document missing required endpoint: %s', 'wordpress-hitobito-login' ),
 						$key
 					)

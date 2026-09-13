@@ -582,8 +582,8 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
             ) );
             if ( ! empty( $existing ) ) {
                 wp_send_json_error( sprintf(
-                    /* translators: %s: username */
-                    __( 'Hitobito ID %s is already linked to user "%s". Remove that link first.', 'wordpress-hitobito-login' ),
+                    /* translators: %1$s: the Hitobito ID being linked. %2$s: the username it is already linked to. */
+                    __( 'Hitobito ID %1$s is already linked to user "%2$s". Remove that link first.', 'wordpress-hitobito-login' ),
                     esc_html( $hitobito_id ),
                     esc_html( $existing[0]->user_login )
                 ) );
