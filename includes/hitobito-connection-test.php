@@ -81,7 +81,18 @@ class Hitobito_Connection_Test {
 
 		$auth_url = self::$client_wrapper->get_authentication_url();
 
-		wp_redirect( $auth_url );
+		// The target is Hitobito's external authorize endpoint, so allow-list that
+		// one host rather than dropping wp_safe_redirect()'s check entirely.
+		$auth_host = wp_parse_url( $auth_url, PHP_URL_HOST );
+		add_filter(
+			'allowed_redirect_hosts',
+			function ( $hosts ) use ( $auth_host ) {
+				$hosts[] = $auth_host;
+				return $hosts;
+			}
+		);
+
+		wp_safe_redirect( $auth_url );
 		exit;
 	}
 
