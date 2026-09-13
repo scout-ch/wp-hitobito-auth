@@ -1,0 +1,106 @@
+<?php
+/**
+ * Class Hitobito_Option_Settings_Test
+ *
+ * @package MiData Auth
+ */
+
+/**
+ * Hitobito default-settings test case.
+ *
+ * Every default here was a real bug fixed during this fork's own
+ * development (see git log) - this test exists so a future edit that
+ * silently reverts one of them fails loudly instead of quietly shipping.
+ */
+class Hitobito_Option_Settings_Test extends WP_UnitTestCase {
+
+	/**
+	 * The settings under test.
+	 *
+	 * @var Hitobito_Option_Settings
+	 */
+	private $settings;
+
+	/**
+	 * Test case setup method.
+	 *
+	 * @return void
+	 */
+	public function setUp(): void {
+		parent::setUp();
+		$this->settings = new Hitobito_Option_Settings();
+	}
+
+	/**
+	 * Simple Mode must default to on: the Connection tab's advanced fields
+	 * (endpoints, login type, ...) are all auto-discovered by Auto-configure,
+	 * so a fresh install showing the full advanced field list first only
+	 * invites hand-editing fields that do not need touching.
+	 *
+	 * @group SettingsDefaults
+	 *
+	 * @return void
+	 */
+	public function test_simple_settings_defaults_on() {
+		$this->assertEquals( 1, $this->settings->simple_settings );
+	}
+
+	/**
+	 * The default scope must include `openid`, not just `with_roles`.
+	 * Without it, Hitobito treats the request as plain OAuth2 rather than
+	 * OpenID Connect, never issues an authorization code, and login fails
+	 * with an empty `code` and "Invalid token response" - a symptom that
+	 * points nowhere near the real cause.
+	 *
+	 * @group SettingsDefaults
+	 *
+	 * @return void
+	 */
+	public function test_default_scope_includes_openid() {
+		$scopes = explode( ' ', $this->settings->scope );
+
+		$this->assertContains( 'openid', $scopes );
+		$this->assertContains( 'with_roles', $scopes );
+	}
+
+	/**
+	 * Logging must default to Basic (1), not Off (0), so a fresh install
+	 * has useful login history (who logged in, which roles changed) without
+	 * an admin needing to find and enable it first.
+	 *
+	 * @group SettingsDefaults
+	 *
+	 * @return void
+	 */
+	public function test_log_level_defaults_to_basic() {
+		$this->assertEquals( 1, $this->settings->log_level );
+	}
+
+	/**
+	 * enable_logging is kept in sync with log_level for upstream
+	 * compatibility (the upstream log table/UI reads enable_logging, not
+	 * log_level). If it defaults to off while log_level defaults to Basic,
+	 * the two defaults disagree with each other from a fresh install.
+	 *
+	 * @group SettingsDefaults
+	 *
+	 * @return void
+	 */
+	public function test_enable_logging_matches_log_level_default() {
+		$this->assertEquals( 1, $this->settings->enable_logging );
+	}
+
+	/**
+	 * The default username format must be based on the Hitobito ID, which
+	 * is unique per person - not on something like a nickname, which is
+	 * not guaranteed unique and would otherwise rely entirely on the
+	 * increment-on-collision logic in Hitobito_Auth_Flow::filter_alter_user_data().
+	 *
+	 * @group SettingsDefaults
+	 *
+	 * @return void
+	 */
+	public function test_default_username_format_is_id_based() {
+		$this->assertStringContainsString( '{id}', $this->settings->username_format );
+	}
+}

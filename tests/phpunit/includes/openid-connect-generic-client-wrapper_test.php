@@ -71,8 +71,13 @@ class OpenID_Connect_Generic_Client_Wrapper_Test extends WP_UnitTestCase {
 		// Set the remember me option to true
 		add_filter( 'openid-connect-generic-remember-me', '__return_true' );
 
-		// Create a user and log in using the login function of the client wrapper
+		// Create a user and log in using the login function of the client wrapper.
+		// Bypass Hitobito's role-mapping gate (Hitobito_Auth_Flow::handle_existing_user_login())
+		// so login_user() actually reaches the upstream behaviour under test here -
+		// without this, a user with no matching role mapping is denied before
+		// session tokens are ever set.
 		$user = $this->factory()->user->create_and_get( array( 'user_login' => 'test-remember-me-user' ) );
+		update_user_meta( $user->ID, 'hitobito_bypass_role_mapping', true );
 		$this->client_wrapper->login_user( $user, array(
 			'expires_in' => 5 * MINUTE_IN_SECONDS,
 		), array(), array(), '' );
@@ -418,6 +423,9 @@ class OpenID_Connect_Generic_Client_Wrapper_Test extends WP_UnitTestCase {
 	 */
 	public function test_login_user_stores_tokens_with_user_option() {
 		$user = $this->factory()->user->create_and_get();
+		// Bypass Hitobito's role-mapping gate - see the comment in
+		// test_plugin_client_wrapper_remember_me() above for why this is needed.
+		update_user_meta( $user->ID, 'hitobito_bypass_role_mapping', true );
 
 		$token_response = array(
 			'access_token'  => 'test_access_token',

@@ -1,0 +1,101 @@
+# Forgejo Actions — hosted by Codeberg.
+#
+# See .forgejo/workflows/upstream.yml for the general Forgejo Actions
+# gotchas (runner labels, secrets, the runs-on trap) - not repeated here.
+#
+# Runs the PHPUnit suite (tests/phpunit/) against a real WordPress + MariaDB
+# test environment. This needs the FULL `composer install` - phpunit,
+# wp-phpunit/wp-phpunit, and a dedicated composer-managed WordPress core
+# checkout used only for testing (see composer.json's
+# extra.wordpress-install-dir) - unlike release.yml's --no-dev, and unlike
+# upstream.yml's plain-text checks. That's real work (dependency
+# resolution, a WordPress test-table install, a database), well past the
+# 2-minute budget noted in upstream.yml for codeberg-tiny, so this runs on
+# codeberg-medium instead.
+#
+# The `services:` block below is a core GitHub/Forgejo Actions feature
+# (not a marketplace action), so it should carry over identically - but
+# this workflow has not yet been exercised against a real Codeberg run.
+# Watch the first actual trigger closely and be ready to adjust the
+# service/health-check wiring if Forgejo's runner networks it differently
+# than assumed here (service reachable via 127.0.0.1, per GitHub Actions'
+# own documented behaviour for a job not running inside a container).
+#
+# PHP/Composer are assumed already present on the runner image, matching
+# upstream.yml's own note that the default image needs nothing installed
+# for its checks - avoided a third-party "setup PHP" action for the same
+# reason .forgejo/workflows/release.yml avoids a third-party SSH-agent
+# action: this runner's resolution of non-actions/* marketplace actions
+# isn't guaranteed. The "PHP available" step below fails fast and
+# unambiguously if that assumption turns out to be wrong.
+#
+# See UPGRADING.md.
+
+name: tests
+
+on:
+  push:
+    paths:
+      - 'openid-connect-generic.php'
+      - 'includes/**'
+      - 'tests/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'phpunit.xml.dist'
+      - '.forgejo/workflows/tests.yml'
+  pull_request:
+    paths:
+      - 'openid-connect-generic.php'
+      - 'includes/**'
+      - 'tests/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'phpunit.xml.dist'
+      - '.forgejo/workflows/tests.yml'
+  schedule:
+    # Same weekly cadence as upstream.yml's release check, so a report of
+    # "still working" and "there's a new release" land together.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phpunit:
+    runs-on: codeberg-medium
+    services:
+      db:
+        image: mariadb:10.11
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: wordpress_test
+          MYSQL_USER: wordpress
+          MYSQL_PASSWORD: wordpress
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=12
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: PHP available
+        run: |
+          set -euo pipefail
+          php -v
+          composer -V
+
+      - name: Composer install (with dev dependencies - phpunit, wp-phpunit, a test-only WordPress core checkout)
+        run: composer install --no-interaction --no-progress
+
+      - name: Run PHPUnit
+        env:
+          WORDPRESS_DB_HOST: 127.0.0.1
+          WORDPRESS_DB_USER: wordpress
+          WORDPRESS_DB_PASSWORD: wordpress
+          WORDPRESS_TEST_DB_NAME: wordpress_test
+        run: vendor/bin/phpunit
