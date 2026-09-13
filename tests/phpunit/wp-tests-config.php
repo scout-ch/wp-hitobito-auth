@@ -13,8 +13,14 @@ function getenv_docker($env, $default) {
 }
 
 
-/* Path to the WordPress codebase you'd like to test. Add a forward slash in the end. */
-define( 'ABSPATH', getenv_docker('WORDPRESS_ABSPATH', '/app/wp/') );
+/*
+ * Path to the WordPress codebase you'd like to test. Add a forward slash in
+ * the end. Computed relative to this file rather than hardcoded to /app/wp/
+ * (a devcontainer-only path that never matched composer.json's actual
+ * wordpress-install-dir, tools/local-env/wp) so it works from any checkout -
+ * a fresh CI runner included.
+ */
+define( 'ABSPATH', getenv_docker('WORDPRESS_ABSPATH', dirname( __DIR__, 2 ) . '/tools/local-env/wp/') );
 
 /*
  * Path to the theme to test with.

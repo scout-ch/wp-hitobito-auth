@@ -14,20 +14,39 @@
 # codeberg-medium instead.
 #
 # The `services:` block below is a core GitHub/Forgejo Actions feature
-# (not a marketplace action), so it should carry over identically - but
-# this workflow has not yet been exercised against a real Codeberg run.
-# Watch the first actual trigger closely and be ready to adjust the
-# service/health-check wiring if Forgejo's runner networks it differently
-# than assumed here (service reachable via 127.0.0.1, per GitHub Actions'
-# own documented behaviour for a job not running inside a container).
+# (not a marketplace action), so it should carry over identically. The
+# 127.0.0.1 service address, the PHP install below, and tests/phpunit/
+# wp-tests-config.php's ABSPATH (previously hardcoded to a devcontainer-only
+# path that matched no real checkout, CI included) are now all verified end
+# to end - not against a real Codeberg run itself, which this environment
+# cannot trigger, but against a local container run of the exact runner
+# image (ghcr.io/catthehacker/ubuntu:act-latest) plus a real mariadb:10.11
+# service on the same network, which is what surfaced both bugs originally.
 #
-# PHP/Composer are assumed already present on the runner image, matching
-# upstream.yml's own note that the default image needs nothing installed
-# for its checks - avoided a third-party "setup PHP" action for the same
-# reason .forgejo/workflows/release.yml avoids a third-party SSH-agent
+# Restricted to branches: [main] because .forgejo/workflows/release.yml now
+# runs this same suite itself as a required job before it will publish a
+# release - without this, a tag push would trigger this workflow too, for a
+# second, redundant run of the exact same suite that gates nothing.
+#
+# PHP is NOT on the runner image - upstream.yml's note that the default
+# image needs nothing installed only holds for ITS checks (bash, git, grep,
+# coreutils). The first real run here failed with "php: command not found":
+# ghcr.io/catthehacker/ubuntu:act-latest is the minimal variant, not the
+# ~20GB "full" one that mirrors a real GitHub runner's language toolchains,
+# and (as of writing) is Ubuntu 24.04, whose own repos default to PHP 8.3 -
+# newer than anything this suite has been run against. wp-phpunit and the
+# composer-managed WordPress core checkout are both pinned to the WP 6.2
+# line (see composer.json), which predates official PHP 8.3 support and is
+# noisy with deprecation warnings under it, so the ondrej/php PPA is used to
+# install the exact PHP 8.1 this suite is actually validated against (same
+# version the .devcontainer uses) rather than whatever the base image ships.
+#
+# Installed with apt rather than a third-party "setup PHP" action, for the
+# same reason .forgejo/workflows/release.yml avoids a third-party SSH-agent
 # action: this runner's resolution of non-actions/* marketplace actions
-# isn't guaranteed. The "PHP available" step below fails fast and
-# unambiguously if that assumption turns out to be wrong.
+# isn't guaranteed. Composer likewise isn't preinstalled, so it comes from
+# the official install script (getcomposer.org/download - no action needed
+# either, just curl | php).
 #
 # See UPGRADING.md.
 
@@ -35,6 +54,7 @@ name: tests
 
 on:
   push:
+    branches: [main]
     paths:
       - 'openid-connect-generic.php'
       - 'includes/**'
@@ -83,9 +103,17 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: PHP available
+      - name: Install PHP 8.1 and Composer
         run: |
           set -euo pipefail
+          apt-get update -yq
+          apt-get install -yq --no-install-recommends software-properties-common
+          add-apt-repository -y ppa:ondrej/php
+          apt-get update -yq
+          apt-get install -yq --no-install-recommends \
+            php8.1-cli php8.1-mysqli php8.1-xml php8.1-mbstring php8.1-zip php8.1-curl unzip
+          update-alternatives --set php /usr/bin/php8.1
+          curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
           php -v
           composer -V
 
