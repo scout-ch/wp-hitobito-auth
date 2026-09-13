@@ -68,11 +68,15 @@
 	<config name="minimum_supported_wp_version" value="5.0"/>
 
 	<!-- Verify that the text_domain is set to the desired text-domain.
-		 Multiple valid text domains can be provided as a comma-delimited list. -->
+		 Multiple valid text domains can be provided as a comma-delimited list.
+		 Must match the "Text Domain" header in openid-connect-generic.php - this
+		 was left at upstream's own domain for a long time, which is why phpcs
+		 never caught the ~270 mismatched-domain strings that tools/upstream/
+		 upstream.sh's check_text_domain step now scans for independently. -->
   <rule ref="WordPress.WP.I18n">
 		<properties>
 			<property name="text_domain" type="array">
-				<element value="daggerhart-openid-connect-generic"/>
+				<element value="wordpress-hitobito-login"/>
 			</property>
 		</properties>
   </rule>

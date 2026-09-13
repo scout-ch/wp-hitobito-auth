@@ -27,6 +27,14 @@ VERSION_FILE="${REPO_ROOT}/tools/upstream/UPSTREAM_VERSION"
 INVARIANTS_FILE="${REPO_ROOT}/tools/upstream/fork-invariants.tsv"
 PRUNED_TOOLING_FILE="${REPO_ROOT}/tools/upstream/pruned-upstream-tooling.txt"
 
+# Upstream's own gettext text domain. Every __(), _e(), _n() etc. call it
+# ships still names this literal, and a plain 3-way merge brings that literal
+# straight back in any file upstream touches - unlike the private/protected
+# edits in fork-invariants.tsv, this affects hundreds of call sites across
+# every upstream-derived file, so it gets its own dynamic fix (below) instead
+# of one fork-invariants.tsv row per call site.
+UPSTREAM_TEXT_DOMAIN="daggerhart-openid-connect-generic"
+
 # ── output helpers ──────────────────────────────────────────────────────────
 
 if [ -t 1 ]; then
@@ -427,6 +435,82 @@ prune_unwanted_tooling() {
 	[ "$pruned" -eq 0 ] || info "pruned ${pruned} unwanted upstream file(s)"
 }
 
+# The fork's own text domain, read from the plugin header itself rather than
+# hardcoded here a second time - if this fork is ever renamed, that one edit
+# is all fix_text_domain() and check_text_domain() need to pick it up.
+fork_text_domain() {
+	local domain
+	domain="$(sed -n 's/^ \* Text Domain:[[:space:]]*//p' "${REPO_ROOT}/openid-connect-generic.php" | tr -d '\r' | head -n1)"
+	[ -n "$domain" ] || die "could not read the 'Text Domain' header from openid-connect-generic.php"
+	printf '%s' "$domain"
+}
+
+# Rewrite any leftover occurrence of upstream's own text domain to this fork's.
+# Scope is discovered with `git grep`, not a fixed file list - any file a
+# future merge adds or touches is covered automatically, upstream-derived or
+# not, with nothing here to update when that happens.
+fix_text_domain() {
+	local domain fixed=0 f
+	domain="$(fork_text_domain)"
+
+	local matches
+	matches="$(git -C "$REPO_ROOT" grep -l -F -- "$UPSTREAM_TEXT_DOMAIN" -- '*.php' ':!vendor/*' 2>/dev/null || true)"
+
+	while IFS= read -r f; do
+		[ -n "${f:-}" ] || continue
+		FIND="$UPSTREAM_TEXT_DOMAIN" REPL="$domain" perl -pi -e 's/\Q$ENV{FIND}\E/$ENV{REPL}/g' "${REPO_ROOT}/${f}"
+		fixed=$((fixed + 1))
+	done <<< "$matches"
+
+	if [ "$fixed" -eq 0 ]; then
+		info "text domain already correct everywhere (no '${UPSTREAM_TEXT_DOMAIN}' left)"
+	else
+		info "fixed text domain in ${fixed} file(s): '${UPSTREAM_TEXT_DOMAIN}' -> '${domain}'"
+	fi
+}
+
+# Catches what fix_text_domain()'s plain substring replace cannot: a
+# differently-spelled or dynamically-built domain. Needs phpcs (dev
+# dependency); warns and skips rather than failing when absent.
+check_text_domain() {
+	local phpcs="${REPO_ROOT}/vendor/bin/phpcs"
+	if [ ! -x "$phpcs" ]; then
+		warn "vendor/bin/phpcs not installed (run 'composer install') - skipped the deeper text-domain check"
+		warn "fix_text_domain() above only catches the exact literal '${UPSTREAM_TEXT_DOMAIN}' - install phpcs to catch anything else"
+		return 0
+	fi
+
+	# Scoped to shipped code only: upstream/ holds pristine release copies that
+	# legitimately still carry upstream's domain.
+	#
+	# phpcs selects by sniff, not message code, so the whole WP.I18n sniff runs
+	# and csv output is filtered to the one code. csv because full/summary wrap
+	# messages across lines, which grep-filtering would mangle.
+	local out
+	out="$("$phpcs" --standard="${REPO_ROOT}/phpcs.xml.dist" --sniffs=WordPress.WP.I18n --report=csv -q \
+		"${REPO_ROOT}/openid-connect-generic.php" "${REPO_ROOT}/includes" 2>&1)" || true
+
+	local mismatches
+	mismatches="$(echo "$out" | grep -F ',WordPress.WP.I18n.TextDomainMismatch,' \
+		| awk -F',' '{ gsub(/^"|"$/, "", $1); gsub(/^"|"$/, "", $5); print "  " $1 ":" $2 ":" $3 "  " $5 }' || true)"
+
+	if [ -z "$mismatches" ]; then
+		info "${C_GREEN}no other text-domain mismatches found${C_RESET}"
+		return 0
+	fi
+
+	echo
+	warn "phpcs found text-domain mismatches fix_text_domain() did not fix:"
+	echo
+	echo "$mismatches" | sed 's/^/    /'
+	echo
+	warn "this usually means upstream started using a text domain string this script"
+	warn "does not know about (i.e. not '${UPSTREAM_TEXT_DOMAIN}') - inspect the lines"
+	warn "above and, if so, update UPSTREAM_TEXT_DOMAIN in $0 (or its fix, if the"
+	warn "pattern is not a plain literal anymore) and re-run 'patch'"
+	return 1
+}
+
 cmd_doctor() {
 	local violations=0 checked=0 path find repl
 
@@ -483,13 +567,13 @@ cmd_patch() {
 	fi
 
 	prune_unwanted_tooling
+	fix_text_domain
 }
 
-# Checks that need PHP itself, because `doctor` only compares text — and text
-# stayed green through three separate fatals after the 3.11.3 merge.
-#
-# Uses a local `php` if there is one, otherwise a throwaway Docker container.
-# Never needs dev dependencies, a database, or a WordPress install.
+# Checks that need PHP itself: `doctor` only compares text, and text stayed
+# green through three separate fatals after the 3.11.3 merge. Uses a local php
+# or a throwaway container. Needs no dev dependencies, database or WordPress
+# install; the fourth check uses phpcs only if it happens to be there.
 cmd_verify() {
 	local php_run
 	if command -v php >/dev/null 2>&1; then
@@ -507,7 +591,7 @@ cmd_verify() {
 	local rc=0
 
 	echo
-	info "1/3 syntax"
+	info "1/4 syntax"
 	local f
 	for f in "${REPO_ROOT}/openid-connect-generic.php" "${REPO_ROOT}"/includes/*.php; do
 		local rel="${f#$REPO_ROOT/}"
@@ -522,7 +606,7 @@ cmd_verify() {
 	# The runtime dependency tree is committed so a checkout or release zip
 	# needs no build step. A stray `vendor/` line in .gitignore silently undoes
 	# that, and the symptom only shows up on someone else's install.
-	info "2/3 runtime dependencies are committed, not just present locally"
+	info "2/4 runtime dependencies are committed, not just present locally"
 	local tracked_vendor
 	tracked_vendor="$(git -C "$REPO_ROOT" ls-files vendor/ | wc -l | tr -d ' ')"
 	if [ "$tracked_vendor" -lt 5 ]; then
@@ -534,12 +618,15 @@ cmd_verify() {
 		echo "  ${C_GREEN}${tracked_vendor} files tracked${C_RESET}"
 	fi
 
-	info "3/3 class declarations, overrides and runtime dependencies"
+	info "3/4 class declarations, overrides and runtime dependencies"
 	if MSYS_NO_PATHCONV=1 $php_run tools/upstream/verify.php 2>&1 | sed 's/^/  /'; then
 		:
 	else
 		rc=1
 	fi
+
+	info "4/4 text domain"
+	check_text_domain || rc=1
 
 	echo
 	if [ "$rc" -ne 0 ]; then
@@ -862,8 +949,9 @@ ${C_BOLD}Everyday use${C_RESET}
 
 ${C_BOLD}Fork invariants${C_RESET}  (the private->protected / self->static edits)
   doctor              fail if upstream's version of those lines came back
-  verify              load the PHP: syntax, overrides, runtime deps
-  patch               re-apply them, and re-remove pruned-upstream-tooling.txt
+  verify              load the PHP: syntax, overrides, runtime deps, text domain
+  patch               re-apply them, re-remove pruned-upstream-tooling.txt,
+                      and rewrite upstream's text domain back to this fork's
   learn               re-derive the invariant list from the current delta
 
 ${C_BOLD}Getting told about new releases${C_RESET}
