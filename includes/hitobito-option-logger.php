@@ -170,7 +170,7 @@ class Hitobito_Option_Logger extends OpenID_Connect_Generic_Option_Logger {
 						<?php if ( $is_hitobito && is_array( $data ) ) : ?>
 							<?php echo $this->render_hitobito_card( $type, $data ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
 						<?php else : ?>
-							<pre style="white-space:pre-wrap;word-break:break-all;margin:0;"><?php echo esc_html( print_r( $data, true ) ); ?></pre>
+							<pre style="white-space:pre-wrap;word-break:break-all;margin:0;"><?php echo esc_html( print_r( $data, true ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r -- the admin log viewer's own fallback display for entry types with no dedicated card renderer, not leftover debug code; output is escaped. ?></pre>
 						<?php endif; ?>
 					</td>
 				</tr>
@@ -200,6 +200,7 @@ class Hitobito_Option_Logger extends OpenID_Connect_Generic_Option_Logger {
 			case 'hitobito-fields-updated':
 				return $this->card_fields_updated( $data );
 			default:
+				// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r -- see the identical case above; same fallback display, same escaping.
 				return '<pre style="white-space:pre-wrap;margin:0;">' . esc_html( print_r( $data, true ) ) . '</pre>';
 		}
 	}
