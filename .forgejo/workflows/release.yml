@@ -28,6 +28,22 @@
 # EXPLORER_DEPLOY_KEY Actions secret, loaded by the "Load submodule deploy
 # key" step below before checkout.
 #
+# Three jobs, in dependency order via `needs:`, so a release can only publish
+# if what precedes it actually passed - a Forgejo/GitHub Actions job whose
+# `needs:` didn't succeed is skipped outright, not run best-effort:
+#   check-version -> the tag must match the plugin's own version everywhere
+#   test          -> the PHPUnit suite must pass (see tests.yml for why this
+#                     duplicates that workflow's PHP-install step rather than
+#                     sharing it: no dev dependencies here otherwise, and a
+#                     release is the last place to add an untested new moving
+#                     part like a composite action)
+#   release       -> only reached if both of the above succeeded
+#
+# tests.yml's own push trigger is restricted to `main` for the same reason -
+# without that it would ALSO fire on this tag push and run the suite a
+# second time for no benefit, since this workflow's own `test` job is what
+# actually gates the release.
+#
 # See UPGRADING.md.
 
 name: release
@@ -39,8 +55,90 @@ on:
   workflow_dispatch:
 
 jobs:
-  release:
+  # A tag that disagrees with the plugin's own version produces an archive
+  # that lies about itself, and WordPress would show something different
+  # from what the release page claims. Refuse before building or testing
+  # anything - cheapest possible fail-fast, no services or dependencies.
+  check-version:
     runs-on: codeberg-tiny
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Check the tag matches the plugin version everywhere it's recorded
+        id: check
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF#refs/tags/}"
+          VERSION="${TAG#v}"
+          HEADER=$(sed -n 's/^ \* Version:[[:space:]]*//p' openid-connect-generic.php | head -1)
+          CONST=$(sed -n "s/.*const VERSION = '\([^']*\)'.*/\1/p" openid-connect-generic.php | head -1)
+          README=$(sed -n 's/^Stable tag:[[:space:]]*//p' readme.txt | head -1)
+          echo "tag=$VERSION header=$HEADER const=$CONST readme=$README"
+          for v in "$HEADER" "$CONST" "$README"; do
+            if [ "$v" != "$VERSION" ]; then
+              echo "::error::version mismatch - tag says $VERSION but the sources say header=$HEADER const=$CONST readme=$README"
+              exit 1
+            fi
+          done
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  # See tests.yml for why PHP/Composer need installing at all, and why 8.1
+  # specifically. Duplicated rather than factored into a shared step: kept
+  # deliberately low-tech, matching this workflow's existing avoidance of
+  # marketplace actions.
+  test:
+    needs: check-version
+    runs-on: codeberg-medium
+    services:
+      db:
+        image: mariadb:10.11
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: wordpress_test
+          MYSQL_USER: wordpress
+          MYSQL_PASSWORD: wordpress
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=12
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install PHP 8.1 and Composer
+        run: |
+          set -euo pipefail
+          apt-get update -yq
+          apt-get install -yq --no-install-recommends software-properties-common
+          add-apt-repository -y ppa:ondrej/php
+          apt-get update -yq
+          apt-get install -yq --no-install-recommends \
+            php8.1-cli php8.1-mysqli php8.1-xml php8.1-mbstring php8.1-zip php8.1-curl unzip
+          update-alternatives --set php /usr/bin/php8.1
+          curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+          php -v
+          composer -V
+
+      - name: Composer install (with dev dependencies - phpunit, wp-phpunit, a test-only WordPress core checkout)
+        run: composer install --no-interaction --no-progress
+
+      - name: Run PHPUnit
+        env:
+          WORDPRESS_DB_HOST: 127.0.0.1
+          WORDPRESS_DB_USER: wordpress
+          WORDPRESS_DB_PASSWORD: wordpress
+          WORDPRESS_TEST_DB_NAME: wordpress_test
+        run: vendor/bin/phpunit
+
+  release:
+    needs: [check-version, test]
+    runs-on: codeberg-tiny
+    env:
+      VERSION: ${{ needs.check-version.outputs.version }}
     steps:
       # tools/hitobito-group-explorer is a private submodule, so plain
       # checkout has no way to fetch it. Load the read-only deploy key (its
@@ -65,26 +163,6 @@ jobs:
       - uses: actions/checkout@v6
         with:
           submodules: true
-
-      # A tag that disagrees with the plugin's own version produces an archive
-      # that lies about itself, and WordPress would show something different
-      # from what the release page claims. Refuse before building anything.
-      - name: Check the tag matches the plugin version
-        run: |
-          set -euo pipefail
-          TAG="${GITHUB_REF#refs/tags/}"
-          VERSION="${TAG#v}"
-          HEADER=$(sed -n 's/^ \* Version:[[:space:]]*//p' openid-connect-generic.php | head -1)
-          CONST=$(sed -n "s/.*const VERSION = '\([^']*\)'.*/\1/p" openid-connect-generic.php | head -1)
-          README=$(sed -n 's/^Stable tag:[[:space:]]*//p' readme.txt | head -1)
-          echo "tag=$VERSION header=$HEADER const=$CONST readme=$README"
-          for v in "$HEADER" "$CONST" "$README"; do
-            if [ "$v" != "$VERSION" ]; then
-              echo "::error::version mismatch - tag says $VERSION but the sources say header=$HEADER const=$CONST readme=$README"
-              exit 1
-            fi
-          done
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       # Cheap, no network, and a release is the worst possible place to ship a
       # fork whose private->protected edits have silently reverted.
