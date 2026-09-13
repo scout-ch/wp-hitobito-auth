@@ -560,7 +560,8 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
         }
 
         $user_id     = intval( isset( $_POST['user_id'] )     ? $_POST['user_id']     : 0 );
-        $hitobito_id = sanitize_text_field( trim( isset( $_POST['hitobito_id'] ) ? $_POST['hitobito_id'] : '' ) );
+        $hitobito_id = isset( $_POST['hitobito_id'] ) ? sanitize_text_field( wp_unslash( $_POST['hitobito_id'] ) ) : '';
+        $hitobito_id = trim( $hitobito_id );
 
         if ( ! $user_id || ! get_user_by( 'id', $user_id ) ) {
             wp_send_json_error( __( 'Invalid user.', 'wordpress-hitobito-login' ) );
@@ -1039,11 +1040,7 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
             }
         } )();
         </script>
-
         <?php
-        if ( isset( $_GET['debug'] ) ) {
-            var_dump( $this->settings->get_values() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
-        }
     }
 
     /**

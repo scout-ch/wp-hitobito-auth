@@ -170,7 +170,7 @@ class Hitobito_Option_Logger extends OpenID_Connect_Generic_Option_Logger {
 						<?php if ( $is_hitobito && is_array( $data ) ) : ?>
 							<?php echo $this->render_hitobito_card( $type, $data ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
 						<?php else : ?>
-							<pre style="white-space:pre-wrap;word-break:break-all;margin:0;"><?php var_dump( $data ); ?></pre>
+							<pre style="white-space:pre-wrap;word-break:break-all;margin:0;"><?php echo esc_html( print_r( $data, true ) ); ?></pre>
 						<?php endif; ?>
 					</td>
 				</tr>
@@ -200,9 +200,7 @@ class Hitobito_Option_Logger extends OpenID_Connect_Generic_Option_Logger {
 			case 'hitobito-fields-updated':
 				return $this->card_fields_updated( $data );
 			default:
-				ob_start();
-				var_dump( $data );
-				return '<pre style="white-space:pre-wrap;margin:0;">' . ob_get_clean() . '</pre>';
+				return '<pre style="white-space:pre-wrap;margin:0;">' . esc_html( print_r( $data, true ) ) . '</pre>';
 		}
 	}
 
