@@ -15,7 +15,7 @@
  * Plugin Name:       Hitobito Auth
  * Plugin URI:        https://codeberg.org/pfadilaupen/wordpress-hitobito-login
  * Description:       Connect your Website to Hitobito (e.g. MiData, jubla.db) and use it for Authorization with Role Mapping.
- * Version:           0.1.3
+ * Version:           0.1.4
  * Requires at least: 6.8.3
  * Requires PHP:      7.4
  * Author:            Pfadi Laupen
@@ -92,7 +92,7 @@ class OpenID_Connect_Generic {
 	 *
 	 * @var string
 	 */
-	const VERSION = '0.1.3';
+	const VERSION = '0.1.4';
 
 	/**
 	 * Plugin settings.
