@@ -148,7 +148,7 @@ jobs:
           done
 
           # Development scaffolding must not ship.
-          for f in tools/ tests/ .forgejo/ composer.json; do
+          for f in tools/ tests/ .forgejo/ composer.json .gitmodules; do
             if printf '%s\n' "$LIST" | grep -Fq "wordpress-hitobito-login/$f"; then
               fail "development file leaked into the archive: $f"
             fi

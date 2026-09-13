@@ -29,6 +29,7 @@ tools/upstream/fork-invariants.tsv text eol=lf
 /.github/ export-ignore
 /.vscode/ export-ignore
 /.gitpod.yml export-ignore
+/.gitmodules export-ignore
 /tests/ export-ignore
 /tools/ export-ignore
 /docker-compose.yml export-ignore
@@ -39,7 +40,6 @@ tools/upstream/fork-invariants.tsv text eol=lf
 /SECURITY.md export-ignore
 /codecov.yml export-ignore
 /wp-cli.yml export-ignore
-/logginflow_design.drawio export-ignore
 
 # Ignored files during export.
 /.editorconfig export-ignore
