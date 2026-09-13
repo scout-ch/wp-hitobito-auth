@@ -1,6 +1,6 @@
 === Hitobito Auth ===
 Contributors: pfadilaupen
-Tags: hitobito, midata, sso, openidconnect, oauth2, authentication, login, roles
+Tags: hitobito, sso, openidconnect, login, roles
 Requires at least: 6.8.3
 Tested up to: 7.1
 Stable tag: 0.1.6
