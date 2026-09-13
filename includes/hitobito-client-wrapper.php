@@ -306,8 +306,9 @@ class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
 			return; // report_failure() always exits; this satisfies static analysis.
 		}
 
-		// 2. Redirect with a generic message only — no internal detail in the URL.
-		wp_redirect(
+		// Safe without an allowed_redirect_hosts filter: wp_login_url() is always
+		// this same site.
+		wp_safe_redirect(
 			wp_login_url() .
 			'?login-error=access-denied' .
 			'&message=' . urlencode( __( 'Access denied.', 'wordpress-hitobito-login' ) )
