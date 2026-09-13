@@ -10,7 +10,11 @@
 #   python3 -c "import zipfile; zipfile.ZipFile('plugin.zip', 'a', zipfile.ZIP_DEFLATED).write('tools/hitobito-group-explorer/dist/hitobito-group-explorer.html', 'wordpress-hitobito-login/assets/hitobito-group-explorer.html')"
 #
 # The archive includes vendor/, because firebase/php-jwt is a runtime
-# dependency: a zip without it cannot verify a login token.
+# dependency: a zip without it cannot verify a login token. It also includes
+# composer.json and composer.lock even though nothing at runtime reads them -
+# the WordPress.org Plugin Check tool flags a shipped /vendor with no
+# composer.json next to it (missing_composer_json_file) as suspicious, since
+# there'd be no way to audit what's actually in vendor/ without it.
 #
 # The second command is the one exception to "git archive defines the
 # archive": tools/hitobito-group-explorer is a git submodule (the Group
@@ -218,13 +222,16 @@ jobs:
             wordpress-hitobito-login/readme.txt \
             wordpress-hitobito-login/vendor/autoload.php \
             wordpress-hitobito-login/vendor/firebase/php-jwt/src/JWT.php \
-            wordpress-hitobito-login/assets/hitobito-group-explorer.html
+            wordpress-hitobito-login/assets/hitobito-group-explorer.html \
+            wordpress-hitobito-login/composer.json \
+            wordpress-hitobito-login/composer.lock
           do
             printf '%s\n' "$LIST" | grep -Fxq "$f" || fail "missing from archive: $f"
           done
 
-          # Development scaffolding must not ship.
-          for f in tools/ tests/ .forgejo/ composer.json .gitmodules; do
+          # Development scaffolding must not ship. composer.json is
+          # deliberately NOT in this list - see .gitattributes.
+          for f in tools/ tests/ .forgejo/ .gitmodules; do
             if printf '%s\n' "$LIST" | grep -Fq "wordpress-hitobito-login/$f"; then
               fail "development file leaked into the archive: $f"
             fi
