@@ -121,9 +121,8 @@ class Hitobito_Auth_Flow_Result {
 class Hitobito_Auth_Flow {
 
 	/**
-	 * Meta key used to store the Hitobito subject id on WP_User objects.
-	 * Uses the same key as the upstream plugin so only one meta row exists per user
-	 * instead of two redundant entries with the same value.
+	 * Meta key for the Hitobito subject id. Same key as upstream, so there is
+	 * one meta row per user rather than two holding the same value.
 	 */
 	const META_HITOBITO_ID = 'openid-connect-generic-subject-identity';
 
@@ -183,7 +182,7 @@ class Hitobito_Auth_Flow {
 
 		if ( ! $result->existing_user ) {
 			if ( ! $this->settings->create_if_does_not_exist ) {
-				return $result->deny( 'hitobito-create-disabled', __( 'User is unknown and creation of new accounts is disabled.', 'daggerhart-openid-connect-generic' ) );
+				return $result->deny( 'hitobito-create-disabled', __( 'User is unknown and creation of new accounts is disabled.', 'wordpress-hitobito-login' ) );
 			}
 			$result->mark_new_user();
 		}
@@ -196,7 +195,7 @@ class Hitobito_Auth_Flow {
 		if ( empty( $mappings ) ) {
 			if ( $result->is_new_user ) {
 				// New user with no mapping → cannot create.
-				return $result->deny( 'hitobito-no-mapping', __( 'No matching Hitobito role mapping found.', 'daggerhart-openid-connect-generic' ) );
+				return $result->deny( 'hitobito-no-mapping', __( 'No matching Hitobito role mapping found.', 'wordpress-hitobito-login' ) );
 			}
 			// Existing user with no mapping → clear roles and allow login.
 			if ( $update_roles ) {
@@ -214,7 +213,7 @@ class Hitobito_Auth_Flow {
 
 		if ( $result->is_new_user ) {
 			if ( empty( $target_roles ) ) {
-				return $result->deny( 'hitobito-mapping-missing-role', __( 'New users require a valid role mapping.', 'daggerhart-openid-connect-generic' ) );
+				return $result->deny( 'hitobito-mapping-missing-role', __( 'New users require a valid role mapping.', 'wordpress-hitobito-login' ) );
 			}
 			$result->set_target_roles( $target_roles );
 			return $result->allow();
@@ -359,7 +358,7 @@ class Hitobito_Auth_Flow {
 			if ( self::ROLE_NONE === $wp_role ) {
 				return new WP_Error(
 					'hitobito-mapping-none',
-					__( 'Role mapping resolved to "None". Access denied.', 'daggerhart-openid-connect-generic' )
+					__( 'Role mapping resolved to "None". Access denied.', 'wordpress-hitobito-login' )
 				);
 			}
 
@@ -513,7 +512,7 @@ class Hitobito_Auth_Flow {
 			return true;
 		}
 
-		// Treat patterns made up solely of wildcard segments (e.g. "*::*::*") as full wildcards.
+		// Patterns of only wildcard segments ("*::*::*") count as a full wildcard.
 		if ( preg_match( '/^\*+(::\*+)*$/', $normalized_pattern ) ) {
 			return true;
 		}
@@ -537,12 +536,7 @@ class Hitobito_Auth_Flow {
 		return $default;
 	}
 
-	// -------------------------------------------------------------------------
-	// Public hook-callback methods
-	// These are registered by Hitobito_Client_Wrapper::register() and called
-	// directly by WordPress filters/actions so the wrapper never has to
-	// duplicate the authentication_request_callback() logic.
-	// -------------------------------------------------------------------------
+	// ── Hook callbacks, registered by Hitobito_Client_Wrapper::register() ─────
 
 	/**
 	 * Filter callback: openid-connect-generic-user-creation-test.
@@ -566,7 +560,7 @@ class Hitobito_Auth_Flow {
 		if ( empty( $mappings ) ) {
 			return new WP_Error(
 				'hitobito-no-mapping',
-				__( 'No matching Hitobito role mapping found.', 'daggerhart-openid-connect-generic' )
+				__( 'No matching Hitobito role mapping found.', 'wordpress-hitobito-login' )
 			);
 		}
 
@@ -578,7 +572,7 @@ class Hitobito_Auth_Flow {
 		if ( empty( $target_roles ) ) {
 			return new WP_Error(
 				'hitobito-mapping-missing-role',
-				__( 'New users require a valid role mapping.', 'daggerhart-openid-connect-generic' )
+				__( 'New users require a valid role mapping.', 'wordpress-hitobito-login' )
 			);
 		}
 
@@ -599,16 +593,16 @@ class Hitobito_Auth_Flow {
 	public function filter_alter_user_data( array $user_data, array $user_claim ) {
 		$user_claim = $this->normalize_claim( $user_claim );
 
-		// 1. Role mapping — set the primary (highest-priority) role only.
-		//    Additional roles are added after wp_insert_user() via on_user_create().
+		// Primary (highest-priority) role only; the rest are added by
+		// on_user_create() once the row exists.
 		$mappings     = $this->resolve_role_mappings( $user_claim );
 		$target_roles = $this->target_roles_from_mappings( $mappings );
 		if ( ! is_wp_error( $target_roles ) && ! empty( $target_roles ) ) {
 			$user_data['role'] = $target_roles[0];
 		}
 
-		// 2. Apply every format string — same map as action_update_user_fields()
-		//    plus user_login (only safe to set on creation, not on update).
+		// Same map as action_update_user_fields(), plus user_login - safe to set
+		// on creation only.
 		$format_map = array(
 			'username_format'    => 'user_login',
 			'firstname_format'   => 'first_name',
@@ -629,11 +623,9 @@ class Hitobito_Auth_Flow {
 			}
 		}
 
-		// 3. Username collision guard for the (possibly formatted) user_login.
-		//    First collision → base-2, second → base-3, etc.
-		//    The upstream create_new_user() runs its own loop before this filter,
-		//    but that loop appends a bare number (name2). We overwrite user_login
-		//    here with the dash-suffixed version so the final stored value is clean.
+		// Collision guard: base-2, base-3, ... Upstream's own loop ran before this
+		// filter but appends a bare number (name2), so overwrite with the dashed
+		// form for a clean stored value.
 		if ( ! empty( $user_data['user_login'] ) ) {
 			$base  = sanitize_user( $user_data['user_login'], true );
 			$login = $base;
@@ -653,10 +645,8 @@ class Hitobito_Auth_Flow {
 	 * resolve, regardless of whether the OAuth profile or OIDC userinfo
 	 * endpoint was used.
 	 *
-	 * OAuth /oauth/profile  → returns integer  "id",  no "sub"
-	 * OIDC  /oauth/userinfo → returns string   "sub", no "id"  (or id may be absent)
-	 *
-	 * After normalization both keys are present and contain the same value.
+	 * /oauth/profile returns "id" but no "sub"; /oauth/userinfo the reverse.
+	 * Afterwards both keys are present and hold the same value.
 	 *
 	 * @param array $user_claim Raw claim from the IDP.
 	 *
@@ -677,20 +667,12 @@ class Hitobito_Auth_Flow {
 	/**
 	 * Ensure the configured nickname_key is always populated in the claim.
 	 *
-	 * When nickname_format = '{nickname}' but the Hitobito user has no nickname
-	 * set, the format resolves to empty and the upstream get_nickname_from_claim()
-	 * returns a WP_Error, blocking login entirely.
+	 * A user with no nickname makes '{nickname}' resolve to empty, and upstream
+	 * then blocks login with a WP_Error. Pre-populated from a fallback chain so
+	 * there is always a non-empty value:
+	 *   nickname_format -> displayname_format -> username_format -> sub
 	 *
-	 * This method pre-populates nickname_key using a fallback chain so that both
-	 * create_new_user() (via filter_alter_user_claim) and action_update_user_fields()
-	 * always have a non-empty value to work with:
-	 *
-	 *   1. nickname_format   — the admin's explicit choice (may resolve to empty)
-	 *   2. displayname_format — usually "First Last", always human-readable
-	 *   3. username_format    — e.g. "Midata-{id}", always non-empty for Hitobito users
-	 *   4. sub               — absolute fallback, always present per OIDC spec
-	 *
-	 * Must be called AFTER normalize_claim() so that {id} and {sub} are both set.
+	 * Must run AFTER normalize_claim(), so {id} and {sub} are both set.
 	 *
 	 * @param array $user_claim Normalized Hitobito claim.
 	 *
@@ -730,12 +712,9 @@ class Hitobito_Auth_Flow {
 	/**
 	 * Action callback: openid-connect-generic-update-user-using-current-claim.
 	 *
-	 * Fires on EVERY login (new and existing) from inside login_user().
-	 * Updates all configured profile fields from the remote Hitobito claim so
-	 * the WordPress profile always reflects Hitobito data, never local edits.
-	 *
-	 * user_login is intentionally excluded — changing the login of an existing
-	 * user would break URL slugs and session tokens.
+	 * Fires on every login. Updates configured profile fields from the claim, so
+	 * the profile always reflects Hitobito rather than local edits. user_login
+	 * is excluded: changing it would break URL slugs and session tokens.
 	 *
 	 * @param WP_User $user       WordPress user.
 	 * @param array   $user_claim Hitobito user payload (remote only).
@@ -814,13 +793,8 @@ class Hitobito_Auth_Flow {
 	/**
 	 * Replace {key} placeholders in a format string with values from the claim.
 	 *
-	 * Supports pipe-separated fallbacks: the first alternative that produces a
-	 * non-empty string after substitution is returned.
-	 *
-	 * Examples:
-	 *   'Hitobito-{id}'                      → 'Hitobito-42'
-	 *   '{nickname}|{first_name} {last_name}' → 'Polka'  (if nickname present)
-	 *   '{nickname}|{first_name} {last_name}' → 'Julia Keller' (if nickname empty)
+	 * Pipe-separated fallbacks are supported: the first alternative resolving to
+	 * a non-empty string wins, e.g. '{nickname}|{first_name} {last_name}'.
 	 *
 	 * @param string $format     Format string, optionally pipe-separated alternatives.
 	 * @param array  $user_claim Hitobito user payload.
@@ -869,10 +843,8 @@ class Hitobito_Auth_Flow {
 		$result->hitobito_id           = $this->extract_hitobito_id( $user_claim );
 		$result->context['token_scope'] = isset( $token_response['scope'] ) ? $token_response['scope'] : '';
 
-		// ── Role mapping bypass ───────────────────────────────────────────────
-		// If the user has 'hitobito_bypass_role_mapping' set in wp_usermeta,
-		// skip the whole mapping logic. Roles are preserved exactly as they are
-		// in WordPress. Profile fields are still updated normally by the upstream.
+		// Bypass: keep WordPress roles exactly as they are. Profile fields are
+		// still updated normally.
 		if ( get_user_meta( $user->ID, 'hitobito_bypass_role_mapping', true ) ) {
 			$result->set_target_roles( $user->roles, false );
 			$result->context['role_mapping_bypassed'] = true;
@@ -889,7 +861,7 @@ class Hitobito_Auth_Flow {
 				// No mapping matched — strip all roles to reflect Hitobito state,
 				// then deny login so the user cannot enter without a valid mapping.
 				$result->set_target_roles( array() );
-				return $result->deny( 'hitobito-no-mapping', __( 'No matching Hitobito role mapping found. All roles have been removed.', 'daggerhart-openid-connect-generic' ) );
+				return $result->deny( 'hitobito-no-mapping', __( 'No matching Hitobito role mapping found. All roles have been removed.', 'wordpress-hitobito-login' ) );
 			} else {
 				// Role updates disabled — keep existing roles and allow login.
 				$result->set_target_roles( $user->roles, false );

@@ -57,7 +57,7 @@ class Hitobito_Login_Form extends OpenID_Connect_Generic_Login_Form {
 		if ( 'access-denied' === $error_code ) {
 			?>
 			<div id="login_error" class="notice notice-error" aria-live="polite" role="alert">
-				<p><?php esc_html_e( 'Login failed. Please try again, or contact your administrator if this keeps happening.', 'daggerhart-openid-connect-generic' ); ?></p>
+				<p><?php esc_html_e( 'Login failed. Please try again, or contact your administrator if this keeps happening.', 'wordpress-hitobito-login' ); ?></p>
 			</div>
 			<?php
 		} else {
@@ -68,7 +68,7 @@ class Hitobito_Login_Form extends OpenID_Connect_Generic_Login_Form {
 					<?php
 					printf(
 						/* translators: %1$s is the error code from the IDP. */
-						esc_html__( 'Error (%1$s)', 'daggerhart-openid-connect-generic' ),
+						esc_html__( 'Error (%1$s)', 'wordpress-hitobito-login' ),
 						esc_html( $error_code )
 					);
 					?>

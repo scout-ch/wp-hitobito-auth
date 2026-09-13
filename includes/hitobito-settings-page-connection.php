@@ -30,11 +30,11 @@ trait Hitobito_Settings_Page_Connection {
      */
     protected function get_endpoint_url_field_choices() {
         $choices = array(
-            'pbs_prod'   => __( 'PRODUCTION MiData [db.scout.ch]',   'daggerhart-openid-connect-generic' ),
-            'pbs_test'   => __( 'TEST MiData [pbs.puzzle.ch]',        'daggerhart-openid-connect-generic' ),
-            'jubla_prod' => __( 'PRODUCTION jubla.db [db.jubla.ch]',  'daggerhart-openid-connect-generic' ),
-            'jubla_test' => __( 'TEST jubla.db [jubla.puzzle.ch]',    'daggerhart-openid-connect-generic' ),
-            'custom'     => __( 'Custom URL…',                        'daggerhart-openid-connect-generic' ),
+            'pbs_prod'   => __( 'PRODUCTION MiData [db.scout.ch]',   'wordpress-hitobito-login' ),
+            'pbs_test'   => __( 'TEST MiData [pbs.puzzle.ch]',        'wordpress-hitobito-login' ),
+            'jubla_prod' => __( 'PRODUCTION jubla.db [db.jubla.ch]',  'wordpress-hitobito-login' ),
+            'jubla_test' => __( 'TEST jubla.db [jubla.puzzle.ch]',    'wordpress-hitobito-login' ),
+            'custom'     => __( 'Custom URL…',                        'wordpress-hitobito-login' ),
         );
         return apply_filters( 'hitobito_endpoint_url_field_choices', $choices );
     }
@@ -114,7 +114,7 @@ trait Hitobito_Settings_Page_Connection {
         $select_id          = $field['key'];
         $custom_key         = ! empty( $field['custom_key'] )         ? $field['custom_key']         : $select_id . '_custom';
         $custom_value       = ! empty( $field['custom_value'] )       ? $field['custom_value']       : 'custom';
-        $custom_label       = ! empty( $field['custom_label'] )       ? $field['custom_label']       : __( 'Custom', 'daggerhart-openid-connect-generic' );
+        $custom_label       = ! empty( $field['custom_label'] )       ? $field['custom_label']       : __( 'Custom', 'wordpress-hitobito-login' );
         $custom_placeholder = isset( $field['custom_placeholder'] )   ? $field['custom_placeholder'] : '';
         $disabled           = ( ! empty( $field['disabled'] ) && boolval( $field['disabled'] ) === true );
 

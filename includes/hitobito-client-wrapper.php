@@ -310,7 +310,7 @@ class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
 		wp_redirect(
 			wp_login_url() .
 			'?login-error=access-denied' .
-			'&message=' . urlencode( __( 'Access denied.', 'daggerhart-openid-connect-generic' ) )
+			'&message=' . urlencode( __( 'Access denied.', 'wordpress-hitobito-login' ) )
 		);
 		exit;
 	}
@@ -357,7 +357,7 @@ class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
 	 */
 	protected function flow_result_to_error( Hitobito_Auth_Flow_Result $result ) {
 		$code = $result->error_code    ? $result->error_code    : 'hitobito-flow-denied';
-		$msg  = $result->error_message ? $result->error_message : __( 'Login denied by Hitobito role mapping.', 'daggerhart-openid-connect-generic' );
+		$msg  = $result->error_message ? $result->error_message : __( 'Login denied by Hitobito role mapping.', 'wordpress-hitobito-login' );
 		return new WP_Error( $code, $msg );
 	}
 }

@@ -132,7 +132,7 @@ class OpenID_Connect_Generic_Login_Form {
 		ob_start();
 		?>
 		<div id="login_error"><?php // translators: %1$s is the error code from the IDP. ?>
-			<strong><?php printf( esc_html__( 'ERROR (%1$s)', 'daggerhart-openid-connect-generic' ), esc_html( $error_code ) ); ?>: </strong>
+			<strong><?php printf( esc_html__( 'ERROR (%1$s)', 'wordpress-hitobito-login' ), esc_html( $error_code ) ); ?>: </strong>
 			<?php print esc_html( $error_message ); ?>
 		</div>
 		<?php
@@ -152,7 +152,7 @@ class OpenID_Connect_Generic_Login_Form {
 		// Use admin-configured button text, or fall back to default.
 		$default_button_text = ! empty( trim( $this->settings->login_button_text ?? '' ) )
 			? $this->settings->login_button_text
-			: __( 'Login with OpenID Connect', 'daggerhart-openid-connect-generic' );
+			: __( 'Login with OpenID Connect', 'wordpress-hitobito-login' );
 
 		$atts = shortcode_atts(
 			array(

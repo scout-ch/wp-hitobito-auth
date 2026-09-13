@@ -318,8 +318,8 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
 
         // Shared hint shown once below the user-format group.
         $claim_hint = implode( '<br>', array(
-            __( '<strong>Placeholders:</strong> <code>{id}</code> <code>{sub}</code> (same value) <code>{email}</code> <code>{first_name}</code> <code>{last_name}</code> <code>{nickname}</code> <code>{primary_group_id}</code> <code>{language}</code>', 'daggerhart-openid-connect-generic' ),
-            __( '<strong>Fallback with <code>|</code>:</strong> Separate alternatives with a pipe — the first one that produces a non-empty result is used.<br>Example: <code>{nickname}|{first_name} {last_name}</code> → uses nickname if set, otherwise falls back to first + last name.', 'daggerhart-openid-connect-generic' ),
+            __( '<strong>Placeholders:</strong> <code>{id}</code> <code>{sub}</code> (same value) <code>{email}</code> <code>{first_name}</code> <code>{last_name}</code> <code>{nickname}</code> <code>{primary_group_id}</code> <code>{language}</code>', 'wordpress-hitobito-login' ),
+            __( '<strong>Fallback with <code>|</code>:</strong> Separate alternatives with a pipe — the first one that produces a non-empty result is used.<br>Example: <code>{nickname}|{first_name} {last_name}</code> → uses nickname if set, otherwise falls back to first + last name.', 'wordpress-hitobito-login' ),
         ) );
 
         // ── Hitobito-specific fields ──────────────────────────────────────────
@@ -332,21 +332,21 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
             // it out of admin_init()'s normal add_settings_field() loop so it
             // does not also render a second time inside a tab's field table.
             'simple_settings' => array(
-                'title'       => __( 'Simple settings', 'daggerhart-openid-connect-generic' ),
-                'description' => __( 'Toggle to show only simplified settings', 'daggerhart-openid-connect-generic' ),
+                'title'       => __( 'Simple settings', 'wordpress-hitobito-login' ),
+                'description' => __( 'Toggle to show only simplified settings', 'wordpress-hitobito-login' ),
                 'type'        => 'ios_toggle',
                 'section'     => 'client_settings',
                 'hidden'      => true,
             ),
             'endpoint_url' => array(
-                'title'              => __( 'Hitobito URL', 'daggerhart-openid-connect-generic' ),
-                'description'        => __( 'For testing please use: XXX.puzzle.ch/ and for production please use e.g. db.scout.ch', 'daggerhart-openid-connect-generic' ),
+                'title'              => __( 'Hitobito URL', 'wordpress-hitobito-login' ),
+                'description'        => __( 'For testing please use: XXX.puzzle.ch/ and for production please use e.g. db.scout.ch', 'wordpress-hitobito-login' ),
                 'type'               => 'select_custom',
                 'options'            => $this->get_endpoint_url_field_choices(),
                 'custom_key'         => 'endpoint_url_custom',
                 'custom_value'       => 'custom',
-                'custom_label'       => __( 'Custom URL', 'daggerhart-openid-connect-generic' ),
-                'custom_placeholder' => __( 'https://example.com/', 'daggerhart-openid-connect-generic' ),
+                'custom_label'       => __( 'Custom URL', 'wordpress-hitobito-login' ),
+                'custom_placeholder' => __( 'https://example.com/', 'wordpress-hitobito-login' ),
                 'disabled'           => defined( 'OIDC_ENDPOINT_URL' ),
                 'section'            => 'client_settings',
                 // Visibility controlled by JavaScript based on toggle state
@@ -354,47 +354,47 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
 
             // Users tab
             'hitobito_role_mappings' => array(
-                'title'       => __( 'Role mappings', 'daggerhart-openid-connect-generic' ),
-                'description' => __( 'Each row is a rule: if a Hitobito user\'s group and role class both match, they get the selected WordPress role. Enter one or more Group IDs (e.g. <code>1558, 1559</code>) and one or more Role classes (e.g. <code>Group::Pfadi::Einheitsleitung, Group::Pfadi::Mitleitung</code>) separated by commas, or use <code>*</code> to match anything. Rules are checked top to bottom, and the first matching row wins – so put more specific rules above general ones.', 'daggerhart-openid-connect-generic' ),
+                'title'       => __( 'Role mappings', 'wordpress-hitobito-login' ),
+                'description' => __( 'Each row is a rule: if a Hitobito user\'s group and role class both match, they get the selected WordPress role. Enter one or more Group IDs (e.g. <code>1558, 1559</code>) and one or more Role classes (e.g. <code>Group::Pfadi::Einheitsleitung, Group::Pfadi::Mitleitung</code>) separated by commas, or use <code>*</code> to match anything. Rules are checked top to bottom, and the first matching row wins – so put more specific rules above general ones.', 'wordpress-hitobito-login' ),
                 'type'        => 'role_mappings',
                 'section'     => 'user_settings',
             ),
             'user_format_group' => array(
-                'title'       => __( 'User Field Formatting', 'daggerhart-openid-connect-generic' ),
+                'title'       => __( 'User Field Formatting', 'wordpress-hitobito-login' ),
                 'description' => $claim_hint,
                 'type'        => 'user_format_group',
                 'section'     => 'user_settings',
                 'fields'      => array(
-                    'username_format'    => __( 'Username',     'daggerhart-openid-connect-generic' ),
-                    'firstname_format'   => __( 'First Name',   'daggerhart-openid-connect-generic' ),
-                    'lastname_format'    => __( 'Last Name',    'daggerhart-openid-connect-generic' ),
-                    'nickname_format'    => __( 'Nickname',     'daggerhart-openid-connect-generic' ),
-                    'displayname_format' => __( 'Display Name', 'daggerhart-openid-connect-generic' ),
-                    'email_format'       => __( 'Email',        'daggerhart-openid-connect-generic' ),
+                    'username_format'    => __( 'Username',     'wordpress-hitobito-login' ),
+                    'firstname_format'   => __( 'First Name',   'wordpress-hitobito-login' ),
+                    'lastname_format'    => __( 'Last Name',    'wordpress-hitobito-login' ),
+                    'nickname_format'    => __( 'Nickname',     'wordpress-hitobito-login' ),
+                    'displayname_format' => __( 'Display Name', 'wordpress-hitobito-login' ),
+                    'email_format'       => __( 'Email',        'wordpress-hitobito-login' ),
                 ),
             ),
             'role_mapping_bypass_users' => array(
-                'title'       => __( 'Role Mapping Bypass', 'daggerhart-openid-connect-generic' ),
-                'description' => __( 'Users selected here are <strong>excluded from automatic role mapping</strong> on every login. Their WordPress roles are left exactly as-is and must be managed manually by an administrator. This is intended for site admins and other privileged accounts that should not be overwritten by Hitobito group/role mappings.<br>Profile fields (name, email, …) are still updated normally from Hitobito data.', 'daggerhart-openid-connect-generic' ),
+                'title'       => __( 'Role Mapping Bypass', 'wordpress-hitobito-login' ),
+                'description' => __( 'Users selected here are <strong>excluded from automatic role mapping</strong> on every login. Their WordPress roles are left exactly as-is and must be managed manually by an administrator. This is intended for site admins and other privileged accounts that should not be overwritten by Hitobito group/role mappings.<br>Profile fields (name, email, …) are still updated normally from Hitobito data.', 'wordpress-hitobito-login' ),
                 'type'        => 'bypass_users',
                 'section'     => 'user_settings',
             ),
             'user_identity_manager' => array(
-                'title'       => __( 'Link / Update Existing Users', 'daggerhart-openid-connect-generic' ),
-                'description' => __( 'Manually link a WordPress account to a specific Hitobito person by entering their Hitobito ID. On the next login that person will be recognised as this WordPress account and their Hitobito data will be applied to it. Leave the field empty and save to remove a link.', 'daggerhart-openid-connect-generic' ),
+                'title'       => __( 'Link / Update Existing Users', 'wordpress-hitobito-login' ),
+                'description' => __( 'Manually link a WordPress account to a specific Hitobito person by entering their Hitobito ID. On the next login that person will be recognised as this WordPress account and their Hitobito data will be applied to it. Leave the field empty and save to remove a link.', 'wordpress-hitobito-login' ),
                 'type'        => 'user_identity_manager',
                 'section'     => 'user_settings',
             ),
 
             // Logging tab
             'log_level' => array(
-                'title'       => __( 'Logging Level', 'daggerhart-openid-connect-generic' ),
-                'description' => __( '<strong>Off</strong> — nothing is ever written to the database.<br><strong>Basic</strong> — one structured entry per login: who logged in, which roles were assigned or changed, which profile fields were updated.<br><strong>Verbose</strong> — everything: all OAuth endpoint calls, full token and claim strings (for debugging).', 'daggerhart-openid-connect-generic' ),
+                'title'       => __( 'Logging Level', 'wordpress-hitobito-login' ),
+                'description' => __( '<strong>Off</strong> — nothing is ever written to the database.<br><strong>Basic</strong> — one structured entry per login: who logged in, which roles were assigned or changed, which profile fields were updated.<br><strong>Verbose</strong> — everything: all OAuth endpoint calls, full token and claim strings (for debugging).', 'wordpress-hitobito-login' ),
                 'type'        => 'select',
                 'options'     => array(
-                    '0' => __( 'Off',     'daggerhart-openid-connect-generic' ),
-                    '1' => __( 'Basic',   'daggerhart-openid-connect-generic' ),
-                    '2' => __( 'Verbose', 'daggerhart-openid-connect-generic' ),
+                    '0' => __( 'Off',     'wordpress-hitobito-login' ),
+                    '1' => __( 'Basic',   'wordpress-hitobito-login' ),
+                    '2' => __( 'Verbose', 'wordpress-hitobito-login' ),
                 ),
                 'section'     => 'log_settings',
             ),
@@ -535,8 +535,8 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
      */
     public function admin_menu() {
         add_options_page(
-            __( 'Hitobito Auth - Settings', 'daggerhart-openid-connect-generic' ),
-            __( 'Hitobito Auth',            'daggerhart-openid-connect-generic' ),
+            __( 'Hitobito Auth - Settings', 'wordpress-hitobito-login' ),
+            __( 'Hitobito Auth',            'wordpress-hitobito-login' ),
             'manage_options',
             $this->options_page_name,
             array( $this, 'settings_page' )
@@ -556,21 +556,21 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
         check_ajax_referer( 'hitobito_save_user_identity', 'nonce' );
 
         if ( ! current_user_can( 'manage_options' ) ) {
-            wp_send_json_error( __( 'Permission denied.', 'daggerhart-openid-connect-generic' ) );
+            wp_send_json_error( __( 'Permission denied.', 'wordpress-hitobito-login' ) );
         }
 
         $user_id     = intval( isset( $_POST['user_id'] )     ? $_POST['user_id']     : 0 );
         $hitobito_id = sanitize_text_field( trim( isset( $_POST['hitobito_id'] ) ? $_POST['hitobito_id'] : '' ) );
 
         if ( ! $user_id || ! get_user_by( 'id', $user_id ) ) {
-            wp_send_json_error( __( 'Invalid user.', 'daggerhart-openid-connect-generic' ) );
+            wp_send_json_error( __( 'Invalid user.', 'wordpress-hitobito-login' ) );
         }
 
         $meta_key = 'openid-connect-generic-subject-identity';
 
         if ( '' === $hitobito_id ) {
             delete_user_meta( $user_id, $meta_key );
-            wp_send_json_success( array( 'message' => __( 'Link removed.', 'daggerhart-openid-connect-generic' ) ) );
+            wp_send_json_success( array( 'message' => __( 'Link removed.', 'wordpress-hitobito-login' ) ) );
         } else {
             // Warn if another user already has this Hitobito ID.
             $existing = get_users( array(
@@ -583,14 +583,14 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
             if ( ! empty( $existing ) ) {
                 wp_send_json_error( sprintf(
                     /* translators: %s: username */
-                    __( 'Hitobito ID %s is already linked to user "%s". Remove that link first.', 'daggerhart-openid-connect-generic' ),
+                    __( 'Hitobito ID %s is already linked to user "%s". Remove that link first.', 'wordpress-hitobito-login' ),
                     esc_html( $hitobito_id ),
                     esc_html( $existing[0]->user_login )
                 ) );
             }
 
             update_user_meta( $user_id, $meta_key, $hitobito_id );
-            wp_send_json_success( array( 'message' => __( 'Saved.', 'daggerhart-openid-connect-generic' ) ) );
+            wp_send_json_success( array( 'message' => __( 'Saved.', 'wordpress-hitobito-login' ) ) );
         }
     }
 
@@ -603,7 +603,7 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
      */
     public function settings_page() {
         wp_enqueue_style(
-            'daggerhart-openid-connect-generic-admin',
+            'wordpress-hitobito-login-admin',
             plugin_dir_url( __DIR__ ) . 'css/styles-admin.css',
             array(),
             OpenID_Connect_Generic::VERSION,
@@ -616,10 +616,10 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
         }
 
         $tabs = array(
-            'connection'    => __( 'Connection',    'daggerhart-openid-connect-generic' ),
-            'users'         => __( 'Users',         'daggerhart-openid-connect-generic' ),
-            'authorization' => __( 'Authorization', 'daggerhart-openid-connect-generic' ),
-            'logging'       => __( 'Logging',       'daggerhart-openid-connect-generic' ),
+            'connection'    => __( 'Connection',    'wordpress-hitobito-login' ),
+            'users'         => __( 'Users',         'wordpress-hitobito-login' ),
+            'authorization' => __( 'Authorization', 'wordpress-hitobito-login' ),
+            'logging'       => __( 'Logging',       'wordpress-hitobito-login' ),
         );
 
         $section_map = array(
@@ -645,11 +645,11 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
                  role="alert"
                  aria-live="polite">
                 <p>
-                    <strong class="hwb-title"><?php esc_html_e( 'Are you sure? The following role mapping settings may be risky:', 'daggerhart-openid-connect-generic' ); ?></strong>
+                    <strong class="hwb-title"><?php esc_html_e( 'Are you sure? The following role mapping settings may be risky:', 'wordpress-hitobito-login' ); ?></strong>
                 </p>
                 <ul id="hitobito-warning-list"></ul>
                 <button type="button" class="notice-dismiss" id="hitobito-warning-close">
-                    <span class="screen-reader-text"><?php esc_html_e( 'Dismiss this notice.', 'daggerhart-openid-connect-generic' ); ?></span>
+                    <span class="screen-reader-text"><?php esc_html_e( 'Dismiss this notice.', 'wordpress-hitobito-login' ); ?></span>
                 </button>
             </div>
 
@@ -708,12 +708,12 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
                                                     class="button button-secondary"
                                                     id="hitobito-test-connection-btn"
                                                     data-nonce="<?php echo esc_attr( wp_create_nonce( Hitobito_Connection_Test::NONCE_ACTION ) ); ?>">
-                                                <?php esc_html_e( 'Test Connection', 'daggerhart-openid-connect-generic' ); ?>
+                                                <?php esc_html_e( 'Test Connection', 'wordpress-hitobito-login' ); ?>
                                             </button>
                                             <span id="hitobito-test-connection-result"></span>
                                         </div>
                                         <p class="description">
-                                            <?php esc_html_e( 'Tests the currently saved Client ID, Client Secret and endpoints against Hitobito in a popup — save any changes first.', 'daggerhart-openid-connect-generic' ); ?>
+                                            <?php esc_html_e( 'Tests the currently saved Client ID, Client Secret and endpoints against Hitobito in a popup — save any changes first.', 'wordpress-hitobito-login' ); ?>
                                         </p>
                                     </td>
                                 </tr>
@@ -724,8 +724,8 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
                                 var result = document.getElementById('hitobito-test-connection-result');
                                 if ( ! btn || ! result ) { return; }
 
-                                var testingLabel = <?php echo wp_json_encode( __( 'Testing…', 'daggerhart-openid-connect-generic' ) ); ?>;
-                                var blockedLabel = <?php echo wp_json_encode( __( 'Could not open the test window — check your popup blocker.', 'daggerhart-openid-connect-generic' ) ); ?>;
+                                var testingLabel = <?php echo wp_json_encode( __( 'Testing…', 'wordpress-hitobito-login' ) ); ?>;
+                                var blockedLabel = <?php echo wp_json_encode( __( 'Could not open the test window — check your popup blocker.', 'wordpress-hitobito-login' ) ); ?>;
 
                                 var popup = null;
                                 var pollTimer = null;
@@ -788,7 +788,7 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
                         <?php endif; ?>
 
                         <?php if ( 'logging' === $id && $this->settings->enable_logging ) : ?>
-                            <h2><?php esc_html_e( 'Logs', 'daggerhart-openid-connect-generic' ); ?></h2>
+                            <h2><?php esc_html_e( 'Logs', 'wordpress-hitobito-login' ); ?></h2>
                             <div id="logger-table-wrapper">
                                 <?php echo $this->logger->get_logs_table(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- logger escapes all output internally ?>
                             </div>
@@ -800,11 +800,11 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
 
                 <div id="hitobito-settings-footer" style="padding-top:10px;border-top:1px solid #dcdcde;margin-top:20px;">
                     <p class="description" style="margin-bottom:6px;">
-                        <strong><?php esc_html_e( 'Redirect URI', 'daggerhart-openid-connect-generic' ); ?></strong>
+                        <strong><?php esc_html_e( 'Redirect URI', 'wordpress-hitobito-login' ); ?></strong>
                         <code><?php echo esc_url( $redirect_uri ); ?></code>
                     </p>
                     <p class="description" style="margin-bottom:12px;">
-                        <strong><?php esc_html_e( 'Login Button Shortcode', 'daggerhart-openid-connect-generic' ); ?></strong>
+                        <strong><?php esc_html_e( 'Login Button Shortcode', 'wordpress-hitobito-login' ); ?></strong>
                         <code>[openid_connect_generic_login_button]</code>
                     </p>
                     <div id="hitobito-submit-wrap">
@@ -1071,7 +1071,7 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
                    data-toggle-target="simple-mode">
             <label for="<?php print esc_attr( $key ); ?>" class="hitobito-toggle-switch"></label>
             <label for="<?php print esc_attr( $key ); ?>" style="margin: 0; cursor: pointer;">
-                <?php echo $value ? esc_html__( 'Simple Mode (On)', 'daggerhart-openid-connect-generic' ) : esc_html__( 'Advanced Mode (Off)', 'daggerhart-openid-connect-generic' ); ?>
+                <?php echo $value ? esc_html__( 'Simple Mode (On)', 'wordpress-hitobito-login' ) : esc_html__( 'Advanced Mode (Off)', 'wordpress-hitobito-login' ); ?>
             </label>
         </div>
         <?php
