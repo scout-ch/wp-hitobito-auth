@@ -2,7 +2,7 @@
 Contributors: pfadilaupen
 Tags: hitobito, midata, sso, openidconnect, oauth2, authentication, login, roles
 Requires at least: 6.8.3
-Tested up to: 6.9.0
+Tested up to: 7.1
 Stable tag: 0.1.6
 Requires PHP: 7.4
 License: GPLv2 or later
@@ -32,7 +32,9 @@ login.
   instance, production or test.
 * **Profile fields from Hitobito** — username, name, nickname, display name and email are
   filled from configurable format strings such as `{first_name} {last_name}`, and can be
-  refreshed on every login or set only at account creation.
+  refreshed on every login or set only at account creation. Format strings also support
+  fallbacks, so you can use another field if the first one is empty,
+  e.g. {nickname}|{first_name} {last_name}.
 * **Role mapping bypass** — nominate accounts (site admins, service users) that are never
   touched by automatic role mapping.
 * **Levelled logging** — off, one structured entry per login, or verbose for debugging
@@ -104,7 +106,10 @@ that WordPress account at their next login.
 
 = Does it send data anywhere else? =
 
-No. The plugin talks only to the Hitobito instance you configure and to your own site.
+The plugin communicates with the Hitobito instance you configure and with your own site.
+If you use the integrated Role Explorer by selecting "Explore Groups", the plugin also
+retrieves files from GitHub that are required for the Role Explorer. GitHub is only
+contacted when this feature is used.
 
 == Screenshots ==
 
