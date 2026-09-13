@@ -28,7 +28,6 @@ class Hitobito_OpenID_Discovery {
 	 */
 	public static function register() {
 		add_action( 'wp_ajax_hitobito_discover_endpoints', array( __CLASS__, 'discover_endpoints_ajax' ) );
-		add_action( 'wp_ajax_nopriv_hitobito_discover_endpoints', array( __CLASS__, 'discover_endpoints_ajax' ) );
 	}
 
 	/**
@@ -37,6 +36,15 @@ class Hitobito_OpenID_Discovery {
 	 * @return void (exits with JSON)
 	 */
 	public static function discover_endpoints_ajax() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error(
+				array(
+					'code'    => 'forbidden',
+					'message' => __( 'Permission denied.', 'wordpress-hitobito-login' ),
+				)
+			);
+		}
+
 		// Verify nonce.
 		if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'hitobito-discovery' ) ) {
 			wp_send_json_error(
@@ -105,14 +113,18 @@ class Hitobito_OpenID_Discovery {
 
 		$discovery_url = $base_url . '.well-known/openid-configuration';
 
-		// Fetch the discovery document.
-		$response = wp_remote_get(
-			$discovery_url,
-			array(
-				'timeout'   => 10,
-				'sslverify' => true,
-			)
+		// Same SSRF guard as the login flow: wp_safe_remote_get() blocks private
+		// network addresses unless the admin opted into an internal IdP.
+		$options            = (array) get_option( OpenID_Connect_Generic_Option_Settings::OPTION_NAME, array() );
+		$allow_internal_idp = ! empty( $options['allow_internal_idp'] );
+		$request_args       = array(
+			'timeout'   => 10,
+			'sslverify' => true,
 		);
+
+		$response = $allow_internal_idp
+			? wp_remote_get( $discovery_url, $request_args )
+			: wp_safe_remote_get( $discovery_url, $request_args );
 
 		if ( is_wp_error( $response ) ) {
 			return new WP_Error(
