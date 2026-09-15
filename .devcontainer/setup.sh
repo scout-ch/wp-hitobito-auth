@@ -124,6 +124,25 @@ else
     echo "[setup] WordPress already installed, skipping."
 fi
 
+# --- Default theme ---
+# Nothing else in this script provides a theme, and WordPress dies with
+# "The theme directory ... does not exist" on every page without one:
+#   * `wp core download --skip-content` above deliberately omits WordPress's
+#     own bundled themes, and
+#   * the composer package that would otherwise supply one
+#     (wpackagist-theme/twentytwentythree) is a require-dev entry, so the
+#     `composer install --no-dev` above never installs it.
+# Before this step existed the dev site only worked on leftover state from
+# some earlier full `composer install` - a single `composer install --no-dev`
+# deleted the theme and re-running setup could not put it back.
+echo "[setup] Checking default theme..."
+if wp theme is-installed twentytwentythree >/dev/null 2>&1; then
+    echo "[setup] Theme twentytwentythree already present."
+else
+    echo "[setup] Installing default theme twentytwentythree..."
+    wp theme install twentytwentythree --activate
+fi
+
 # Enable debug logging (always keep this on in dev)
 echo "[setup] Setting WP debug constants..."
 wp config set WP_DEBUG true --raw --type=constant --quiet
