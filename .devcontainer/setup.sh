@@ -82,18 +82,6 @@ else
     echo "[setup] WordPress core already present."
 fi
 
-# Wait for the DB to be reachable (simple retry loop)
-echo "[setup] Waiting for database at ${DB_HOST}..."
-max_retries=30
-for i in $(seq 1 "${max_retries}"); do
-    if wp db check --quiet >/dev/null 2>&1; then
-        echo "[setup] Database is reachable."
-        break
-    fi
-    echo "[setup]   Attempt ${i}/${max_retries} failed, retrying in 2s..."
-    sleep 2
-done
-
 # Create wp-config.php if it doesn't exist
 if [ ! -f "wp-config.php" ]; then
     echo "[setup] Creating wp-config.php..."
@@ -108,6 +96,23 @@ if [ ! -f "wp-config.php" ]; then
 else
     echo "[setup] wp-config.php already exists, skipping."
 fi
+
+# Wait for the DB to be reachable (simple retry loop).
+# This MUST come after wp-config.php exists: `wp db check` reads its credentials
+# from that file, so running it earlier fails for the whole retry window on
+# every fresh setup - 60s burned, no actual protection, and the script then
+# carried on to `wp core install` regardless. It only ever "worked" on re-runs,
+# where the database had already been proven reachable anyway.
+echo "[setup] Waiting for database at ${DB_HOST}..."
+max_retries=30
+for i in $(seq 1 "${max_retries}"); do
+    if wp db check --quiet >/dev/null 2>&1; then
+        echo "[setup] Database is reachable."
+        break
+    fi
+    echo "[setup]   Attempt ${i}/${max_retries} failed, retrying in 2s..."
+    sleep 2
+done
 
 # Now install WordPress if not installed yet
 if ! wp core is-installed >/dev/null 2>&1; then
