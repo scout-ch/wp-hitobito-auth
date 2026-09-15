@@ -5,7 +5,7 @@
  * @package   OpenID_Connect_Generic
  * @category  Login
  * @author    Jonathan Daggerhart <jonathan@daggerhart.com>
- * @copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Swiss Guide and Scout Movement (Hitobito fork)
+ * @copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
  * @license   http://www.gnu.org/licenses/gpl-2.0.txt GPL-2.0+
  */
 
@@ -16,9 +16,6 @@
  *
  * @package OpenID_Connect_Generic
  * @category  Login
- * @author    Pfadi Laupen
- * @copyright 2025 Pfadi Laupen
- * @license   http://www.gnu.org/licenses/gpl-2.0.txt GPL-2.0+
  */
 class OpenID_Connect_Generic_Login_Form {
 

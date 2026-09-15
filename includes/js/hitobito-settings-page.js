@@ -1,10 +1,14 @@
 /**
  * Hitobito Settings Page JavaScript
- * 
- * Handles:
- * - iOS-style toggle updates and label changes
- * - Simple mode client-side field visibility toggle (NO PAGE RELOAD)
- * - Auto-configure button integration
+ *
+ * Simple/Advanced mode toggling, tab switching and the unsaved-changes guard
+ * on the plugin's settings screen.
+ *
+ * @package   MiData Auth
+ * @category  Settings
+ * @author    Pfadi Laupen
+ * @copyright 2025 Pfadi Laupen
+ * @license   http://www.gnu.org/licenses/gpl-2.0.txt GPL-2.0+
  */
 
 (function() {

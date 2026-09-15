@@ -37,13 +37,6 @@ flowchart TD
     K --> Q
     N --> Q
 ```
-
-## Upgrade Notice ##
-
-### 3.11.3 ###
-
-SECURITY UPDATE: 3.11.x branch - Fixes authentication vulnerabilities including JWT signature bypass and SSRF protection. Update immediately and configure JWKS endpoint in settings.
-
 # Devcontainer
 For the first use you have to setup the container. This may take a while.
 ```bash

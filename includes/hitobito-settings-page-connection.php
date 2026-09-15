@@ -49,10 +49,9 @@ trait Hitobito_Settings_Page_Connection {
     }
 
     /**
-     * Provide the suffix map for derived endpoints.
-     * ← Note: Still needed by do_select_custom() for rendering hidden fields in HTML.
-     *   The actual endpoint derivation is no longer done automatically - users must
-     *   click "Auto-configure" button to populate endpoints via auto-discovery.
+     * Provide the suffix map for derived endpoints. Still used by
+     * do_select_custom() to render hidden fields; endpoints themselves are only
+     * populated by the Auto-configure button now, not derived automatically.
      *
      * @return array<string,string>
      */

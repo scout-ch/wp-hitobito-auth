@@ -1,8 +1,0 @@
-- [ ] Hitobito auth flow
-  - [ ] Auth Flow aufzeichnen
-  - [ ] Woher bekommen wir das with_roles json object
-- [ ] Gui Design n-Rolemappings
-- [ ] Dropdown Endpoint selection wie Vivo
-- [ ] Hitobito_auth_ stat hitobito_ prefix
-- [ ] derzeitige im Backend gefilterte Settings werden nicht in die DB gespeichert (evtl. nur im Frontend ausblenden?)
-- [ ] Upstream Pull request

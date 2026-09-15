@@ -5,7 +5,7 @@
  * @package   OpenID_Connect_Generic
  * @category  Logging
  * @author    Jonathan Daggerhart <jonathan@daggerhart.com>
- * @copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Swiss Guide and Scout Movement (Hitobito fork)
+ * @copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
  * @license   http://www.gnu.org/licenses/gpl-2.0.txt GPL-2.0+
  */
 
