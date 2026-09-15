@@ -445,16 +445,18 @@ fork_text_domain() {
 	printf '%s' "$domain"
 }
 
-# Rewrite any leftover occurrence of upstream's own text domain to this fork's.
-# Scope is discovered with `git grep`, not a fixed file list - any file a
-# future merge adds or touches is covered automatically, upstream-derived or
-# not, with nothing here to update when that happens.
+# Rewrite any leftover upstream text domain to this fork's. Files are found
+# with `git grep`, so anything a future merge adds is covered automatically.
+#
+# Only *.php and *.js, where the literal is code and a blind replace is always
+# right. Prose is left alone - it would be turned into nonsense. cmd_doctor
+# scans every file type and reports those for a human instead.
 fix_text_domain() {
 	local domain fixed=0 f
 	domain="$(fork_text_domain)"
 
 	local matches
-	matches="$(git -C "$REPO_ROOT" grep -l -F -- "$UPSTREAM_TEXT_DOMAIN" -- '*.php' ':!vendor/*' 2>/dev/null || true)"
+	matches="$(git -C "$REPO_ROOT" grep -l -F -- "$UPSTREAM_TEXT_DOMAIN" -- '*.php' '*.js' ':!vendor/*' 2>/dev/null || true)"
 
 	while IFS= read -r f; do
 		[ -n "${f:-}" ] || continue
@@ -541,10 +543,12 @@ cmd_doctor() {
 	# and release.yml) and `verify` is not run there at all. Plain `git grep`
 	# rather than the phpcs sniff, so it works without dev dependencies.
 	#
-	# Deliberately a plain `git grep`, not the phpcs sniff `verify` uses: this
-	# has to work on a runner with no dev dependencies installed.
+	# Every tracked file type, so future upstream additions are covered. The two
+	# exclusions legitimately hold the literal: .gitignore (a plugin directory
+	# name) and this script (its own constant).
 	local domain_files
-	domain_files="$(git -C "$REPO_ROOT" grep -l -F -- "$UPSTREAM_TEXT_DOMAIN" -- '*.php' ':!vendor/*' 2>/dev/null || true)"
+	domain_files="$(git -C "$REPO_ROOT" grep -l -F -- "$UPSTREAM_TEXT_DOMAIN" -- \
+		':!vendor/*' ':!.gitignore' ':!tools/upstream/upstream.sh' 2>/dev/null || true)"
 	if [ -n "$domain_files" ]; then
 		if [ "$violations" -eq 0 ]; then
 			echo
@@ -554,7 +558,28 @@ cmd_doctor() {
 		printf '  %s\n' "${C_BOLD}text domain${C_RESET}"
 		printf '    found upstream: %s\n' "${C_RED}${UPSTREAM_TEXT_DOMAIN}${C_RESET}"
 		printf '    expected fork:  %s\n' "${C_GREEN}$(fork_text_domain)${C_RESET}"
-		echo "$domain_files" | sed 's/^/    /'
+
+		# Say which of these `patch` will actually fix. Without this the two
+		# commands contradict each other: doctor reports the file as broken,
+		# then patch says "already correct everywhere" because the file is
+		# outside its *.php/*.js scope, and the discrepancy reads like a bug
+		# rather than the deliberate "prose needs a human" split that it is.
+		local df manual=""
+		while IFS= read -r df; do
+			[ -n "${df:-}" ] || continue
+			case "$df" in
+				*.php|*.js) printf '    %s\n' "$df" ;;
+				*)
+					printf '    %s %s\n' "$df" "${C_YELLOW}<- patch will NOT touch this${C_RESET}"
+					manual=1
+					;;
+			esac
+		done <<< "$domain_files"
+
+		if [ -n "$manual" ]; then
+			echo "    ${C_YELLOW}patch only rewrites *.php and *.js. Edit the file(s) marked"
+			echo "    above by hand - a blind substitution in prose makes it wrong.${C_RESET}"
+		fi
 		echo
 		violations=$((violations + 1))
 		checked=$((checked + 1))
