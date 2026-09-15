@@ -4,10 +4,14 @@
  *
  * This plugin provides the ability to authenticate users with a Hitobito account
  *
+ * Based on OpenID Connect Generic by Jonathan Daggerhart and contributors
+ * (https://github.com/oidc-wp/openid-connect-generic), most of this file taken
+ * unchanged. Modified for Hitobito auth and role mapping; see UPGRADING.md.
+ *
  * @package   Hitobito Auth
  * @category  General
- * @author    Pfadi Laupen
- * @copyright 2025 Pfadi Laupen
+ * @author    Jonathan Daggerhart <jonathan@daggerhartlab.com>
+ * @copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
  * @license   http://www.gnu.org/licenses/gpl-2.0.txt GPL-2.0+
  * @link      https://codeberg.org/pfadilaupen/
  *

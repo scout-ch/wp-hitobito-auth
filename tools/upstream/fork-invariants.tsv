@@ -53,3 +53,21 @@ includes/openid-connect-generic-settings-page.php	private $options_page_name = '
 includes/openid-connect-generic-settings-page.php	private $settings_field_group;	protected $settings_field_group;
 includes/openid-connect-generic-settings-page.php	private function get_settings_fields(	protected function get_settings_fields(
 includes/openid-connect-generic-settings-page.php	new self( $settings, $logger )	new static( $settings, $logger )
+
+# Copyright / changed-file notices (GPL-2.0 section 2a: keep the original
+# notices, and state that the file was changed). Every path below is an
+# upstream file this fork modifies, so each must say so in its own header.
+#
+# Note the shape of the replacement: it rewrites "daggerhart" rather than
+# appending after it. An appended notice would make the fork text CONTAIN the
+# upstream text, so `doctor` would report a violation forever and `patch`
+# would append the notice again on every run.
+openid-connect-generic.php	@copyright 2015-2023 daggerhart	@copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Swiss Guide and Scout Movement (Hitobito fork)
+includes/functions.php	@copyright 2015-2020 daggerhart	@copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Swiss Guide and Scout Movement (Hitobito fork)
+includes/openid-connect-generic-client-wrapper.php	@copyright 2015-2020 daggerhart	@copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Swiss Guide and Scout Movement (Hitobito fork)
+includes/openid-connect-generic-client.php	@copyright 2015-2020 daggerhart	@copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Swiss Guide and Scout Movement (Hitobito fork)
+includes/openid-connect-generic-jwt-validator.php	@copyright 2015-2020 daggerhart	@copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Swiss Guide and Scout Movement (Hitobito fork)
+includes/openid-connect-generic-login-form.php	@copyright 2015-2020 daggerhart	@copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Swiss Guide and Scout Movement (Hitobito fork)
+includes/openid-connect-generic-option-logger.php	@copyright 2015-2023 daggerhart	@copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Swiss Guide and Scout Movement (Hitobito fork)
+includes/openid-connect-generic-option-settings.php	@copyright 2015-2023 daggerhart	@copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Swiss Guide and Scout Movement (Hitobito fork)
+includes/openid-connect-generic-settings-page.php	@copyright 2015-2023 daggerhart	@copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Swiss Guide and Scout Movement (Hitobito fork)
