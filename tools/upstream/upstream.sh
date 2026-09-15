@@ -537,6 +537,31 @@ cmd_doctor() {
 		fi
 	done <<< "$(read_invariants)"
 
+	# Checked here, not only in `verify`: `doctor` is what CI runs (upstream.yml
+	# and release.yml) and `verify` is not run there at all. Plain `git grep`
+	# rather than the phpcs sniff, so it works without dev dependencies.
+	#
+	# Deliberately a plain `git grep`, not the phpcs sniff `verify` uses: this
+	# has to work on a runner with no dev dependencies installed.
+	local domain_files
+	domain_files="$(git -C "$REPO_ROOT" grep -l -F -- "$UPSTREAM_TEXT_DOMAIN" -- '*.php' ':!vendor/*' 2>/dev/null || true)"
+	if [ -n "$domain_files" ]; then
+		if [ "$violations" -eq 0 ]; then
+			echo
+			echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
+			echo
+		fi
+		printf '  %s\n' "${C_BOLD}text domain${C_RESET}"
+		printf '    found upstream: %s\n' "${C_RED}${UPSTREAM_TEXT_DOMAIN}${C_RESET}"
+		printf '    expected fork:  %s\n' "${C_GREEN}$(fork_text_domain)${C_RESET}"
+		echo "$domain_files" | sed 's/^/    /'
+		echo
+		violations=$((violations + 1))
+		checked=$((checked + 1))
+	else
+		checked=$((checked + 1))
+	fi
+
 	if [ "$violations" -gt 0 ]; then
 		echo "  ${violations} of ${checked} invariants broken."
 		echo "  Fix automatically:  ${C_BOLD}$0 patch${C_RESET}"
@@ -544,7 +569,7 @@ cmd_doctor() {
 		return 1
 	fi
 
-	info "${C_GREEN}all ${checked} fork invariants hold${C_RESET}"
+	info "${C_GREEN}all ${checked} fork invariants hold${C_RESET} (including the text domain)"
 }
 
 cmd_patch() {
