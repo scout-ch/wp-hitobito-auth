@@ -3,7 +3,7 @@ Contributors: pfadilaupen
 Tags: hitobito, sso, openidconnect, login, roles
 Requires at least: 6.8.3
 Tested up to: 7.1
-Stable tag: 0.2.0
+Stable tag: 0.2.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -108,7 +108,7 @@ contacted when this feature is used.
 
 == Changelog ==
 
-= Unreleased =
+= 0.2.1 =
 * **Redirect URI changed** to `…/admin-ajax.php?action=hitobito-auth-authorize` (or
   `/hitobito-auth-authorize` with the alternate redirect URI). Register the new URL in your
   Hitobito OAuth application before updating. The exact URL is shown at the bottom of
