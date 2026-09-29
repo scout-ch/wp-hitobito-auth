@@ -1,0 +1,52 @@
+# Fork renames — every global name the bundled upstream code would otherwise
+# share with a real OpenID Connect Generic install on the same site.
+#
+# Without these, activating both plugins fatals ("Cannot declare class
+# OpenID_Connect_Generic"), and even once that is avoided they fight over the
+# same redirect URI, shortcodes, hooks, user meta, session keys, options, cron
+# event and settings page. See UPGRADING.md, "Running next to OpenID Connect
+# Generic".
+#
+# Unlike fork-invariants.tsv these are not per-file: every row is applied to
+# every upstream-derived file (upstream.sh: rename_scope_files), because a
+# merge can bring an old name back anywhere, including in brand-new lines.
+#
+#   upstream.sh doctor   fails if any upstream text below is present again
+#   upstream.sh patch    rewrites upstream text -> fork text
+#
+# Format, tab-separated:   <upstream text>  <fork text>
+# Matching is literal substring, case-sensitive, applied top to bottom - so
+# more specific rows must come before the general prefix rows they overlap.
+#
+# Rules `doctor` enforces on this file itself, because breaking them makes
+# `patch` non-idempotent (it would keep rewriting its own output):
+#   - no fork text may contain any upstream text
+#   - no upstream text may be empty
+
+# Classes. Hitobito_Oidc, not Hitobito_OIDC: the OIDC_ constant row below is
+# case-sensitive and would otherwise match the class names it produced.
+OpenID_Connect_Generic	Hitobito_Oidc
+
+# Shortcodes.
+openid_connect_generic_login_button	hitobito_login_button
+openid_connect_generic_auth_url	hitobito_auth_url
+
+# Hooks, user meta, options, cron event, cookies, transients, settings slug.
+openid_connect_generic_	hitobito_auth_
+openid-connect-generic-	hitobito-auth-
+'openid-connect-generic'	'hitobito-auth'
+openid-connect-modify-	hitobito-auth-modify-
+openid_connect_jwks_	hitobito_auth_jwks_
+
+# Redirect URI (admin-ajax action, rewrite rule, query var).
+openid-connect-authorize	hitobito-auth-authorize
+
+# Login button wrapper class.
+openid-connect-login-button	hitobito-auth-login-button
+
+# Global helper functions.
+oidcg_	hitobito_auth_
+
+# wp-config.php constants. Upstream lets these override stored settings, so a
+# shared name would feed one plugin's client ID and endpoints to the other.
+OIDC_	HITOBITO_AUTH_

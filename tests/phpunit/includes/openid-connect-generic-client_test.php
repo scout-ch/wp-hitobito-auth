@@ -1,14 +1,14 @@
 <?php
 /**
- * Class OpenID_Connect_Generic_Client_Test
+ * Class Hitobito_Oidc_Client_Test
  *
- * @package   OpenID_Connect_Generic
+ * @package   Hitobito_Oidc
  */
 
 /**
  * Plugin OIDC/oAuth client class test case.
  */
-class OpenID_Connect_Generic_Client_Test extends WP_UnitTestCase {
+class Hitobito_Oidc_Client_Test extends WP_UnitTestCase {
 
 	/**
 	 * Test case setup method.
@@ -297,7 +297,7 @@ class OpenID_Connect_Generic_Client_Test extends WP_UnitTestCase {
 	 *
 	 * @param array $settings Optional settings to override defaults.
 	 *
-	 * @return OpenID_Connect_Generic_Client
+	 * @return Hitobito_Oidc_Client
 	 */
 	private function create_client( $settings = array() ) {
 		$default_settings = array(
@@ -318,9 +318,9 @@ class OpenID_Connect_Generic_Client_Test extends WP_UnitTestCase {
 
 		$merged = array_merge( $default_settings, $settings );
 
-		$logger = $this->createMock( OpenID_Connect_Generic_Option_Logger::class );
+		$logger = $this->createMock( Hitobito_Oidc_Option_Logger::class );
 
-		return new OpenID_Connect_Generic_Client(
+		return new Hitobito_Oidc_Client(
 			$merged['client_id'],
 			$merged['client_secret'],
 			$merged['scope'],

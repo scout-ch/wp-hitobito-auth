@@ -16,13 +16,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Hitobito_Plugin class.
  *
- * Extends OpenID_Connect_Generic to wire in the Hitobito settings, client
+ * Extends Hitobito_Oidc to wire in the Hitobito settings, client
  * wrapper, role mapper and settings page in place of the upstream defaults.
  *
  * Upgrading: see UPGRADING.md. This file only needs changing if upstream
  * changes bootstrap() or init() itself.
  */
-class Hitobito_Plugin extends OpenID_Connect_Generic {
+class Hitobito_Plugin extends Hitobito_Oidc {
 
 	/**
 	 * Autoloader for Hitobito_ prefixed classes.
@@ -39,7 +39,13 @@ class Hitobito_Plugin extends OpenID_Connect_Generic {
 			return;
 		}
 
-		$filename = strtolower( str_replace( '_', '-', $class ) ) . '.php';
+		// The bundled upstream classes were renamed (tools/upstream/fork-renames.tsv)
+		// but keep upstream's filenames, so merges still line up file for file.
+		if ( strncmp( $class, 'Hitobito_Oidc_', 14 ) === 0 ) {
+			$filename = 'openid-connect-generic-' . strtolower( str_replace( '_', '-', substr( $class, 14 ) ) ) . '.php';
+		} else {
+			$filename = strtolower( str_replace( '_', '-', $class ) ) . '.php';
+		}
 		$filepath = __DIR__ . '/' . $filename;
 
 		if ( file_exists( $filepath ) ) {
@@ -68,8 +74,8 @@ class Hitobito_Plugin extends OpenID_Connect_Generic {
 
 		require_once $autoloader;
 
-		// Upstream autoloader (handles OpenID_Connect_Generic_ prefix).
-		spl_autoload_register( array( 'OpenID_Connect_Generic', 'autoload' ) );
+		// Upstream autoloader (handles Hitobito_Oidc_ prefix).
+		spl_autoload_register( array( 'Hitobito_Oidc', 'autoload' ) );
 
 		// ← Hitobito
 		spl_autoload_register( array( 'Hitobito_Plugin', 'hitobito_autoload' ) );
@@ -111,10 +117,10 @@ class Hitobito_Plugin extends OpenID_Connect_Generic {
 	 */
 	public function init() {
 		// ← upstream
-		$this->settings = apply_filters( 'openid-connect-generic-settings', $this->settings );
+		$this->settings = apply_filters( 'hitobito-auth-settings', $this->settings );
 
 		// ← upstream (identical)
-		$this->client = new OpenID_Connect_Generic_Client(
+		$this->client = new Hitobito_Oidc_Client(
 			$this->settings->client_id,
 			$this->settings->client_secret,
 			$this->settings->scope,
@@ -144,9 +150,9 @@ class Hitobito_Plugin extends OpenID_Connect_Generic {
 		// error reasons on the public login screen.
 		Hitobito_Login_Form::register( $this->settings, $this->client_wrapper, $this->client );
 
-		add_shortcode( 'openid_connect_generic_auth_url', array( $this->client_wrapper, 'get_authentication_url' ) );
+		add_shortcode( 'hitobito_auth_url', array( $this->client_wrapper, 'get_authentication_url' ) );
 
-		add_action( 'openid-connect-generic-cron-daily', array( $this, 'cron_states_garbage_collection' ) );
+		add_action( 'hitobito-auth-cron-daily', array( $this, 'cron_states_garbage_collection' ) );
 
 		$this->upgrade();
 

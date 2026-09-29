@@ -33,7 +33,7 @@ class Hitobito_Connection_Test {
 	/**
 	 * Plugin settings; passed separately since the wrapper's is protected.
 	 *
-	 * @var OpenID_Connect_Generic_Option_Settings
+	 * @var Hitobito_Oidc_Option_Settings
 	 */
 	private static $settings;
 
@@ -41,17 +41,17 @@ class Hitobito_Connection_Test {
 	 * Register hooks.
 	 *
 	 * @param Hitobito_Client_Wrapper                $client_wrapper The client wrapper instance.
-	 * @param OpenID_Connect_Generic_Option_Settings $settings       The plugin settings.
+	 * @param Hitobito_Oidc_Option_Settings $settings       The plugin settings.
 	 *
 	 * @return void
 	 */
-	public static function register( Hitobito_Client_Wrapper $client_wrapper, OpenID_Connect_Generic_Option_Settings $settings ) {
+	public static function register( Hitobito_Client_Wrapper $client_wrapper, Hitobito_Oidc_Option_Settings $settings ) {
 		self::$client_wrapper = $client_wrapper;
 		self::$settings       = $settings;
 
 		add_action( 'wp_ajax_hitobito_test_connection', array( __CLASS__, 'ajax_start' ) );
 
-		add_filter( 'openid-connect-modify-token-response-before-validation', array( __CLASS__, 'maybe_report_success' ) );
+		add_filter( 'hitobito-auth-modify-token-response-before-validation', array( __CLASS__, 'maybe_report_success' ) );
 	}
 
 	/**
@@ -77,7 +77,7 @@ class Hitobito_Connection_Test {
 
 		// Mark the state as a test, so maybe_report_success() and error_redirect()
 		// short-circuit instead of running a real login.
-		add_filter( 'openid-connect-generic-new-state-value', array( __CLASS__, 'mark_state_as_test' ) );
+		add_filter( 'hitobito-auth-new-state-value', array( __CLASS__, 'mark_state_as_test' ) );
 
 		$auth_url = self::$client_wrapper->get_authentication_url();
 
@@ -97,7 +97,7 @@ class Hitobito_Connection_Test {
 	}
 
 	/**
-	 * Filter callback: openid-connect-generic-new-state-value.
+	 * Filter callback: hitobito-auth-new-state-value.
 	 *
 	 * @param array $state_value The state's transient payload, keyed by the state string.
 	 *
@@ -124,13 +124,13 @@ class Hitobito_Connection_Test {
 			return false;
 		}
 
-		$data = get_transient( 'openid-connect-generic-state--' . $state );
+		$data = get_transient( 'hitobito-auth-state--' . $state );
 
 		return is_array( $data ) && ! empty( $data[ $state ]['is_connection_test'] );
 	}
 
 	/**
-	 * Filter callback: openid-connect-modify-token-response-before-validation.
+	 * Filter callback: hitobito-auth-modify-token-response-before-validation.
 	 *
 	 * A real access_token here already proves the credentials were accepted, so
 	 * nothing downstream needs to run.

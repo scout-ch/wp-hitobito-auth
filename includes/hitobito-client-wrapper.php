@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * handled by filters inside upstream's create_new_user(), existing users by
  * that override.
  */
-class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
+class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
 
 	/**
 	 * Hitobito auth-flow helper.
@@ -41,14 +41,14 @@ class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
 	/**
 	 * Constructor.
 	 *
-	 * @param OpenID_Connect_Generic_Client          $client   Client instance.
-	 * @param OpenID_Connect_Generic_Option_Settings $settings Settings instance.
-	 * @param OpenID_Connect_Generic_Option_Logger   $logger   Logger instance.
+	 * @param Hitobito_Oidc_Client          $client   Client instance.
+	 * @param Hitobito_Oidc_Option_Settings $settings Settings instance.
+	 * @param Hitobito_Oidc_Option_Logger   $logger   Logger instance.
 	 */
 	public function __construct(
-		OpenID_Connect_Generic_Client $client,
-		OpenID_Connect_Generic_Option_Settings $settings,
-		OpenID_Connect_Generic_Option_Logger $logger
+		Hitobito_Oidc_Client $client,
+		Hitobito_Oidc_Option_Settings $settings,
+		Hitobito_Oidc_Option_Logger $logger
 	) {
 		parent::__construct( $client, $settings, $logger );
 		$this->auth_flow = new Hitobito_Auth_Flow( $settings, $logger );
@@ -61,16 +61,16 @@ class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
 	 * so the same hooks are re-registered here with `new static()`. Kept
 	 * identical to upstream's register() except the Hitobito section at the end.
 	 *
-	 * @param OpenID_Connect_Generic_Client          $client   Client instance.
-	 * @param OpenID_Connect_Generic_Option_Settings $settings Settings instance.
-	 * @param OpenID_Connect_Generic_Option_Logger   $logger   Logger instance.
+	 * @param Hitobito_Oidc_Client          $client   Client instance.
+	 * @param Hitobito_Oidc_Option_Settings $settings Settings instance.
+	 * @param Hitobito_Oidc_Option_Logger   $logger   Logger instance.
 	 *
 	 * @return Hitobito_Client_Wrapper
 	 */
 	public static function register(
-		OpenID_Connect_Generic_Client $client,
-		OpenID_Connect_Generic_Option_Settings $settings,
-		OpenID_Connect_Generic_Option_Logger $logger
+		Hitobito_Oidc_Client $client,
+		Hitobito_Oidc_Option_Settings $settings,
+		Hitobito_Oidc_Option_Logger $logger
 	) {
 		$client_wrapper = new static( $client, $settings, $logger );
 
@@ -81,16 +81,16 @@ class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
 			add_filter( 'logout_redirect', array( $client_wrapper, 'get_end_session_logout_redirect_url' ), 99, 3 );
 		}
 
-		add_filter( 'openid-connect-generic-alter-request', array( $client_wrapper, 'alter_request' ), 10, 2 );
+		add_filter( 'hitobito-auth-alter-request', array( $client_wrapper, 'alter_request' ), 10, 2 );
 
 		if ( is_admin() ) {
-			add_action( 'wp_ajax_openid-connect-authorize', array( $client_wrapper, 'authentication_request_callback' ) );
-			add_action( 'wp_ajax_nopriv_openid-connect-authorize', array( $client_wrapper, 'authentication_request_callback' ) );
+			add_action( 'wp_ajax_hitobito-auth-authorize', array( $client_wrapper, 'authentication_request_callback' ) );
+			add_action( 'wp_ajax_nopriv_hitobito-auth-authorize', array( $client_wrapper, 'authentication_request_callback' ) );
 		}
 
 		if ( $settings->alternate_redirect_uri ) {
-			add_rewrite_rule( '^openid-connect-authorize/?', 'index.php?openid-connect-authorize=1', 'top' );
-			add_rewrite_tag( '%openid-connect-authorize%', '1' );
+			add_rewrite_rule( '^hitobito-auth-authorize/?', 'index.php?hitobito-auth-authorize=1', 'top' );
+			add_rewrite_tag( '%hitobito-auth-authorize%', '1' );
 			add_action( 'parse_request', array( $client_wrapper, 'alternate_redirect_uri_parse_request' ) );
 		}
 
@@ -102,19 +102,19 @@ class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
 		// ── Hitobito-specific hooks: NEW-user creation ────────────────────────────
 		// Existing-user logic lives in login_user() below.
 		add_filter(
-			'openid-connect-generic-user-creation-test',
+			'hitobito-auth-user-creation-test',
 			array( $client_wrapper->auth_flow, 'filter_user_creation_test' ),
 			10, 2
 		);
 
 		add_filter(
-			'openid-connect-generic-alter-user-data',
+			'hitobito-auth-alter-user-data',
 			array( $client_wrapper->auth_flow, 'filter_alter_user_data' ),
 			10, 2
 		);
 
 		add_action(
-			'openid-connect-generic-user-create',
+			'hitobito-auth-user-create',
 			array( $client_wrapper, 'on_user_create' ),
 			10, 2
 		);
@@ -122,14 +122,14 @@ class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
 		// Pre-computes formats into the claim before upstream reads nickname_key,
 		// so composite formats like "{first_name} v/o {nickname}" do not error.
 		add_filter(
-			'openid-connect-generic-alter-user-claim',
+			'hitobito-auth-alter-user-claim',
 			array( $client_wrapper, 'filter_alter_user_claim' ),
 			10, 1
 		);
 
 		// Refreshes profile fields on every login, so local WP edits do not stick.
 		add_action(
-			'openid-connect-generic-update-user-using-current-claim',
+			'hitobito-auth-update-user-using-current-claim',
 			array( $client_wrapper->auth_flow, 'action_update_user_fields' ),
 			10, 2
 		);
@@ -212,7 +212,7 @@ class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
 	}
 
 	/**
-	 * Filter callback: openid-connect-generic-alter-user-claim.
+	 * Filter callback: hitobito-auth-alter-user-claim.
 	 *
 	 * Pre-populates the nickname before upstream's create_new_user() reads it,
 	 * which would otherwise fail composite formats with "no-nickname".
@@ -240,7 +240,7 @@ class Hitobito_Client_Wrapper extends OpenID_Connect_Generic_Client_Wrapper {
 	}
 
 	/**
-	 * Fired by openid-connect-generic-user-create after a new user is inserted.
+	 * Fired by hitobito-auth-user-create after a new user is inserted.
 	 *
 	 * Stores the subject ID as meta and marks the user so login_user() skips the
 	 * existing-user flow.

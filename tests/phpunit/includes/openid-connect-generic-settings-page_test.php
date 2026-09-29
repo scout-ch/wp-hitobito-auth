@@ -1,14 +1,14 @@
 <?php
 /**
- * Class OpenID_Connect_Generic_Settings_Page_Test
+ * Class Hitobito_Oidc_Settings_Page_Test
  *
- * @package   OpenID_Connect_Generic
+ * @package   Hitobito_Oidc
  */
 
 /**
  * Plugin admin settings page class test case.
  */
-class OpenID_Connect_Generic_Settings_Page_Test extends WP_UnitTestCase {
+class Hitobito_Oidc_Settings_Page_Test extends WP_UnitTestCase {
 
 	/**
 	 * Test case setup method.
@@ -242,9 +242,9 @@ class OpenID_Connect_Generic_Settings_Page_Test extends WP_UnitTestCase {
 	 * @group DiscoveryTests
 	 */
 	public function test_populate_settings_from_discovery() {
-		$settings = new OpenID_Connect_Generic_Option_Settings( array() );
-		$logger = $this->createMock( OpenID_Connect_Generic_Option_Logger::class );
-		$settings_page = new OpenID_Connect_Generic_Settings_Page( $settings, $logger );
+		$settings = new Hitobito_Oidc_Option_Settings( array() );
+		$logger = $this->createMock( Hitobito_Oidc_Option_Logger::class );
+		$settings_page = new Hitobito_Oidc_Settings_Page( $settings, $logger );
 
 		$discovery = array(
 			'authorization_endpoint' => 'https://example.com/auth',
@@ -282,9 +282,9 @@ class OpenID_Connect_Generic_Settings_Page_Test extends WP_UnitTestCase {
 	 * @group DiscoveryTests
 	 */
 	public function test_populate_settings_from_discovery_partial() {
-		$settings = new OpenID_Connect_Generic_Option_Settings( array() );
-		$logger = $this->createMock( OpenID_Connect_Generic_Option_Logger::class );
-		$settings_page = new OpenID_Connect_Generic_Settings_Page( $settings, $logger );
+		$settings = new Hitobito_Oidc_Option_Settings( array() );
+		$logger = $this->createMock( Hitobito_Oidc_Option_Logger::class );
+		$settings_page = new Hitobito_Oidc_Settings_Page( $settings, $logger );
 
 		$discovery = array(
 			'authorization_endpoint' => 'https://example.com/auth',
@@ -331,12 +331,12 @@ class OpenID_Connect_Generic_Settings_Page_Test extends WP_UnitTestCase {
 	/**
 	 * Helper to create settings page instance.
 	 *
-	 * @return OpenID_Connect_Generic_Settings_Page
+	 * @return Hitobito_Oidc_Settings_Page
 	 */
 	private function create_settings_page() {
-		$settings = new OpenID_Connect_Generic_Option_Settings( array() );
-		$logger = $this->createMock( OpenID_Connect_Generic_Option_Logger::class );
-		return new OpenID_Connect_Generic_Settings_Page( $settings, $logger );
+		$settings = new Hitobito_Oidc_Option_Settings( array() );
+		$logger = $this->createMock( Hitobito_Oidc_Option_Logger::class );
+		return new Hitobito_Oidc_Settings_Page( $settings, $logger );
 	}
 
 }

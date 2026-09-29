@@ -124,7 +124,7 @@ class Hitobito_Auth_Flow {
 	 * Meta key for the Hitobito subject id. Same key as upstream, so there is
 	 * one meta row per user rather than two holding the same value.
 	 */
-	const META_HITOBITO_ID = 'openid-connect-generic-subject-identity';
+	const META_HITOBITO_ID = 'hitobito-auth-subject-identity';
 
 	/**
 	 * Flag representing "no role" in mapping definitions.
@@ -132,12 +132,12 @@ class Hitobito_Auth_Flow {
 	const ROLE_NONE = 'none';
 
 	/**
-	 * @var OpenID_Connect_Generic_Option_Settings
+	 * @var Hitobito_Oidc_Option_Settings
 	 */
 	protected $settings;
 
 	/**
-	 * @var OpenID_Connect_Generic_Option_Logger
+	 * @var Hitobito_Oidc_Option_Logger
 	 */
 	protected $logger;
 
@@ -151,7 +151,7 @@ class Hitobito_Auth_Flow {
 	/**
 	 * Hitobito_Auth_Flow constructor.
 	 */
-	public function __construct( OpenID_Connect_Generic_Option_Settings $settings, OpenID_Connect_Generic_Option_Logger $logger ) {
+	public function __construct( Hitobito_Oidc_Option_Settings $settings, Hitobito_Oidc_Option_Logger $logger ) {
 		$this->settings = $settings;
 		$this->logger   = $logger;
 	}
@@ -539,7 +539,7 @@ class Hitobito_Auth_Flow {
 	// ── Hook callbacks, registered by Hitobito_Client_Wrapper::register() ─────
 
 	/**
-	 * Filter callback: openid-connect-generic-user-creation-test.
+	 * Filter callback: hitobito-auth-user-creation-test.
 	 *
 	 * Blocks new-user creation when no valid Hitobito mapping exists or the
 	 * account is explicitly excluded.  Returning a WP_Error causes the upstream
@@ -580,7 +580,7 @@ class Hitobito_Auth_Flow {
 	}
 
 	/**
-	 * Filter callback: openid-connect-generic-alter-user-data.
+	 * Filter callback: hitobito-auth-alter-user-data.
 	 *
 	 * Only fires for NEW users inside create_new_user().
 	 * Applies role + all user-field format strings to the data passed to wp_insert_user().
@@ -710,7 +710,7 @@ class Hitobito_Auth_Flow {
 	}
 
 	/**
-	 * Action callback: openid-connect-generic-update-user-using-current-claim.
+	 * Action callback: hitobito-auth-update-user-using-current-claim.
 	 *
 	 * Fires on every login. Updates configured profile fields from the claim, so
 	 * the profile always reflects Hitobito rather than local edits. user_login

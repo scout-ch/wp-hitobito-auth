@@ -2,7 +2,7 @@
 /**
  * Plugin OIDC/oAuth client class.
  *
- * @package   OpenID_Connect_Generic
+ * @package   Hitobito_Oidc
  * @category  Authentication
  * @author    Jonathan Daggerhart <jonathan@daggerhart.com>
  * @copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
@@ -10,19 +10,19 @@
  */
 
 /**
- * OpenID_Connect_Generic_Client class.
+ * Hitobito_Oidc_Client class.
  *
  * Plugin OIDC/oAuth client class.
  *
- * @package  OpenID_Connect_Generic
+ * @package  Hitobito_Oidc
  * @category Authentication
  */
-class OpenID_Connect_Generic_Client {
+class Hitobito_Oidc_Client {
 
 	/**
 	 * The OIDC/oAuth client ID.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::client_id
+	 * @see Hitobito_Oidc_Option_Settings::client_id
 	 *
 	 * @var string
 	 */
@@ -31,7 +31,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The OIDC/oAuth client secret.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::client_secret
+	 * @see Hitobito_Oidc_Option_Settings::client_secret
 	 *
 	 * @var string
 	 */
@@ -40,7 +40,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The OIDC/oAuth scopes.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::scope
+	 * @see Hitobito_Oidc_Option_Settings::scope
 	 *
 	 * @var string
 	 */
@@ -49,7 +49,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The OIDC/oAuth authorization endpoint URL.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::endpoint_login
+	 * @see Hitobito_Oidc_Option_Settings::endpoint_login
 	 *
 	 * @var string
 	 */
@@ -58,7 +58,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The OIDC/oAuth User Information endpoint URL.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::endpoint_userinfo
+	 * @see Hitobito_Oidc_Option_Settings::endpoint_userinfo
 	 *
 	 * @var string
 	 */
@@ -67,7 +67,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The OIDC/oAuth token validation endpoint URL.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::endpoint_token
+	 * @see Hitobito_Oidc_Option_Settings::endpoint_token
 	 *
 	 * @var string
 	 */
@@ -76,7 +76,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The login flow "ajax" endpoint URI.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::redirect_uri
+	 * @see Hitobito_Oidc_Option_Settings::redirect_uri
 	 *
 	 * @var string
 	 */
@@ -85,7 +85,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The specifically requested authentication contract at the IDP
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::acr_values
+	 * @see Hitobito_Oidc_Option_Settings::acr_values
 	 *
 	 * @var string
 	 */
@@ -94,7 +94,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The JWKS endpoint URL for JWT signature verification.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::endpoint_jwks
+	 * @see Hitobito_Oidc_Option_Settings::endpoint_jwks
 	 *
 	 * @var string
 	 */
@@ -103,7 +103,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The issuer URL for JWT validation.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::issuer
+	 * @see Hitobito_Oidc_Option_Settings::issuer
 	 *
 	 * @var string
 	 */
@@ -112,7 +112,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The JWKS cache TTL in seconds.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::jwks_cache_ttl
+	 * @see Hitobito_Oidc_Option_Settings::jwks_cache_ttl
 	 *
 	 * @var int
 	 */
@@ -121,7 +121,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The state time limit. States are only valid for 3 minutes.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::state_time_limit
+	 * @see Hitobito_Oidc_Option_Settings::state_time_limit
 	 *
 	 * @var int
 	 */
@@ -130,7 +130,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * Allow HTTP requests to internal/private network endpoints.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::allow_internal_idp
+	 * @see Hitobito_Oidc_Option_Settings::allow_internal_idp
 	 *
 	 * @var bool
 	 */
@@ -139,27 +139,27 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The logger object instance.
 	 *
-	 * @var OpenID_Connect_Generic_Option_Logger
+	 * @var Hitobito_Oidc_Option_Logger
 	 */
 	private $logger;
 
 	/**
 	 * Client constructor.
 	 *
-	 * @param string                               $client_id          @see OpenID_Connect_Generic_Option_Settings::client_id for description.
-	 * @param string                               $client_secret      @see OpenID_Connect_Generic_Option_Settings::client_secret for description.
-	 * @param string                               $scope              @see OpenID_Connect_Generic_Option_Settings::scope for description.
-	 * @param string                               $endpoint_login     @see OpenID_Connect_Generic_Option_Settings::endpoint_login for description.
-	 * @param string                               $endpoint_userinfo  @see OpenID_Connect_Generic_Option_Settings::endpoint_userinfo for description.
-	 * @param string                               $endpoint_token     @see OpenID_Connect_Generic_Option_Settings::endpoint_token for description.
-	 * @param string                               $redirect_uri       @see OpenID_Connect_Generic_Option_Settings::redirect_uri for description.
-	 * @param string                               $acr_values         @see OpenID_Connect_Generic_Option_Settings::acr_values for description.
-	 * @param string                               $endpoint_jwks      @see OpenID_Connect_Generic_Option_Settings::endpoint_jwks for description.
-	 * @param string                               $issuer             @see OpenID_Connect_Generic_Option_Settings::issuer for description.
-	 * @param int                                  $jwks_cache_ttl     @see OpenID_Connect_Generic_Option_Settings::jwks_cache_ttl for description.
-	 * @param int                                  $state_time_limit   @see OpenID_Connect_Generic_Option_Settings::state_time_limit for description.
-	 * @param bool                                 $allow_internal_idp @see OpenID_Connect_Generic_Option_Settings::allow_internal_idp for description.
-	 * @param OpenID_Connect_Generic_Option_Logger $logger             The plugin logging object instance.
+	 * @param string                               $client_id          @see Hitobito_Oidc_Option_Settings::client_id for description.
+	 * @param string                               $client_secret      @see Hitobito_Oidc_Option_Settings::client_secret for description.
+	 * @param string                               $scope              @see Hitobito_Oidc_Option_Settings::scope for description.
+	 * @param string                               $endpoint_login     @see Hitobito_Oidc_Option_Settings::endpoint_login for description.
+	 * @param string                               $endpoint_userinfo  @see Hitobito_Oidc_Option_Settings::endpoint_userinfo for description.
+	 * @param string                               $endpoint_token     @see Hitobito_Oidc_Option_Settings::endpoint_token for description.
+	 * @param string                               $redirect_uri       @see Hitobito_Oidc_Option_Settings::redirect_uri for description.
+	 * @param string                               $acr_values         @see Hitobito_Oidc_Option_Settings::acr_values for description.
+	 * @param string                               $endpoint_jwks      @see Hitobito_Oidc_Option_Settings::endpoint_jwks for description.
+	 * @param string                               $issuer             @see Hitobito_Oidc_Option_Settings::issuer for description.
+	 * @param int                                  $jwks_cache_ttl     @see Hitobito_Oidc_Option_Settings::jwks_cache_ttl for description.
+	 * @param int                                  $state_time_limit   @see Hitobito_Oidc_Option_Settings::state_time_limit for description.
+	 * @param bool                                 $allow_internal_idp @see Hitobito_Oidc_Option_Settings::allow_internal_idp for description.
+	 * @param Hitobito_Oidc_Option_Logger $logger             The plugin logging object instance.
 	 */
 	public function __construct( $client_id, $client_secret, $scope, $endpoint_login, $endpoint_userinfo, $endpoint_token, $redirect_uri, $acr_values, $endpoint_jwks, $issuer, $jwks_cache_ttl, $state_time_limit, $allow_internal_idp, $logger ) {
 		$this->client_id = $client_id;
@@ -266,7 +266,7 @@ class OpenID_Connect_Generic_Client {
 
 		// Check the client request state.
 		if ( ! isset( $request['state'] ) ) {
-			do_action( 'openid-connect-generic-no-state-provided' );
+			do_action( 'hitobito-auth-no-state-provided' );
 			return new WP_Error( 'missing-state', __( 'Missing state.', 'wordpress-hitobito-login' ), $request );
 		}
 
@@ -322,7 +322,7 @@ class OpenID_Connect_Generic_Client {
 		}
 
 		// Allow modifications to the request.
-		$request = apply_filters( 'openid-connect-generic-alter-request', $request, 'get-authentication-token' );
+		$request = apply_filters( 'hitobito-auth-alter-request', $request, 'get-authentication-token' );
 
 		// Call the server and ask for a token.
 		$start_time = microtime( true );
@@ -355,7 +355,7 @@ class OpenID_Connect_Generic_Client {
 		);
 
 		// Allow modifications to the request.
-		$request = apply_filters( 'openid-connect-generic-alter-request', $request, 'refresh-token' );
+		$request = apply_filters( 'hitobito-auth-alter-request', $request, 'refresh-token' );
 
 		// Call the server and ask for new tokens.
 		$start_time = microtime( true );
@@ -411,7 +411,7 @@ class OpenID_Connect_Generic_Client {
 	 */
 	public function request_userinfo( $access_token ) {
 		// Allow modifications to the request.
-		$request = apply_filters( 'openid-connect-generic-alter-request', array(), 'get-userinfo' );
+		$request = apply_filters( 'hitobito-auth-alter-request', array(), 'get-userinfo' );
 
 		/*
 		 * Section 5.3.1 of the spec recommends sending the access token using the authorization header
@@ -471,9 +471,9 @@ class OpenID_Connect_Generic_Client {
 		);
 
 		// Allow storing more data with the state. Eg. to identify user relationships.
-		$state_value = apply_filters( 'openid-connect-generic-new-state-value', $state_value, $this );
+		$state_value = apply_filters( 'hitobito-auth-new-state-value', $state_value, $this );
 
-		set_transient( 'openid-connect-generic-state--' . $state, $state_value, $this->state_time_limit );
+		set_transient( 'hitobito-auth-state--' . $state, $state_value, $this->state_time_limit );
 
 		return $state;
 	}
@@ -489,15 +489,15 @@ class OpenID_Connect_Generic_Client {
 
 		$state_found = true;
 
-		if ( ! get_option( '_transient_openid-connect-generic-state--' . $state ) ) {
-			do_action( 'openid-connect-generic-state-not-found', $state );
+		if ( ! get_option( '_transient_hitobito-auth-state--' . $state ) ) {
+			do_action( 'hitobito-auth-state-not-found', $state );
 			$state_found = false;
 		}
 
-		$valid = get_transient( 'openid-connect-generic-state--' . $state );
+		$valid = get_transient( 'hitobito-auth-state--' . $state );
 
 		if ( ! $valid && $state_found ) {
-			do_action( 'openid-connect-generic-state-expired', $state );
+			do_action( 'hitobito-auth-state-expired', $state );
 		}
 
 		return boolval( $valid );
@@ -560,7 +560,7 @@ class OpenID_Connect_Generic_Client {
 				: $this->get_issuer_from_endpoint( $this->endpoint_login );
 
 			// Use JWT validator for secure signature verification.
-			$jwt_validator = new OpenID_Connect_Generic_JWT_Validator(
+			$jwt_validator = new Hitobito_Oidc_JWT_Validator(
 				$this->endpoint_jwks,
 				$this->client_id,
 				$issuer,
@@ -700,7 +700,7 @@ class OpenID_Connect_Generic_Client {
 			if ( rtrim( $id_token_claim['iss'], '/' ) !== rtrim( $expected_issuer, '/' ) ) {
 				$this->logger->log(
 					sprintf(
-						'Issuer mismatch - Expected: "%s", Received: "%s". Configure the correct issuer in Settings > OpenID Connect Client > Issuer field, or via the OIDC_ISSUER constant.',
+						'Issuer mismatch - Expected: "%s", Received: "%s". Configure the correct issuer in Settings > OpenID Connect Client > Issuer field, or via the HITOBITO_AUTH_ISSUER constant.',
 						$expected_issuer,
 						$id_token_claim['iss']
 					),
@@ -777,7 +777,7 @@ class OpenID_Connect_Generic_Client {
 		}
 
 		// Allow for other plugins to alter the login success.
-		$login_user = apply_filters( 'openid-connect-generic-user-login-test', true, $user_claim );
+		$login_user = apply_filters( 'hitobito-auth-user-login-test', true, $user_claim );
 
 		if ( ! $login_user ) {
 			return new WP_Error( 'unauthorized', __( 'Unauthorized access.', 'wordpress-hitobito-login' ), $login_user );

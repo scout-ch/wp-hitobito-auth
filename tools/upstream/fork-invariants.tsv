@@ -49,7 +49,7 @@ includes/openid-connect-generic-option-logger.php	private function save_logs(	pr
 includes/openid-connect-generic-settings-page.php	private $settings;	protected $settings;
 includes/openid-connect-generic-settings-page.php	private $logger;	protected $logger;
 includes/openid-connect-generic-settings-page.php	private $settings_fields = array();	protected $settings_fields = array();
-includes/openid-connect-generic-settings-page.php	private $options_page_name = 'openid-connect-generic-settings';	protected $options_page_name = 'openid-connect-generic-settings';
+includes/openid-connect-generic-settings-page.php	private $options_page_name = 'openid-connect-generic-settings';	protected $options_page_name = 'hitobito-auth-settings';
 includes/openid-connect-generic-settings-page.php	private $settings_field_group;	protected $settings_field_group;
 includes/openid-connect-generic-settings-page.php	private function get_settings_fields(	protected function get_settings_fields(
 includes/openid-connect-generic-settings-page.php	new self( $settings, $logger )	new static( $settings, $logger )

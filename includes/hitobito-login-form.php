@@ -17,16 +17,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Hitobito_Login_Form class.
  */
-class Hitobito_Login_Form extends OpenID_Connect_Generic_Login_Form {
+class Hitobito_Login_Form extends Hitobito_Oidc_Login_Form {
 
 	/**
 	 * Register the login form with WordPress.
 	 *
 	 * Uses `new static()` so the subclass is instantiated, not the parent.
 	 *
-	 * @param OpenID_Connect_Generic_Option_Settings $settings       Plugin settings.
-	 * @param OpenID_Connect_Generic_Client_Wrapper  $client_wrapper Plugin client wrapper.
-	 * @param OpenID_Connect_Generic_Client          $client         Plugin client.
+	 * @param Hitobito_Oidc_Option_Settings $settings       Plugin settings.
+	 * @param Hitobito_Oidc_Client_Wrapper  $client_wrapper Plugin client wrapper.
+	 * @param Hitobito_Oidc_Client          $client         Plugin client.
 	 *
 	 * @return void
 	 */
@@ -34,7 +34,7 @@ class Hitobito_Login_Form extends OpenID_Connect_Generic_Login_Form {
 		$login_form = new static( $settings, $client_wrapper, $client );
 
 		add_filter( 'login_message', array( $login_form, 'handle_login_page' ), 99 );
-		add_shortcode( 'openid_connect_generic_login_button', array( $login_form, 'make_login_button' ) );
+		add_shortcode( 'hitobito_login_button', array( $login_form, 'make_login_button' ) );
 
 		$login_form->handle_redirect_login_type_auto();
 	}

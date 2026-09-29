@@ -112,3 +112,5 @@ grumphp.yml
 # Must not match tools/upstream/, which holds the sync tooling.
 /upstream/
 /docs/
+# Pristine upstream copy extracted by `upstream.sh verify` (coexistence check).
+/tools/upstream/.pristine/

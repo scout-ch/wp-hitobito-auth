@@ -44,24 +44,32 @@ bash tools/upstream/upstream.sh preview 3.12.0
 bash tools/upstream/upstream.sh merge 3.12.0
 ```
 
-`merge` handles two things on its own:
+`merge` handles these on its own:
 
 - **Files this fork had deleted that upstream changed** (its GitHub workflows,
   PHPUnit suite, Gruntfile, lint configs) are restored from upstream rather than
   re-deleted on every release. They do not affect development here, and keeping
   them means these never show up as conflicts again.
-- **Fork invariants** (see below) are re-applied and verified before the merge
-  is committed.
+- **Conflicts that are only renames.** When upstream edits a line this fork
+  renamed (see [Running next to OpenID Connect Generic](#running-next-to-openid-connect-generic)),
+  git reports a conflict although the difference is mechanical. `merge`
+  re-merges those files with upstream's side normalized first, and resolves
+  them automatically. Only genuine conflicts are left for you.
+- **Fork invariants and renames** (see below) are re-applied and verified
+  before the merge is committed.
 
 If there are conflicts the script stops and lists them. Resolve by hand, using
 the reference copies it prints, then:
 
 ```bash
-bash tools/upstream/upstream.sh patch     # re-apply private -> protected
+bash tools/upstream/upstream.sh patch     # re-apply private -> protected, and the renames
 bash tools/upstream/upstream.sh doctor    # verify nothing regressed
 echo 3.12.0 > tools/upstream/UPSTREAM_VERSION
 git add -A && git commit
 ```
+
+When resolving by hand, a conflict on a line that only differs by names is
+resolved by taking **upstream's** line: `patch` renames it afterwards.
 
 Finally, share the vendor branch so every clone computes the same merge base:
 
@@ -162,6 +170,51 @@ Two `new self()` calls are deliberately **not** listed —
 `OpenID_Connect_Generic_Login_Form::register()`. Those are worked around by
 overriding `register()` in the Hitobito subclass instead of editing upstream.
 
+## Running next to OpenID Connect Generic
+
+A site may run this plugin **and** the real OpenID Connect Generic plugin, for
+example Hitobito for members and Entra ID for staff. The bundled upstream code
+would otherwise share every global name with that install:
+
+| shared name | what went wrong |
+| --- | --- |
+| classes `OpenID_Connect_Generic*`, functions `oidcg_*` | PHP fatal: *Cannot declare class* |
+| Composer autoloader class | PHP fatal: this fork's `vendor/` came from upstream's, same suffix |
+| hooks `openid-connect-generic-*` | Hitobito role mapping ran on the other plugin's logins |
+| user meta `…-subject-identity` | each plugin overwrote the other's user links |
+| session key `…-refresh`, meta `…-last-token-response` | each refreshed the other's tokens at the wrong IdP, then logged the user out |
+| `?action=openid-connect-authorize` | one plugin answered the other's login callback |
+| shortcodes, settings page slug, cron event, options, `OIDC_*` constants | whichever registered last won |
+
+So every upstream name is renamed. The list lives in
+[`tools/upstream/fork-renames.tsv`](tools/upstream/fork-renames.tsv) and is
+applied like the invariants, only to every upstream-derived file at once
+(`openid-connect-generic.php`, `includes/openid-connect-generic-*.php`,
+`includes/functions.php`, upstream's tests, `phpstan.neon.dist`, `HOWTO.md`).
+Filenames stay upstream's, so merges still line up file for file;
+`Hitobito_Plugin::hitobito_autoload()` maps `Hitobito_Oidc_*` classes back to
+them. The Composer autoloader gets its own name through
+`config.autoloader-suffix` in `composer.json`.
+
+- `patch` applies the renames (after the invariants), and running it twice
+  changes nothing.
+- `doctor` fails when an upstream name is back in any upstream-derived file,
+  and when a row in `fork-renames.tsv` would make `patch` rewrite its own output.
+- `verify` step 5 loads a pristine upstream release and this fork into one PHP
+  process, the way WordPress does, and fails on any shared class, function, or
+  upstream name in this fork's code (the Hitobito classes included).
+
+**New upstream name?** If a release introduces a name under a new prefix,
+`verify` step 5 names it. Add a row to `fork-renames.tsv`, run `patch`.
+
+**No migration from 0.2.0.** The pre-release had no installs to carry over, so
+a 0.2.0 site starts fresh: settings, user links and logs under the old names
+are not read, and the redirect URI must be re-registered with Hitobito (the
+settings page shows it). 0.2.0 kept its settings in upstream's own row,
+`openid_connect_generic_settings` - `Hitobito_Option_Settings::OPTION_NAME`
+never took effect, because upstream reads `self::OPTION_NAME`. They now live
+in `hitobito_auth_settings`.
+
 ## What `doctor` cannot catch — run `verify`
 
 Invariants are textual, and text stayed green through three separate fatals
@@ -177,7 +230,7 @@ its own compatibility checks. No database, no WordPress, no dev dependencies —
 it uses a local `php` if there is one, otherwise a throwaway Docker container.
 `merge` runs it automatically after committing.
 
-It checks four things:
+It checks five things:
 
 1. **Syntax** of every plugin file. Catches a method declared twice, which is
    what happens when the fork cherry-picked something upstream later shipped
@@ -192,7 +245,10 @@ It checks four things:
 4. **Runtime dependencies**: if `composer.json` requires anything beyond `php`,
    assert something loads `vendor/autoload.php`, that it exists, and that the
    class actually resolves. A package can sit in `vendor/` and still not be in
-   the autoload map — that exact state broke every login after 3.11.3.
+   the autoload map — that exact state broke every login after 3.11.3. Also
+   that `vendor/autoload.php` uses the fork's own `autoloader-suffix`.
+5. **Coexistence** with a real OpenID Connect Generic install, see
+   [above](#running-next-to-openid-connect-generic).
 
 ### What even `verify` cannot catch
 

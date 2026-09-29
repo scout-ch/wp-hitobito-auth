@@ -2,7 +2,7 @@
 /**
  * JWT validation and verification class.
  *
- * @package   OpenID_Connect_Generic
+ * @package   Hitobito_Oidc
  * @category  Authentication
  * @author    Jonathan Daggerhart <jonathan@daggerhart.com>
  * @copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
@@ -14,14 +14,14 @@ use Firebase\JWT\JWK;
 use Firebase\JWT\Key;
 
 /**
- * OpenID_Connect_Generic_JWT_Validator class.
+ * Hitobito_Oidc_JWT_Validator class.
  *
  * Handles JWT signature verification and claim validation using JWKS.
  *
- * @package  OpenID_Connect_Generic
+ * @package  Hitobito_Oidc
  * @category Authentication
  */
-class OpenID_Connect_Generic_JWT_Validator {
+class Hitobito_Oidc_JWT_Validator {
 
 	/**
 	 * The JWKS endpoint URL.
@@ -61,7 +61,7 @@ class OpenID_Connect_Generic_JWT_Validator {
 	/**
 	 * Logger instance.
 	 *
-	 * @var OpenID_Connect_Generic_Option_Logger
+	 * @var Hitobito_Oidc_Option_Logger
 	 */
 	private $logger;
 
@@ -73,7 +73,7 @@ class OpenID_Connect_Generic_JWT_Validator {
 	 * @param string                               $issuer             The expected issuer.
 	 * @param int                                  $cache_ttl          JWKS cache TTL in seconds.
 	 * @param bool                                 $allow_internal_idp Allow internal/private network endpoints.
-	 * @param OpenID_Connect_Generic_Option_Logger $logger             Logger instance.
+	 * @param Hitobito_Oidc_Option_Logger $logger             Logger instance.
 	 */
 	public function __construct( $jwks_uri, $client_id, $issuer, $cache_ttl, $allow_internal_idp, $logger ) {
 		$this->jwks_uri           = $jwks_uri;
@@ -110,7 +110,7 @@ class OpenID_Connect_Generic_JWT_Validator {
 	 */
 	private function fetch_jwks() {
 		// Check cache first.
-		$cache_key = 'openid_connect_jwks_' . md5( $this->jwks_uri );
+		$cache_key = 'hitobito_auth_jwks_' . md5( $this->jwks_uri );
 		$cached_jwks = get_transient( $cache_key );
 
 		if ( false !== $cached_jwks ) {
@@ -230,7 +230,7 @@ class OpenID_Connect_Generic_JWT_Validator {
 			if ( rtrim( $decoded_jwt->iss, '/' ) !== rtrim( $this->issuer, '/' ) ) {
 				$this->logger->log(
 					sprintf(
-						'Issuer mismatch - Expected: "%s", Received: "%s". Configure the correct issuer in Settings > OpenID Connect Client > Issuer field, or via the OIDC_ISSUER constant.',
+						'Issuer mismatch - Expected: "%s", Received: "%s". Configure the correct issuer in Settings > OpenID Connect Client > Issuer field, or via the HITOBITO_AUTH_ISSUER constant.',
 						$this->issuer,
 						$decoded_jwt->iss
 					),

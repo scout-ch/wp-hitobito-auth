@@ -1,33 +1,33 @@
 <?php
 /**
- * Test the OpenID_Connect_Generic_JWT_Validator class.
+ * Test the Hitobito_Oidc_JWT_Validator class.
  *
- * @package OpenID_Connect_Generic
+ * @package Hitobito_Oidc
  */
 
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 
 /**
- * Class OpenID_Connect_Generic_JWT_Validator_Test
+ * Class Hitobito_Oidc_JWT_Validator_Test
  *
  * Tests for the JWT validation functionality, particularly for compatibility
  * with identity providers like Microsoft Entra ID that don't include "alg"
  * in their JWKS responses.
  */
-class OpenID_Connect_Generic_JWT_Validator_Test extends WP_UnitTestCase {
+class Hitobito_Oidc_JWT_Validator_Test extends WP_UnitTestCase {
 
 	/**
 	 * The JWT validator instance.
 	 *
-	 * @var OpenID_Connect_Generic_JWT_Validator
+	 * @var Hitobito_Oidc_JWT_Validator
 	 */
 	private $validator;
 
 	/**
 	 * Mock logger instance.
 	 *
-	 * @var OpenID_Connect_Generic_Option_Logger
+	 * @var Hitobito_Oidc_Option_Logger
 	 */
 	private $logger;
 
@@ -65,7 +65,7 @@ class OpenID_Connect_Generic_JWT_Validator_Test extends WP_UnitTestCase {
 		$this->public_key = openssl_pkey_get_public( $public_key_details['key'] );
 
 		// Create a mock logger.
-		$this->logger = $this->getMockBuilder( OpenID_Connect_Generic_Option_Logger::class )
+		$this->logger = $this->getMockBuilder( Hitobito_Oidc_Option_Logger::class )
 			->disableOriginalConstructor()
 			->getMock();
 	}
@@ -78,8 +78,8 @@ class OpenID_Connect_Generic_JWT_Validator_Test extends WP_UnitTestCase {
 
 		// Clean up transients that might have been set.
 		global $wpdb;
-		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_openid_connect_jwks_%'" );
-		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_timeout_openid_connect_jwks_%'" );
+		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_hitobito_auth_jwks_%'" );
+		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_timeout_hitobito_auth_jwks_%'" );
 	}
 
 	/**
@@ -129,14 +129,14 @@ class OpenID_Connect_Generic_JWT_Validator_Test extends WP_UnitTestCase {
 	 * @param array  $jwks The JWKS to return.
 	 * @param string $jwks_uri The JWKS URI.
 	 *
-	 * @return OpenID_Connect_Generic_JWT_Validator
+	 * @return Hitobito_Oidc_JWT_Validator
 	 */
 	private function create_validator_with_mocked_jwks( $jwks, $jwks_uri = 'https://example.com/jwks' ) {
 		// Mock the JWKS fetch by setting a transient.
-		$cache_key = 'openid_connect_jwks_' . md5( $jwks_uri );
+		$cache_key = 'hitobito_auth_jwks_' . md5( $jwks_uri );
 		set_transient( $cache_key, $jwks, 3600 );
 
-		return new OpenID_Connect_Generic_JWT_Validator(
+		return new Hitobito_Oidc_JWT_Validator(
 			$jwks_uri,
 			'test-client-id',
 			'https://example.com',

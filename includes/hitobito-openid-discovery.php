@@ -115,7 +115,7 @@ class Hitobito_OpenID_Discovery {
 
 		// Same SSRF guard as the login flow: wp_safe_remote_get() blocks private
 		// network addresses unless the admin opted into an internal IdP.
-		$options            = (array) get_option( OpenID_Connect_Generic_Option_Settings::OPTION_NAME, array() );
+		$options            = (array) get_option( Hitobito_Oidc_Option_Settings::OPTION_NAME, array() );
 		$allow_internal_idp = ! empty( $options['allow_internal_idp'] );
 		$request_args       = array(
 			'timeout'   => 10,

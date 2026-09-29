@@ -24,7 +24,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *                       suppressed.
  *   LEVEL_VERBOSE (2) — everything, including full request/response strings.
  */
-class Hitobito_Option_Logger extends OpenID_Connect_Generic_Option_Logger {
+class Hitobito_Option_Logger extends Hitobito_Oidc_Option_Logger {
 
 	const LEVEL_OFF     = 0;
 	const LEVEL_BASIC   = 1;

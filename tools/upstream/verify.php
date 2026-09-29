@@ -68,6 +68,101 @@ if ( ! function_exists( 'esc_html__' ) ) {
 	function esc_html__( $text, $domain = null ) {
 		return $text; }
 }
+// Upstream's bootstrap() runs at include time and reads its settings.
+if ( ! function_exists( 'get_option' ) ) {
+	function get_option( $name, $default = false ) {
+		return $default; }
+}
+if ( ! function_exists( 'apply_filters' ) ) {
+	function apply_filters( $hook, $value ) {
+		return $value; }
+}
+
+// ── Coexistence mode: run by `upstream.sh verify` as its own PHP process ────
+// Loads a pristine upstream release first - WordPress sorts it before this
+// plugin's folder - then every class and function of this fork, the way a
+// site running both plugins does. A shared class or function name is a PHP
+// fatal here, exactly as it would be on that site.
+if ( isset( $argv[1] ) && '--coexist' === $argv[1] ) {
+	// Absolute before the chdir() below makes a relative path mean something else.
+	$pristine = isset( $argv[2] ) ? (string) realpath( $argv[2] ) : '';
+	if ( '' === $pristine || ! is_file( $pristine . '/openid-connect-generic.php' ) ) {
+		echo "verify: FAIL  --coexist needs the path of a pristine upstream checkout\n";
+		exit( 1 );
+	}
+
+	// Both main files end in `require_once 'includes/functions.php'`, which PHP
+	// resolves against the working directory before the file's own directory.
+	// WordPress never runs from a plugin directory, so neither may this.
+	chdir( sys_get_temp_dir() );
+
+	// Upstream registers its (stand-in) autoloader from its own bootstrap. This
+	// fork registers its autoloaders on plugins_loaded, which never fires here,
+	// so that is done by hand - it also exercises the Hitobito_Oidc_* mapping.
+	require_once $pristine . '/openid-connect-generic.php';
+	require_once $root . '/openid-connect-generic.php';
+	require_once $root . '/vendor/autoload.php';
+	spl_autoload_register( array( 'Hitobito_Plugin', 'hitobito_autoload' ) );
+
+	// Then every file, so nothing escapes because no code path reached it yet.
+	foreach ( array( $pristine, $root ) as $dir ) {
+		foreach ( glob( $dir . '/includes/*.php' ) as $f ) {
+			require_once $f;
+		}
+	}
+
+	// Fatals ended the process above. What is left are names both plugins use
+	// without PHP noticing: hooks, options, meta keys, shortcodes, AJAX actions.
+	// Collect every string literal upstream uses under its own prefixes...
+	$is_upstream_name = function ( $s ) {
+		return (bool) preg_match( '/openid[-_]connect|^OIDC_|^oidcg_|^OpenID_Connect_Generic/', $s );
+	};
+	$literals = function ( $file ) {
+		$out = array();
+		foreach ( token_get_all( file_get_contents( $file ) ) as $t ) {
+			if ( is_array( $t ) && T_CONSTANT_ENCAPSED_STRING === $t[0] ) {
+				$out[] = array( substr( $t[1], 1, -1 ), $t[2] );
+			}
+		}
+		return $out;
+	};
+	$upstream_names = array();
+	foreach ( array_merge( array( $pristine . '/openid-connect-generic.php' ), glob( $pristine . '/includes/*.php' ) ) as $f ) {
+		foreach ( $literals( $f ) as $lit ) {
+			if ( $is_upstream_name( $lit[0] ) ) {
+				$upstream_names[ $lit[0] ] = true;
+			}
+		}
+	}
+
+	// ...and fail on any of them in this fork's shipped code. A deliberate use
+	// of an old name goes in here as 'includes/file.php' => array( 'name' ),
+	// or '*' for the whole file, with a comment saying why.
+	$allowed = array();
+	$shared  = array();
+	foreach ( array_merge( array( $root . '/openid-connect-generic.php' ), glob( $root . '/includes/*.php' ) ) as $f ) {
+		$rel = substr( $f, strlen( $root ) + 1 );
+		foreach ( $literals( $f ) as $lit ) {
+			if ( ! isset( $upstream_names[ $lit[0] ] ) ) {
+				continue;
+			}
+			if ( isset( $allowed[ $rel ] ) && ( '*' === $allowed[ $rel ] || in_array( $lit[0], $allowed[ $rel ], true ) ) ) {
+				continue;
+			}
+			$shared[] = "$rel:{$lit[1]} uses upstream's '{$lit[0]}'";
+		}
+	}
+
+	if ( empty( $shared ) ) {
+		echo 'verify: OK  loaded next to pristine upstream, no shared class, function or name ('
+			. count( $upstream_names ) . " upstream names checked)\n";
+		exit( 0 );
+	}
+	foreach ( $shared as $s ) {
+		echo "verify: FAIL  $s\n";
+	}
+	exit( 1 );
+}
 
 // ── 0. The version must be stated identically in all three places ───────────
 // These drifted before: readme.txt still claimed upstream's 3.10.0 while the
@@ -97,6 +192,17 @@ if ( count( array_unique( $versions ) ) !== 1 ) {
 
 // ── 1. Composer runtime dependencies must actually be autoloaded ────────────
 $composer = json_decode( file_get_contents( $root . '/composer.json' ), true );
+
+// Composer names its autoloader class ComposerAutoloaderInit<suffix>, and this
+// fork's vendor/ started out as upstream's - same suffix, so a site running
+// both plugins fataled on that class even with every plugin class renamed.
+$suffix = isset( $composer['config']['autoloader-suffix'] ) ? $composer['config']['autoloader-suffix'] : '';
+if ( '' === $suffix ) {
+	$fail[] = 'composer.json has no config.autoloader-suffix - the autoloader class could collide with upstream\'s';
+} elseif ( file_exists( $root . '/vendor/autoload.php' )
+	&& false === strpos( file_get_contents( $root . '/vendor/autoload.php' ), 'ComposerAutoloaderInit' . $suffix . '::' ) ) {
+	$fail[] = "vendor/autoload.php does not use autoloader-suffix '$suffix' - run: composer dump-autoload --no-dev --optimize";
+}
 $runtime  = array_diff_key(
 	isset( $composer['require'] ) ? $composer['require'] : array(),
 	array_flip( array( 'php', 'composer/installers' ) )
@@ -118,7 +224,7 @@ if ( ! empty( $runtime ) ) {
 	// And the packages must be present and registered, not merely on disk.
 	if ( ! file_exists( $root . '/vendor/autoload.php' ) ) {
 		$fail[] = 'vendor/autoload.php is missing - run: composer install --no-dev';
-	} else {
+	} elseif ( empty( $fail ) ) { // A stale autoloader fatals on require, hiding the reason found above.
 		require_once $root . '/vendor/autoload.php';
 		foreach ( array_keys( $runtime ) as $pkg ) {
 			// firebase/php-jwt -> Firebase\JWT\JWT is the one that matters today.
@@ -142,8 +248,8 @@ if ( ! empty( $fail ) ) {
 
 // ── 2. Load the class hierarchy so PHP checks declarations ──────────────────
 // Parents before children, or the subclass cannot be declared at all. The root
-// plugin file comes first: it defines OpenID_Connect_Generic, the base class
-// every Hitobito_* subclass extends.
+// plugin file comes first: it defines Hitobito_Oidc, the base class every
+// Hitobito_* subclass extends.
 $order = array_merge(
 	array( $root . '/openid-connect-generic.php' ),
 	glob( $root . '/includes/openid-connect-generic-*.php' ),

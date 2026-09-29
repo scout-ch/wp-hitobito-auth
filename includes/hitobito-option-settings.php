@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Stores settings in its own option row ('hitobito_settings'). Defaults are
  * grouped by settings tab in get_tab_defaults().
  */
-class Hitobito_Option_Settings extends OpenID_Connect_Generic_Option_Settings {
+class Hitobito_Option_Settings extends Hitobito_Oidc_Option_Settings {
 
 	/**
 	 * Override the option name so Hitobito stores data separately from upstream.
@@ -63,16 +63,16 @@ class Hitobito_Option_Settings extends OpenID_Connect_Generic_Option_Settings {
 			// from Auto-configure and does not need hand-editing.
 			'simple_settings'        => 1,                                                       // iOS-style toggle for simple/advanced view
 			'endpoint_url'           => 'pbs_prod',                                              // Hitobito URL dropdown (simple mode)
-			'login_type'             => defined( 'OIDC_LOGIN_TYPE' )            ? OIDC_LOGIN_TYPE            : 'button',
-			'client_id'              => defined( 'OIDC_CLIENT_ID' )             ? OIDC_CLIENT_ID             : '',
-			'client_secret'          => defined( 'OIDC_CLIENT_SECRET' )         ? OIDC_CLIENT_SECRET         : '',
+			'login_type'             => defined( 'HITOBITO_AUTH_LOGIN_TYPE' )            ? HITOBITO_AUTH_LOGIN_TYPE            : 'button',
+			'client_id'              => defined( 'HITOBITO_AUTH_CLIENT_ID' )             ? HITOBITO_AUTH_CLIENT_ID             : '',
+			'client_secret'          => defined( 'HITOBITO_AUTH_CLIENT_SECRET' )         ? HITOBITO_AUTH_CLIENT_SECRET         : '',
 			// Without `openid` Hitobito issues no authorization code and login
 			// fails with "Invalid token response"; `with_roles` adds roles[].
-			'scope'                  => defined( 'OIDC_CLIENT_SCOPE' )           ? OIDC_CLIENT_SCOPE          : 'openid with_roles',
-			'endpoint_login'         => defined( 'OIDC_ENDPOINT_LOGIN_URL' )    ? OIDC_ENDPOINT_LOGIN_URL    : '',           // (advanced)
-			'endpoint_userinfo'      => defined( 'OIDC_ENDPOINT_USERINFO_URL' ) ? OIDC_ENDPOINT_USERINFO_URL : '',           // (advanced)
-			'endpoint_token'         => defined( 'OIDC_ENDPOINT_TOKEN_URL' )    ? OIDC_ENDPOINT_TOKEN_URL    : '',           // (advanced)
-			'endpoint_end_session'   => defined( 'OIDC_ENDPOINT_LOGOUT_URL' )   ? OIDC_ENDPOINT_LOGOUT_URL   : '',           // (advanced)
+			'scope'                  => defined( 'HITOBITO_AUTH_CLIENT_SCOPE' )           ? HITOBITO_AUTH_CLIENT_SCOPE          : 'openid with_roles',
+			'endpoint_login'         => defined( 'HITOBITO_AUTH_ENDPOINT_LOGIN_URL' )    ? HITOBITO_AUTH_ENDPOINT_LOGIN_URL    : '',           // (advanced)
+			'endpoint_userinfo'      => defined( 'HITOBITO_AUTH_ENDPOINT_USERINFO_URL' ) ? HITOBITO_AUTH_ENDPOINT_USERINFO_URL : '',           // (advanced)
+			'endpoint_token'         => defined( 'HITOBITO_AUTH_ENDPOINT_TOKEN_URL' )    ? HITOBITO_AUTH_ENDPOINT_TOKEN_URL    : '',           // (advanced)
+			'endpoint_end_session'   => defined( 'HITOBITO_AUTH_ENDPOINT_LOGOUT_URL' )   ? HITOBITO_AUTH_ENDPOINT_LOGOUT_URL   : '',           // (advanced)
 			'endpoint_jwks'          => '',                                                      // (advanced) JWKS URI for JWT validation
 			// Upstream 3.11.3 takes these positionally; without defaults they
 			// arrive null and JWT validation fails silently.
@@ -80,7 +80,7 @@ class Hitobito_Option_Settings extends OpenID_Connect_Generic_Option_Settings {
 			'jwks_cache_ttl'         => 3600,    // Seconds to cache the JWKS response                // (advanced)
 			'allow_internal_idp'     => 0,       // Permit private-network IdPs (disables SSRF guard) // (advanced)
 			'login_button_text'      => '',      // Upstream 3.11.3; empty means "use the default"    // (advanced)
-			'acr_values'             => defined( 'OIDC_ACR_VALUES' )            ? OIDC_ACR_VALUES            : '',           // (advanced)
+			'acr_values'             => defined( 'HITOBITO_AUTH_ACR_VALUES' )            ? HITOBITO_AUTH_ACR_VALUES            : '',           // (advanced)
 			'no_sslverify'           => 0,                                                       // (advanced)
 			'http_request_timeout'   => 5,                                                       // (advanced)
 			'alternate_redirect_uri' => 0,                                                       // (advanced)
@@ -91,10 +91,10 @@ class Hitobito_Option_Settings extends OpenID_Connect_Generic_Option_Settings {
 			'identify_with_username' => false,      // Superseded by username_format             // (hidden always)
 
 			// ── Users tab ─────────────────────────────────────────────────────
-			'link_existing_users'      => defined( 'OIDC_LINK_EXISTING_USERS' )      ? intval( OIDC_LINK_EXISTING_USERS )      : 0,
-			'create_if_does_not_exist' => defined( 'OIDC_CREATE_IF_DOES_NOT_EXIST' ) ? intval( OIDC_CREATE_IF_DOES_NOT_EXIST ) : 0,
-			'redirect_user_back'       => defined( 'OIDC_REDIRECT_USER_BACK' )       ? intval( OIDC_REDIRECT_USER_BACK )       : 0,
-			'redirect_on_logout'       => defined( 'OIDC_REDIRECT_ON_LOGOUT' )       ? intval( OIDC_REDIRECT_ON_LOGOUT )       : 1,
+			'link_existing_users'      => defined( 'HITOBITO_AUTH_LINK_EXISTING_USERS' )      ? intval( HITOBITO_AUTH_LINK_EXISTING_USERS )      : 0,
+			'create_if_does_not_exist' => defined( 'HITOBITO_AUTH_CREATE_IF_DOES_NOT_EXIST' ) ? intval( HITOBITO_AUTH_CREATE_IF_DOES_NOT_EXIST ) : 0,
+			'redirect_user_back'       => defined( 'HITOBITO_AUTH_REDIRECT_USER_BACK' )       ? intval( HITOBITO_AUTH_REDIRECT_USER_BACK )       : 0,
+			'redirect_on_logout'       => defined( 'HITOBITO_AUTH_REDIRECT_ON_LOGOUT' )       ? intval( HITOBITO_AUTH_REDIRECT_ON_LOGOUT )       : 1,
 			// User field format strings — {placeholder} values from Hitobito userinfo claim.
 			// Pipe-separated alternatives: first non-empty result wins.
 			'username_format'           => 'Midata-{id}',
@@ -112,14 +112,14 @@ class Hitobito_Option_Settings extends OpenID_Connect_Generic_Option_Settings {
 			'email_format_update'       => 1,
 
 			// ── Authorization tab ─────────────────────────────────────────────
-			'enforce_privacy' => defined( 'OIDC_ENFORCE_PRIVACY' ) ? intval( OIDC_ENFORCE_PRIVACY ) : 0,
+			'enforce_privacy' => defined( 'HITOBITO_AUTH_ENFORCE_PRIVACY' ) ? intval( HITOBITO_AUTH_ENFORCE_PRIVACY ) : 0,
 
 			// ── Logging tab ───────────────────────────────────────────────────
 			// log_level: 0 off, 1 basic (hitobito events), 2 verbose. enable_logging
 			// exists for upstream compatibility and is synced from it on save.
 			'log_level'      => 1,
-			'enable_logging' => defined( 'OIDC_ENABLE_LOGGING' ) ? intval( OIDC_ENABLE_LOGGING ) : 1,
-			'log_limit'      => defined( 'OIDC_LOG_LIMIT' )      ? intval( OIDC_LOG_LIMIT )      : 1000,
+			'enable_logging' => defined( 'HITOBITO_AUTH_ENABLE_LOGGING' ) ? intval( HITOBITO_AUTH_ENABLE_LOGGING ) : 1,
+			'log_limit'      => defined( 'HITOBITO_AUTH_LOG_LIMIT' )      ? intval( HITOBITO_AUTH_LOG_LIMIT )      : 1000,
 
 		);
 	}

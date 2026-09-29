@@ -68,7 +68,7 @@ it already accounts for your settings.
 
 It normally looks like this:
 
-`https://example.com/wp-admin/admin-ajax.php?action=openid-connect-authorize`
+`https://example.com/wp-admin/admin-ajax.php?action=hitobito-auth-authorize`
 
 Your Hitobito administrator needs this URL in advance, because it has to be registered
 with the OAuth application that issues your Client ID and Client Secret.
@@ -107,6 +107,14 @@ contacted when this feature is used.
    instance.
 
 == Changelog ==
+
+= Unreleased =
+* **Redirect URI changed** to `…/admin-ajax.php?action=hitobito-auth-authorize` (or
+  `/hitobito-auth-authorize` with the alternate redirect URI). Register the new URL in your
+  Hitobito OAuth application before updating. The exact URL is shown at the bottom of
+  **Settings > Hitobito Auth**.
+* Shortcodes renamed to `[hitobito_login_button]` and `[hitobito_auth_url]`.
+* Settings from 0.2.0 are not carried over; configure the plugin again after updating.
 
 = 0.2.0 =
 * First pre-release.

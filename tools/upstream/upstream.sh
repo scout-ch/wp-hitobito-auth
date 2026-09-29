@@ -25,7 +25,16 @@ VENDOR_TAG_PREFIX="vendor"
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 VERSION_FILE="${REPO_ROOT}/tools/upstream/UPSTREAM_VERSION"
 INVARIANTS_FILE="${REPO_ROOT}/tools/upstream/fork-invariants.tsv"
+RENAMES_FILE="${REPO_ROOT}/tools/upstream/fork-renames.tsv"
 PRUNED_TOOLING_FILE="${REPO_ROOT}/tools/upstream/pruned-upstream-tooling.txt"
+
+# Pristine upstream copy extracted by `verify` for the coexistence check.
+# Inside the repo so the docker fallback's /app mount can see it; gitignored.
+PRISTINE_DIR="${REPO_ROOT}/tools/upstream/.pristine"
+
+# Repo-relative paths `patch` rewrote this run, so `merge` can stage exactly
+# those instead of guessing (or sweeping unrelated edits in with `git add -A`).
+PATCHED_FILES=()
 
 # Upstream's own gettext text domain. Every __(), _e(), _n() etc. call it
 # ships still names this literal, and a plain 3-way merge brings that literal
@@ -412,6 +421,168 @@ read_invariants() {
 	grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$INVARIANTS_FILE" | tr -d '\r'
 }
 
+# Emit "upstream-text<TAB>fork-text" for each rename, in file order.
+read_renames() {
+	[ -f "$RENAMES_FILE" ] || die "missing ${RENAMES_FILE}"
+	grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$RENAMES_FILE" | tr -d '\r'
+}
+
+# Every upstream-derived file the renames apply to. Globs rather than a fixed
+# list, so a file a future upstream release adds (or one `merge` restores
+# after this fork deleted it) is covered without editing this script.
+#
+# HOWTO.md is upstream's developer guide. Unlike the text domain, every name
+# in the rename list appears there only as an identifier (hook, constant,
+# redirect URI), never as a word in a sentence, so rewriting it is safe.
+rename_scope_files() {
+	git -C "$REPO_ROOT" ls-files -- \
+		'HOWTO.md' \
+		'openid-connect-generic.php' \
+		'includes/openid-connect-generic-*.php' \
+		'includes/functions.php' \
+		'phpstan.neon.dist' \
+		'tests/phpstan-bootstrap.php' \
+		'tests/phpunit/bootstrap.php' \
+		'tests/phpunit/openid-connect-generic_test.php' \
+		'tests/phpunit/includes/openid-connect-generic-*_test.php'
+}
+
+# A rename whose output contains any upstream text would be rewritten again on
+# the next `patch`, forever - e.g. a class prefix Hitobito_OIDC_ matched by the
+# OIDC_ constant row. Checked before applying anything, and by `doctor`.
+check_renames_file() {
+	local bad=0 find repl other_find
+	local all_finds
+	all_finds="$(read_renames | cut -f1)"
+
+	while IFS=$'\t' read -r find repl; do
+		[ -n "${find:-}" ] || continue
+		if [ -z "${repl:-}" ]; then
+			warn "fork-renames.tsv: '${find}' has no fork text (missing tab?)"
+			bad=1
+			continue
+		fi
+		while IFS= read -r other_find; do
+			[ -n "$other_find" ] || continue
+			case "$repl" in
+				*"$other_find"*)
+					warn "fork-renames.tsv: fork text '${repl}' contains upstream text '${other_find}' - patch would not be idempotent"
+					bad=1
+					;;
+			esac
+		done <<< "$all_finds"
+	done <<< "$(read_renames)"
+
+	return "$bad"
+}
+
+# Apply fork-renames.tsv to every upstream-derived file.
+apply_renames() {
+	check_renames_file || die "fix tools/upstream/fork-renames.tsv first (see above)"
+
+	local renames files f changed=0 before
+	renames="$(read_renames)"
+	files="$(rename_scope_files)"
+
+	while IFS= read -r f; do
+		[ -n "${f:-}" ] || continue
+		[ -f "${REPO_ROOT}/${f}" ] || continue
+		before="$(git -C "$REPO_ROOT" hash-object -- "$f")"
+		# One perl pass per file, rows applied in order. Rows travel through the
+		# environment, never through the perl source, so no quoting can break.
+		RENAMES="$renames" perl -pi -e '
+			BEGIN { @r = map { [ split /\t/, $_, 2 ] } grep { length } split /\n/, $ENV{RENAMES}; }
+			for my $p (@r) { s/\Q$p->[0]\E/$p->[1]/g; }
+		' "${REPO_ROOT}/${f}"
+		if [ "$before" != "$(git -C "$REPO_ROOT" hash-object -- "$f")" ]; then
+			info "renamed upstream identifiers in ${f}"
+			PATCHED_FILES+=("$f")
+			changed=$((changed + 1))
+		fi
+	done <<< "$files"
+
+	if [ "$changed" -eq 0 ]; then
+		info "${C_GREEN}no upstream identifiers left to rename${C_RESET}"
+	else
+		info "renamed upstream identifiers in ${changed} file(s)"
+	fi
+}
+
+# Rewrite stdin the way `patch` rewrites a file: this path's invariant rows,
+# then the renames, then the text domain. Output goes to stdout.
+normalize_stream() {
+	local path="$1" rules="" p find repl
+	while IFS=$'\t' read -r p find repl; do
+		[ "$p" = "$path" ] || continue
+		rules+="${find}"$'\t'"${repl}"$'\n'
+	done <<< "$(read_invariants)"
+	rules+="$(read_renames)"$'\n'
+	rules+="${UPSTREAM_TEXT_DOMAIN}"$'\t'"$(fork_text_domain)"
+
+	RULES="$rules" perl -pe '
+		BEGIN { @r = map { [ split /\t/, $_, 2 ] } grep { length } split /\n/, $ENV{RULES}; }
+		for my $p (@r) { s/\Q$p->[0]\E/$p->[1]/g; }
+	'
+}
+
+# A merge conflicts wherever upstream edited a line this fork renamed, even
+# though the difference is mechanical. Re-merge those files with upstream's
+# side and the merge base normalized first, so only real conflicts remain.
+# Files still conflicting keep the markers, now around genuine differences.
+resolve_mechanical_conflicts() {
+	local conflicted scope f tmp resolved=0
+	conflicted="$(git -C "$REPO_ROOT" diff --name-only --diff-filter=U)"
+	[ -n "$conflicted" ] || return 0
+	scope="$(rename_scope_files | sort -u)"
+	tmp="$(mktemp -d)"
+
+	while IFS= read -r f; do
+		[ -n "${f:-}" ] || continue
+		grep -qxF -- "$f" <<< "$scope" || continue
+		# All three sides must exist; add/add and delete conflicts stay manual.
+		git -C "$REPO_ROOT" show ":1:${f}" 2>/dev/null | normalize_stream "$f" > "${tmp}/base" || continue
+		git -C "$REPO_ROOT" show ":2:${f}" > "${tmp}/ours" 2>/dev/null || continue
+		git -C "$REPO_ROOT" show ":3:${f}" 2>/dev/null | normalize_stream "$f" > "${tmp}/theirs" || continue
+		[ -s "${tmp}/base" ] && [ -s "${tmp}/theirs" ] || continue
+
+		if git merge-file -L fork -L base -L upstream "${tmp}/ours" "${tmp}/base" "${tmp}/theirs"; then
+			cp "${tmp}/ours" "${REPO_ROOT}/${f}"
+			git -C "$REPO_ROOT" add -- "$f"
+			info "resolved ${f}: the conflict was only renamed or re-patched lines"
+			resolved=$((resolved + 1))
+		else
+			cp "${tmp}/ours" "${REPO_ROOT}/${f}"
+		fi
+	done <<< "$conflicted"
+
+	rm -rf "$tmp"
+	[ "$resolved" -eq 0 ] || info "auto-resolved ${resolved} mechanical conflict(s)"
+}
+
+# Print (and count) every place an upstream identifier from fork-renames.tsv
+# is back in an upstream-derived file. Returns the number of hits.
+check_renames() {
+	local hits=0 find repl out files
+	files="$(rename_scope_files)"
+	[ -n "$files" ] || return 0
+
+	while IFS=$'\t' read -r find repl; do
+		[ -n "${find:-}" ] || continue
+		# shellcheck disable=SC2086
+		out="$(cd "$REPO_ROOT" && grep -nF -- "$find" $files 2>/dev/null || true)"
+		[ -n "$out" ] || continue
+		printf '  %s\n' "${C_BOLD}rename${C_RESET} ${C_RED}${find}${C_RESET} -> ${C_GREEN}${repl}${C_RESET}"
+		echo "$out" | head -n 5 | sed 's/^/    /'
+		local n
+		n="$(echo "$out" | wc -l | tr -d ' ')"
+		[ "$n" -le 5 ] || echo "    … and $((n - 5)) more"
+		echo
+		hits=$((hits + 1))
+	done <<< "$(read_renames)"
+
+	return "$hits"
+}
+
 # Emit one path per line from pruned-upstream-tooling.txt (comments/blanks stripped).
 read_pruned_tooling() {
 	[ -f "$PRUNED_TOOLING_FILE" ] || return 0
@@ -461,6 +632,7 @@ fix_text_domain() {
 	while IFS= read -r f; do
 		[ -n "${f:-}" ] || continue
 		FIND="$UPSTREAM_TEXT_DOMAIN" REPL="$domain" perl -pi -e 's/\Q$ENV{FIND}\E/$ENV{REPL}/g' "${REPO_ROOT}/${f}"
+		PATCHED_FILES+=("$f")
 		fixed=$((fixed + 1))
 	done <<< "$matches"
 
@@ -587,6 +759,30 @@ cmd_doctor() {
 		checked=$((checked + 1))
 	fi
 
+	# Renames: a name upstream shares with a real OpenID Connect Generic
+	# install. One row counts as one invariant, however many lines it hits.
+	local rename_rows rename_hits=0
+	rename_rows="$(read_renames | grep -c . || true)"
+	if ! check_renames_file; then
+		violations=$((violations + 1))
+	fi
+	checked=$((checked + 1))
+
+	local rename_out
+	rename_out="$(check_renames)" || rename_hits=$?
+	checked=$((checked + rename_rows))
+	if [ "$rename_hits" -gt 0 ]; then
+		if [ "$violations" -eq 0 ]; then
+			echo
+			echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
+			echo
+		fi
+		echo "$rename_out"
+		echo "    ${C_YELLOW}these names collide with a real OpenID Connect Generic install${C_RESET}"
+		echo
+		violations=$((violations + rename_hits))
+	fi
+
 	if [ "$violations" -gt 0 ]; then
 		echo "  ${violations} of ${checked} invariants broken."
 		echo "  Fix automatically:  ${C_BOLD}$0 patch${C_RESET}"
@@ -594,7 +790,7 @@ cmd_doctor() {
 		return 1
 	fi
 
-	info "${C_GREEN}all ${checked} fork invariants hold${C_RESET} (including the text domain)"
+	info "${C_GREEN}all ${checked} fork invariants hold${C_RESET} (text domain and ${rename_rows} renames included)"
 }
 
 cmd_patch() {
@@ -606,6 +802,7 @@ cmd_patch() {
 		if grep -qF -- "$find" "${REPO_ROOT}/${path}"; then
 			FIND="$find" REPL="$repl" perl -pi -e 's/\Q$ENV{FIND}\E/$ENV{REPL}/g' "${REPO_ROOT}/${path}"
 			info "${path}: ${C_YELLOW}${find}${C_RESET} -> ${C_GREEN}${repl}${C_RESET}"
+			PATCHED_FILES+=("$path")
 			applied=$((applied + 1))
 		fi
 	done <<< "$(read_invariants)"
@@ -616,8 +813,65 @@ cmd_patch() {
 		info "re-applied ${applied} fork invariant(s)"
 	fi
 
+	# After the invariants, not before: several invariant rows quote upstream
+	# text that contains a name the renames would change (the settings page
+	# slug), so renaming first would stop those rows from ever matching.
+	apply_renames
 	prune_unwanted_tooling
 	fix_text_domain
+}
+
+# Load a pristine copy of the upstream release we are based on next to this
+# fork, in one PHP process, the way a site running both plugins does. `doctor`
+# proves the old names are gone from upstream-derived files; this also covers
+# the Hitobito files and anything the rename list does not know about yet.
+check_coexistence() {
+	local php_run="$1" base ref
+
+	base="$(current_base)"
+	if [ -n "$base" ] && git rev-parse --verify --quiet "$(upstream_ref "$base")^{commit}" >/dev/null; then
+		ref="$(upstream_ref "$base")"
+	elif ensure_vendor_branch >/dev/null 2>&1; then
+		# The vendor branch tip is the pristine release this fork is based on.
+		ref="refs/heads/${VENDOR_BRANCH}"
+	else
+		warn "no pristine upstream copy available (no upstream tags, no ${VENDOR_BRANCH} branch) - skipped"
+		warn "run '$0 fetch' to enable this check"
+		return 0
+	fi
+
+	rm -rf "$PRISTINE_DIR"
+	mkdir -p "${PRISTINE_DIR}/vendor"
+	git -C "$REPO_ROOT" archive "$ref" -- openid-connect-generic.php includes | tar -x -C "$PRISTINE_DIR"
+
+	# Upstream's release zip ships a Composer autoloader that is not in git.
+	# This stands in for it; the composer-level clash is checked in verify.php.
+	cat > "${PRISTINE_DIR}/vendor/autoload.php" <<'EOF'
+<?php
+// Written by upstream.sh verify: stands in for the release's Composer autoloader.
+spl_autoload_register(
+	function ( $class ) {
+		if ( 0 !== strpos( $class, 'OpenID_Connect_Generic_' ) ) {
+			return;
+		}
+		$file = dirname( __DIR__ ) . '/includes/' . strtolower( str_replace( '_', '-', $class ) ) . '.php';
+		if ( file_exists( $file ) ) {
+			require_once $file;
+		}
+	}
+);
+EOF
+
+	local out status=0
+	out="$(MSYS_NO_PATHCONV=1 $php_run tools/upstream/verify.php --coexist "tools/upstream/.pristine" 2>&1)" || status=$?
+	rm -rf "$PRISTINE_DIR"
+
+	echo "$out" | sed 's/^/  /'
+	if [ "$status" -ne 0 ]; then
+		echo "  ${C_RED}FAIL${C_RESET} this fork cannot be active next to OpenID Connect Generic ${base}"
+		echo "      add the name to tools/upstream/fork-renames.tsv and run '$0 patch'"
+		return 1
+	fi
 }
 
 # Checks that need PHP itself: `doctor` only compares text, and text stayed
@@ -641,7 +895,7 @@ cmd_verify() {
 	local rc=0
 
 	echo
-	info "1/4 syntax"
+	info "1/5 syntax"
 	local f
 	for f in "${REPO_ROOT}/openid-connect-generic.php" "${REPO_ROOT}"/includes/*.php; do
 		local rel="${f#$REPO_ROOT/}"
@@ -656,7 +910,7 @@ cmd_verify() {
 	# The runtime dependency tree is committed so a checkout or release zip
 	# needs no build step. A stray `vendor/` line in .gitignore silently undoes
 	# that, and the symptom only shows up on someone else's install.
-	info "2/4 runtime dependencies are committed, not just present locally"
+	info "2/5 runtime dependencies are committed, not just present locally"
 	local tracked_vendor
 	tracked_vendor="$(git -C "$REPO_ROOT" ls-files vendor/ | wc -l | tr -d ' ')"
 	if [ "$tracked_vendor" -lt 5 ]; then
@@ -668,15 +922,18 @@ cmd_verify() {
 		echo "  ${C_GREEN}${tracked_vendor} files tracked${C_RESET}"
 	fi
 
-	info "3/4 class declarations, overrides and runtime dependencies"
+	info "3/5 class declarations, overrides and runtime dependencies"
 	if MSYS_NO_PATHCONV=1 $php_run tools/upstream/verify.php 2>&1 | sed 's/^/  /'; then
 		:
 	else
 		rc=1
 	fi
 
-	info "4/4 text domain"
+	info "4/5 text domain"
 	check_text_domain || rc=1
+
+	info "5/5 coexistence with a real OpenID Connect Generic install"
+	check_coexistence "$php_run" || rc=1
 
 	echo
 	if [ "$rc" -ne 0 ]; then
@@ -877,6 +1134,8 @@ cmd_merge() {
 		echo "$restored" | sed 's/^/    /'
 	fi
 
+	resolve_mechanical_conflicts
+
 	local remaining
 	remaining="$(git diff --name-only --diff-filter=U)"
 
@@ -911,12 +1170,16 @@ cmd_merge() {
 	# edit into the merge commit, and on this platform we cannot reliably tell
 	# whether such edits exist (see the note above require_clean_worktree's
 	# removal). The merge result itself is already in the index.
-	local inv_path
-	while IFS=$'\t' read -r inv_path _ _; do
-		[ -n "${inv_path:-}" ] || continue
-		[ -f "${REPO_ROOT}/${inv_path}" ] || continue
-		git add -- "${REPO_ROOT}/${inv_path}"
-	done <<< "$(read_invariants)"
+	#
+	# PATCHED_FILES, not the invariant paths: renames also rewrite upstream's
+	# test files and any file new in a release, which no invariant row names -
+	# staging only the invariant paths would commit those with upstream's names
+	# and leave the renamed version behind as an uncommitted change.
+	local patched
+	for patched in "${PATCHED_FILES[@]}"; do
+		[ -f "${REPO_ROOT}/${patched}" ] || continue
+		git add -- "${REPO_ROOT}/${patched}"
+	done
 
 	if ! cmd_doctor; then
 		die "fork invariants still broken after patching - resolve by hand, then 'git commit'"
@@ -997,11 +1260,14 @@ ${C_BOLD}Everyday use${C_RESET}
   delta               what this fork changed on top of its base
   merge [version]     3-way merge upstream's changes in (defaults to latest)
 
-${C_BOLD}Fork invariants${C_RESET}  (the private->protected / self->static edits)
-  doctor              fail if upstream's version of those lines came back
-  verify              load the PHP: syntax, overrides, runtime deps, text domain
-  patch               re-apply them, re-remove pruned-upstream-tooling.txt,
-                      and rewrite upstream's text domain back to this fork's
+${C_BOLD}Fork invariants${C_RESET}  (private->protected / self->static edits, and the
+                  renames that let this fork run next to OpenID Connect Generic)
+  doctor              fail if upstream's version of those lines or names came back
+  verify              load the PHP: syntax, overrides, runtime deps, text domain,
+                      and coexistence with a pristine upstream release
+  patch               re-apply them and fork-renames.tsv, re-remove
+                      pruned-upstream-tooling.txt, and rewrite upstream's text
+                      domain back to this fork's
   learn               re-derive the invariant list from the current delta
 
 ${C_BOLD}Getting told about new releases${C_RESET}

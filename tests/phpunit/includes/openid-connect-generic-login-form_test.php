@@ -1,14 +1,14 @@
 <?php
 /**
- * Class OpenID_Connect_Generic_Login_Form_Test
+ * Class Hitobito_Oidc_Login_Form_Test
  *
- * @package   OpenID_Connect_Generic
+ * @package   Hitobito_Oidc
  */
 
 /**
  * Plugin login form and login button handling class test case.
  */
-class OpenID_Connect_Generic_Login_Form_Test extends WP_UnitTestCase {
+class Hitobito_Oidc_Login_Form_Test extends WP_UnitTestCase {
 
 	/**
 	 * Test case setup method.
@@ -28,7 +28,7 @@ class OpenID_Connect_Generic_Login_Form_Test extends WP_UnitTestCase {
 	 */
 	public function tearDown(): void {
 		parent::tearDown();
-		remove_all_filters( 'openid-connect-generic-login-button-text' );
+		remove_all_filters( 'hitobito-auth-login-button-text' );
 	}
 
 	/**
@@ -72,16 +72,16 @@ class OpenID_Connect_Generic_Login_Form_Test extends WP_UnitTestCase {
 	 * @group LoginFormTests
 	 */
 	public function test_shortcode_is_registered() {
-		$settings = $this->createMock( OpenID_Connect_Generic_Option_Settings::class );
+		$settings = $this->createMock( Hitobito_Oidc_Option_Settings::class );
 		$settings->login_type = 'button';
 
-		$client_wrapper = $this->createMock( OpenID_Connect_Generic_Client_Wrapper::class );
-		$client = $this->createMock( OpenID_Connect_Generic_Client::class );
+		$client_wrapper = $this->createMock( Hitobito_Oidc_Client_Wrapper::class );
+		$client = $this->createMock( Hitobito_Oidc_Client::class );
 
 		// Register should add the shortcode.
-		OpenID_Connect_Generic_Login_Form::register( $settings, $client_wrapper, $client );
+		Hitobito_Oidc_Login_Form::register( $settings, $client_wrapper, $client );
 
-		$this->assertTrue( shortcode_exists( 'openid_connect_generic_login_button' ) );
+		$this->assertTrue( shortcode_exists( 'hitobito_login_button' ) );
 	}
 
 	/**
@@ -96,10 +96,10 @@ class OpenID_Connect_Generic_Login_Form_Test extends WP_UnitTestCase {
 			'client_id'      => 'default-client-id',
 		) );
 
-		$client = $this->createMock( OpenID_Connect_Generic_Client::class );
+		$client = $this->createMock( Hitobito_Oidc_Client::class );
 		$client->method( 'get_redirect_uri' )->willReturn( 'https://site.example.com/callback' );
 
-		$client_wrapper = $this->createMock( OpenID_Connect_Generic_Client_Wrapper::class );
+		$client_wrapper = $this->createMock( Hitobito_Oidc_Client_Wrapper::class );
 		$client_wrapper->method( 'get_redirect_to' )->willReturn( '/dashboard' );
 
 		// Critical: Verify get_authentication_url is called with merged attributes.
@@ -116,10 +116,10 @@ class OpenID_Connect_Generic_Login_Form_Test extends WP_UnitTestCase {
 			} ) )
 			->willReturn( 'https://idp.example.com/authorize?client_id=custom-client-id' );
 
-		OpenID_Connect_Generic_Login_Form::register( $settings, $client_wrapper, $client );
+		Hitobito_Oidc_Login_Form::register( $settings, $client_wrapper, $client );
 
 		// Execute shortcode with custom attributes.
-		do_shortcode( '[openid_connect_generic_login_button button_text="Custom Login" client_id="custom-client-id" scope="openid profile"]' );
+		do_shortcode( '[hitobito_login_button button_text="Custom Login" client_id="custom-client-id" scope="openid profile"]' );
 	}
 
 	/**
@@ -128,23 +128,23 @@ class OpenID_Connect_Generic_Login_Form_Test extends WP_UnitTestCase {
 	 * @group LoginFormTests
 	 */
 	public function test_custom_button_text_renders_in_output() {
-		$settings = $this->createMock( OpenID_Connect_Generic_Option_Settings::class );
+		$settings = $this->createMock( Hitobito_Oidc_Option_Settings::class );
 		$settings->endpoint_login = 'https://idp.example.com/authorize';
 		$settings->scope = 'openid';
 		$settings->client_id = 'test-client';
 		$settings->acr_values = '';
 		$settings->login_type = 'button';
 
-		$client = $this->createMock( OpenID_Connect_Generic_Client::class );
+		$client = $this->createMock( Hitobito_Oidc_Client::class );
 		$client->method( 'get_redirect_uri' )->willReturn( 'https://site.example.com/callback' );
 
-		$client_wrapper = $this->createMock( OpenID_Connect_Generic_Client_Wrapper::class );
+		$client_wrapper = $this->createMock( Hitobito_Oidc_Client_Wrapper::class );
 		$client_wrapper->method( 'get_redirect_to' )->willReturn( '' );
 		$client_wrapper->method( 'get_authentication_url' )->willReturn( 'https://idp.example.com/authorize' );
 
-		OpenID_Connect_Generic_Login_Form::register( $settings, $client_wrapper, $client );
+		Hitobito_Oidc_Login_Form::register( $settings, $client_wrapper, $client );
 
-		$output = do_shortcode( '[openid_connect_generic_login_button button_text="Sign In With SSO"]' );
+		$output = do_shortcode( '[hitobito_login_button button_text="Sign In With SSO"]' );
 
 		$this->assertStringContainsString( 'Sign In With SSO', $output );
 		$this->assertStringNotContainsString( 'Login with OpenID Connect', $output );
@@ -156,23 +156,23 @@ class OpenID_Connect_Generic_Login_Form_Test extends WP_UnitTestCase {
 	 * @group LoginFormTests
 	 */
 	public function test_button_text_xss_protection() {
-		$settings = $this->createMock( OpenID_Connect_Generic_Option_Settings::class );
+		$settings = $this->createMock( Hitobito_Oidc_Option_Settings::class );
 		$settings->endpoint_login = 'https://idp.example.com/authorize';
 		$settings->scope = 'openid';
 		$settings->client_id = 'test-client';
 		$settings->acr_values = '';
 		$settings->login_type = 'button';
 
-		$client = $this->createMock( OpenID_Connect_Generic_Client::class );
+		$client = $this->createMock( Hitobito_Oidc_Client::class );
 		$client->method( 'get_redirect_uri' )->willReturn( 'https://site.example.com/callback' );
 
-		$client_wrapper = $this->createMock( OpenID_Connect_Generic_Client_Wrapper::class );
+		$client_wrapper = $this->createMock( Hitobito_Oidc_Client_Wrapper::class );
 		$client_wrapper->method( 'get_redirect_to' )->willReturn( '' );
 		$client_wrapper->method( 'get_authentication_url' )->willReturn( 'https://idp.example.com/authorize' );
 
-		OpenID_Connect_Generic_Login_Form::register( $settings, $client_wrapper, $client );
+		Hitobito_Oidc_Login_Form::register( $settings, $client_wrapper, $client );
 
-		$output = do_shortcode( '[openid_connect_generic_login_button button_text="<script>alert(1)</script>Click"]' );
+		$output = do_shortcode( '[hitobito_login_button button_text="<script>alert(1)</script>Click"]' );
 
 		// Malicious script tag should be escaped.
 		$this->assertStringNotContainsString( '<script>', $output );
@@ -186,24 +186,24 @@ class OpenID_Connect_Generic_Login_Form_Test extends WP_UnitTestCase {
 	 * @group LoginFormTests
 	 */
 	public function test_authentication_url_escaping() {
-		$settings = $this->createMock( OpenID_Connect_Generic_Option_Settings::class );
+		$settings = $this->createMock( Hitobito_Oidc_Option_Settings::class );
 		$settings->endpoint_login = 'https://idp.example.com/authorize';
 		$settings->scope = 'openid';
 		$settings->client_id = 'test-client';
 		$settings->acr_values = '';
 		$settings->login_type = 'button';
 
-		$client = $this->createMock( OpenID_Connect_Generic_Client::class );
+		$client = $this->createMock( Hitobito_Oidc_Client::class );
 		$client->method( 'get_redirect_uri' )->willReturn( 'https://site.example.com/callback' );
 
-		$client_wrapper = $this->createMock( OpenID_Connect_Generic_Client_Wrapper::class );
+		$client_wrapper = $this->createMock( Hitobito_Oidc_Client_Wrapper::class );
 		$client_wrapper->method( 'get_redirect_to' )->willReturn( '' );
 		$client_wrapper->method( 'get_authentication_url' )
 			->willReturn( 'https://idp.example.com/authorize?client_id=test&redirect_uri=https://site.example.com/callback&scope=openid' );
 
-		OpenID_Connect_Generic_Login_Form::register( $settings, $client_wrapper, $client );
+		Hitobito_Oidc_Login_Form::register( $settings, $client_wrapper, $client );
 
-		$output = do_shortcode( '[openid_connect_generic_login_button]' );
+		$output = do_shortcode( '[hitobito_login_button]' );
 
 		// Extract the href value.
 		preg_match( '/href="([^"]+)"/', $output, $matches );
@@ -223,28 +223,28 @@ class OpenID_Connect_Generic_Login_Form_Test extends WP_UnitTestCase {
 	 * @group LoginFormTests
 	 */
 	public function test_button_text_filter_is_applied() {
-		$settings = $this->createMock( OpenID_Connect_Generic_Option_Settings::class );
+		$settings = $this->createMock( Hitobito_Oidc_Option_Settings::class );
 		$settings->endpoint_login = 'https://idp.example.com/authorize';
 		$settings->scope = 'openid';
 		$settings->client_id = 'test-client';
 		$settings->acr_values = '';
 		$settings->login_type = 'button';
 
-		$client = $this->createMock( OpenID_Connect_Generic_Client::class );
+		$client = $this->createMock( Hitobito_Oidc_Client::class );
 		$client->method( 'get_redirect_uri' )->willReturn( 'https://site.example.com/callback' );
 
-		$client_wrapper = $this->createMock( OpenID_Connect_Generic_Client_Wrapper::class );
+		$client_wrapper = $this->createMock( Hitobito_Oidc_Client_Wrapper::class );
 		$client_wrapper->method( 'get_redirect_to' )->willReturn( '' );
 		$client_wrapper->method( 'get_authentication_url' )->willReturn( 'https://idp.example.com/authorize' );
 
 		// Add filter that should modify button text.
-		add_filter( 'openid-connect-generic-login-button-text', function( $text ) {
+		add_filter( 'hitobito-auth-login-button-text', function( $text ) {
 			return 'Filtered: ' . $text;
 		} );
 
-		OpenID_Connect_Generic_Login_Form::register( $settings, $client_wrapper, $client );
+		Hitobito_Oidc_Login_Form::register( $settings, $client_wrapper, $client );
 
-		$output = do_shortcode( '[openid_connect_generic_login_button button_text="Original Text"]' );
+		$output = do_shortcode( '[hitobito_login_button button_text="Original Text"]' );
 
 		$this->assertStringContainsString( 'Filtered: Original Text', $output );
 		$this->assertStringNotContainsString( '>Original Text<', $output );
@@ -256,26 +256,26 @@ class OpenID_Connect_Generic_Login_Form_Test extends WP_UnitTestCase {
 	 * @group LoginFormTests
 	 */
 	public function test_button_html_structure() {
-		$settings = $this->createMock( OpenID_Connect_Generic_Option_Settings::class );
+		$settings = $this->createMock( Hitobito_Oidc_Option_Settings::class );
 		$settings->endpoint_login = 'https://idp.example.com/authorize';
 		$settings->scope = 'openid';
 		$settings->client_id = 'test-client';
 		$settings->acr_values = '';
 		$settings->login_type = 'button';
 
-		$client = $this->createMock( OpenID_Connect_Generic_Client::class );
+		$client = $this->createMock( Hitobito_Oidc_Client::class );
 		$client->method( 'get_redirect_uri' )->willReturn( 'https://site.example.com/callback' );
 
-		$client_wrapper = $this->createMock( OpenID_Connect_Generic_Client_Wrapper::class );
+		$client_wrapper = $this->createMock( Hitobito_Oidc_Client_Wrapper::class );
 		$client_wrapper->method( 'get_redirect_to' )->willReturn( '' );
 		$client_wrapper->method( 'get_authentication_url' )->willReturn( 'https://idp.example.com/authorize' );
 
-		OpenID_Connect_Generic_Login_Form::register( $settings, $client_wrapper, $client );
+		Hitobito_Oidc_Login_Form::register( $settings, $client_wrapper, $client );
 
-		$output = do_shortcode( '[openid_connect_generic_login_button]' );
+		$output = do_shortcode( '[hitobito_login_button]' );
 
 		// Verify essential HTML structure.
-		$this->assertMatchesRegularExpression( '/<div[^>]*class="[^"]*openid-connect-login-button[^"]*"/', $output, 'Should have wrapper div with class' );
+		$this->assertMatchesRegularExpression( '/<div[^>]*class="[^"]*hitobito-auth-login-button[^"]*"/', $output, 'Should have wrapper div with class' );
 		$this->assertMatchesRegularExpression( '/<a[^>]*class="[^"]*button button-large[^"]*"/', $output, 'Should have link with button classes' );
 		$this->assertMatchesRegularExpression( '/<a[^>]*href="https:\/\/[^"]+"/', $output, 'Should have href with https URL' );
 	}
@@ -293,10 +293,10 @@ class OpenID_Connect_Generic_Login_Form_Test extends WP_UnitTestCase {
 			'acr_values'     => 'test-acr',
 		) );
 
-		$client = $this->createMock( OpenID_Connect_Generic_Client::class );
+		$client = $this->createMock( Hitobito_Oidc_Client::class );
 		$client->method( 'get_redirect_uri' )->willReturn( 'https://site.example.com/wp-admin' );
 
-		$client_wrapper = $this->createMock( OpenID_Connect_Generic_Client_Wrapper::class );
+		$client_wrapper = $this->createMock( Hitobito_Oidc_Client_Wrapper::class );
 		$client_wrapper->method( 'get_redirect_to' )->willReturn( '/wp-admin/profile.php' );
 
 		// Verify defaults from settings are passed.
@@ -312,9 +312,9 @@ class OpenID_Connect_Generic_Login_Form_Test extends WP_UnitTestCase {
 			} ) )
 			->willReturn( 'https://default-idp.example.com/authorize' );
 
-		OpenID_Connect_Generic_Login_Form::register( $settings, $client_wrapper, $client );
+		Hitobito_Oidc_Login_Form::register( $settings, $client_wrapper, $client );
 
-		do_shortcode( '[openid_connect_generic_login_button]' );
+		do_shortcode( '[hitobito_login_button]' );
 	}
 
 }

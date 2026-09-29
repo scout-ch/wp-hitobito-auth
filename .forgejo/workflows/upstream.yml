@@ -47,12 +47,20 @@ on:
     paths:
       - 'openid-connect-generic.php'
       - 'includes/openid-connect-generic-*.php'
+      - 'includes/functions.php'
+      - 'tests/phpunit/**/openid-connect-generic*'
+      - 'phpstan.neon.dist'
+      - 'HOWTO.md'
       - 'tools/upstream/**'
       - '.forgejo/workflows/upstream.yml'
   pull_request:
     paths:
       - 'openid-connect-generic.php'
       - 'includes/openid-connect-generic-*.php'
+      - 'includes/functions.php'
+      - 'tests/phpunit/**/openid-connect-generic*'
+      - 'phpstan.neon.dist'
+      - 'HOWTO.md'
       - 'tools/upstream/**'
       - '.forgejo/workflows/upstream.yml'
   schedule:

@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInitdf50dab69727c9acc15d5a5590cd963a
+class ComposerStaticInitHitobitoAuth
 {
     public static $prefixLengthsPsr4 = array (
         'F' =>
@@ -137,22 +137,22 @@ class ComposerStaticInitdf50dab69727c9acc15d5a5590cd963a
         'Firebase\\JWT\\JWTExceptionWithPayloadInterface' => __DIR__ . '/..' . '/firebase/php-jwt/src/JWTExceptionWithPayloadInterface.php',
         'Firebase\\JWT\\Key' => __DIR__ . '/..' . '/firebase/php-jwt/src/Key.php',
         'Firebase\\JWT\\SignatureInvalidException' => __DIR__ . '/..' . '/firebase/php-jwt/src/SignatureInvalidException.php',
-        'OpenID_Connect_Generic' => __DIR__ . '/../..' . '/openid-connect-generic.php',
-        'OpenID_Connect_Generic_Client' => __DIR__ . '/../..' . '/includes/openid-connect-generic-client.php',
-        'OpenID_Connect_Generic_Client_Wrapper' => __DIR__ . '/../..' . '/includes/openid-connect-generic-client-wrapper.php',
-        'OpenID_Connect_Generic_JWT_Validator' => __DIR__ . '/../..' . '/includes/openid-connect-generic-jwt-validator.php',
-        'OpenID_Connect_Generic_Login_Form' => __DIR__ . '/../..' . '/includes/openid-connect-generic-login-form.php',
-        'OpenID_Connect_Generic_Option_Logger' => __DIR__ . '/../..' . '/includes/openid-connect-generic-option-logger.php',
-        'OpenID_Connect_Generic_Option_Settings' => __DIR__ . '/../..' . '/includes/openid-connect-generic-option-settings.php',
-        'OpenID_Connect_Generic_Settings_Page' => __DIR__ . '/../..' . '/includes/openid-connect-generic-settings-page.php',
+        'Hitobito_Oidc' => __DIR__ . '/../..' . '/openid-connect-generic.php',
+        'Hitobito_Oidc_Client' => __DIR__ . '/../..' . '/includes/openid-connect-generic-client.php',
+        'Hitobito_Oidc_Client_Wrapper' => __DIR__ . '/../..' . '/includes/openid-connect-generic-client-wrapper.php',
+        'Hitobito_Oidc_JWT_Validator' => __DIR__ . '/../..' . '/includes/openid-connect-generic-jwt-validator.php',
+        'Hitobito_Oidc_Login_Form' => __DIR__ . '/../..' . '/includes/openid-connect-generic-login-form.php',
+        'Hitobito_Oidc_Option_Logger' => __DIR__ . '/../..' . '/includes/openid-connect-generic-option-logger.php',
+        'Hitobito_Oidc_Option_Settings' => __DIR__ . '/../..' . '/includes/openid-connect-generic-option-settings.php',
+        'Hitobito_Oidc_Settings_Page' => __DIR__ . '/../..' . '/includes/openid-connect-generic-settings-page.php',
     );
 
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInitdf50dab69727c9acc15d5a5590cd963a::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInitdf50dab69727c9acc15d5a5590cd963a::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInitdf50dab69727c9acc15d5a5590cd963a::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInitHitobitoAuth::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInitHitobitoAuth::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInitHitobitoAuth::$classMap;
 
         }, null, ClassLoader::class);
     }

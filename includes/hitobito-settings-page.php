@@ -26,7 +26,7 @@ require_once __DIR__ . '/hitobito-settings-page-users.php';
  *   Hitobito_Settings_Page_Connection  — Connection tab (endpoint URL helpers, do_select_custom)
  *   Hitobito_Settings_Page_Users       — Users tab (format group, role-mappings table)
  */
-class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
+class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
 
     use Hitobito_Settings_Page_Connection;
     use Hitobito_Settings_Page_Users;
@@ -128,12 +128,12 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
      *
      * ← Hitobito: Override to add CSS/JS enqueuing for iOS toggle and auto-config.
      *
-     * @param OpenID_Connect_Generic_Option_Settings $settings Settings instance.
-     * @param OpenID_Connect_Generic_Option_Logger   $logger   Logger instance.
+     * @param Hitobito_Oidc_Option_Settings $settings Settings instance.
+     * @param Hitobito_Oidc_Option_Logger   $logger   Logger instance.
      *
      * @return Hitobito_Settings_Page
      */
-    public static function register( OpenID_Connect_Generic_Option_Settings $settings, OpenID_Connect_Generic_Option_Logger $logger ) {
+    public static function register( Hitobito_Oidc_Option_Settings $settings, Hitobito_Oidc_Option_Logger $logger ) {
         // Create instance and register (parent register doesn't return)
         $settings_page = new static( $settings, $logger );
 
@@ -163,7 +163,7 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
      */
     public static function enqueue_settings_assets( $hook ) {
         // Only enqueue on our settings page
-        if ( 'settings_page_openid-connect-generic-settings' !== $hook ) {
+        if ( 'settings_page_hitobito-auth-settings' !== $hook ) {
             return;
         }
 
@@ -347,7 +347,7 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
                 'custom_value'       => 'custom',
                 'custom_label'       => __( 'Custom URL', 'wordpress-hitobito-login' ),
                 'custom_placeholder' => __( 'https://example.com/', 'wordpress-hitobito-login' ),
-                'disabled'           => defined( 'OIDC_ENDPOINT_URL' ),
+                'disabled'           => defined( 'HITOBITO_AUTH_ENDPOINT_URL' ),
                 'section'            => 'client_settings',
                 // Visibility controlled by JavaScript based on toggle state
             ),
@@ -408,7 +408,7 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
             $original_fields['identity_key']['hidden'] = true;
         }
 
-        return apply_filters( 'openid-connect-generic-settings-fields', array_merge( $new_fields, $original_fields ) );
+        return apply_filters( 'hitobito-auth-settings-fields', array_merge( $new_fields, $original_fields ) );
     }
 
     // ── Sanitization ──────────────────────────────────────────────────────────
@@ -483,7 +483,7 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
                 : array();
 
             $all_hitobito_users = get_users( array(
-                'meta_key' => 'openid-connect-generic-subject-identity',
+                'meta_key' => 'hitobito-auth-subject-identity',
                 'number'   => -1,
                 'fields'   => 'ids',
             ) );
@@ -567,7 +567,7 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
             wp_send_json_error( __( 'Invalid user.', 'wordpress-hitobito-login' ) );
         }
 
-        $meta_key = 'openid-connect-generic-subject-identity';
+        $meta_key = 'hitobito-auth-subject-identity';
 
         if ( '' === $hitobito_id ) {
             delete_user_meta( $user_id, $meta_key );
@@ -607,13 +607,13 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
             'wordpress-hitobito-login-admin',
             plugin_dir_url( __DIR__ ) . 'css/styles-admin.css',
             array(),
-            OpenID_Connect_Generic::VERSION,
+            Hitobito_Oidc::VERSION,
             'all'
         );
 
-        $redirect_uri = admin_url( 'admin-ajax.php?action=openid-connect-authorize' );
+        $redirect_uri = admin_url( 'admin-ajax.php?action=hitobito-auth-authorize' );
         if ( $this->settings->alternate_redirect_uri ) {
-            $redirect_uri = site_url( '/openid-connect-authorize' );
+            $redirect_uri = site_url( '/hitobito-auth-authorize' );
         }
 
         $tabs = array(
@@ -806,7 +806,7 @@ class Hitobito_Settings_Page extends OpenID_Connect_Generic_Settings_Page {
                     </p>
                     <p class="description" style="margin-bottom:12px;">
                         <strong><?php esc_html_e( 'Login Button Shortcode', 'wordpress-hitobito-login' ); ?></strong>
-                        <code>[openid_connect_generic_login_button]</code>
+                        <code>[hitobito_login_button]</code>
                     </p>
                     <div id="hitobito-submit-wrap">
                         <?php submit_button(); ?>

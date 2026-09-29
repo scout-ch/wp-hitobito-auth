@@ -439,7 +439,7 @@ trait Hitobito_Settings_Page_Users {
         $option_name = $this->settings->get_option_name();
 
         $hitobito_users = get_users( array(
-            'meta_key' => 'openid-connect-generic-subject-identity',
+            'meta_key' => 'hitobito-auth-subject-identity',
             'number'   => -1,
             'orderby'  => 'display_name',
             'order'    => 'ASC',
@@ -466,7 +466,7 @@ trait Hitobito_Settings_Page_Users {
 
         // Helper closure to render a table row.
         $render_row = function( $wp_user, $is_bypassed ) use ( $cb_name, $option_name ) {
-            $hid   = get_user_meta( $wp_user->ID, 'openid-connect-generic-subject-identity', true );
+            $hid   = get_user_meta( $wp_user->ID, 'hitobito-auth-subject-identity', true );
             $roles = implode( ', ', array_values( $wp_user->roles ) );
             $search_val = mb_strtolower( $wp_user->display_name . ' ' . $wp_user->user_login );
             ?>
@@ -593,7 +593,7 @@ trait Hitobito_Settings_Page_Users {
      *
      * Lists every WordPress user with an editable Hitobito ID field and a
      * per-row AJAX Save button. Changes are written directly to wp_usermeta
-     * (openid-connect-generic-subject-identity) without a page reload.
+     * (hitobito-auth-subject-identity) without a page reload.
      *
      * @param array<string,mixed> $field Field definition.
      *
@@ -601,7 +601,7 @@ trait Hitobito_Settings_Page_Users {
      */
     public function do_user_identity_manager( $field ) {
         $nonce     = wp_create_nonce( 'hitobito_save_user_identity' );
-        $meta_key  = 'openid-connect-generic-subject-identity';
+        $meta_key  = 'hitobito-auth-subject-identity';
 
         $all_users = get_users( array(
             'number'  => -1,

@@ -2,7 +2,7 @@
 /**
  * Plugin logging class.
  *
- * @package   OpenID_Connect_Generic
+ * @package   Hitobito_Oidc
  * @category  Logging
  * @author    Jonathan Daggerhart <jonathan@daggerhart.com>
  * @copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
@@ -10,21 +10,21 @@
  */
 
 /**
- * OpenID_Connect_Generic_Option_Logger class.
+ * Hitobito_Oidc_Option_Logger class.
  *
  * Simple class for logging messages to the options table.
  *
- * @package  OpenID_Connect_Generic
+ * @package  Hitobito_Oidc
  * @category Logging
  */
-class OpenID_Connect_Generic_Option_Logger {
+class Hitobito_Oidc_Option_Logger {
 
 	/**
 	 * Thw WordPress option name/key.
 	 *
 	 * @var string
 	 */
-	const OPTION_NAME = 'openid-connect-generic-logs';
+	const OPTION_NAME = 'hitobito-auth-logs';
 
 	/**
 	 * The default message type.

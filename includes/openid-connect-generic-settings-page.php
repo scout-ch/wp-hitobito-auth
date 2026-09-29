@@ -2,7 +2,7 @@
 /**
  * Plugin Admin settings page class.
  *
- * @package   OpenID_Connect_Generic
+ * @package   Hitobito_Oidc
  * @category  Settings
  * @author    Jonathan Daggerhart <jonathan@daggerhart.com>
  * @copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
@@ -10,26 +10,26 @@
  */
 
 /**
- * OpenID_Connect_Generic_Settings_Page class.
+ * Hitobito_Oidc_Settings_Page class.
  *
  * Admin settings page.
  *
- * @package OpenID_Connect_Generic
+ * @package Hitobito_Oidc
  * @category  Settings
  */
-class OpenID_Connect_Generic_Settings_Page {
+class Hitobito_Oidc_Settings_Page {
 
 	/**
 	 * Local copy of the settings provided by the base plugin.
 	 *
-	 * @var OpenID_Connect_Generic_Option_Settings
+	 * @var Hitobito_Oidc_Option_Settings
 	 */
 	protected $settings;
 
 	/**
 	 * Instance of the plugin logger.
 	 *
-	 * @var OpenID_Connect_Generic_Option_Logger
+	 * @var Hitobito_Oidc_Option_Logger
 	 */
 	protected $logger;
 
@@ -46,7 +46,7 @@ class OpenID_Connect_Generic_Settings_Page {
 	 *
 	 * @var string
 	 */
-	protected $options_page_name = 'openid-connect-generic-settings';
+	protected $options_page_name = 'hitobito-auth-settings';
 
 	/**
 	 * Options page settings group name.
@@ -58,10 +58,10 @@ class OpenID_Connect_Generic_Settings_Page {
 	/**
 	 * Settings page class constructor.
 	 *
-	 * @param OpenID_Connect_Generic_Option_Settings $settings The plugin settings object.
-	 * @param OpenID_Connect_Generic_Option_Logger   $logger   The plugin logging class object.
+	 * @param Hitobito_Oidc_Option_Settings $settings The plugin settings object.
+	 * @param Hitobito_Oidc_Option_Logger   $logger   The plugin logging class object.
 	 */
-	public function __construct( OpenID_Connect_Generic_Option_Settings $settings, OpenID_Connect_Generic_Option_Logger $logger ) {
+	public function __construct( Hitobito_Oidc_Option_Settings $settings, Hitobito_Oidc_Option_Logger $logger ) {
 
 		$this->settings             = $settings;
 		$this->logger               = $logger;
@@ -101,12 +101,12 @@ class OpenID_Connect_Generic_Settings_Page {
 	/**
 	 * Hook the settings page into WordPress.
 	 *
-	 * @param OpenID_Connect_Generic_Option_Settings $settings A plugin settings object instance.
-	 * @param OpenID_Connect_Generic_Option_Logger   $logger   A plugin logger object instance.
+	 * @param Hitobito_Oidc_Option_Settings $settings A plugin settings object instance.
+	 * @param Hitobito_Oidc_Option_Logger   $logger   A plugin logger object instance.
 	 *
 	 * @return void
 	 */
-	public static function register( OpenID_Connect_Generic_Option_Settings $settings, OpenID_Connect_Generic_Option_Logger $logger ) {
+	public static function register( Hitobito_Oidc_Option_Settings $settings, Hitobito_Oidc_Option_Logger $logger ) {
 		$settings_page = new static( $settings, $logger );
 
 		// Add our options page the the admin menu.
@@ -240,7 +240,7 @@ class OpenID_Connect_Generic_Settings_Page {
 					'button' => __( 'OpenID Connect button on login form', 'wordpress-hitobito-login' ),
 					'auto'   => __( 'Auto Login - SSO', 'wordpress-hitobito-login' ),
 				),
-				'disabled'    => defined( 'OIDC_LOGIN_TYPE' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_LOGIN_TYPE' ),
 				'section'     => 'client_settings',
 			),
 			'login_button_text' => array(
@@ -255,14 +255,14 @@ class OpenID_Connect_Generic_Settings_Page {
 				'description' => __( 'The ID this client will be recognized as when connecting the to Identity provider server.', 'wordpress-hitobito-login' ),
 				'example'     => 'my-wordpress-client-id',
 				'type'        => 'text',
-				'disabled'    => defined( 'OIDC_CLIENT_ID' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_CLIENT_ID' ),
 				'section'     => 'client_settings',
 			),
 			'client_secret'     => array(
 				'title'       => __( 'Client Secret Key', 'wordpress-hitobito-login' ),
 				'description' => __( 'Arbitrary secret key the server expects from this client. Can be anything, but should be very unique.', 'wordpress-hitobito-login' ),
 				'type'        => 'text',
-				'disabled'    => defined( 'OIDC_CLIENT_SECRET' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_CLIENT_SECRET' ),
 				'section'     => 'client_settings',
 			),
 			'scope'             => array(
@@ -270,7 +270,7 @@ class OpenID_Connect_Generic_Settings_Page {
 				'description' => __( 'Space separated list of scopes this client should access.', 'wordpress-hitobito-login' ),
 				'example'     => 'email profile openid offline_access',
 				'type'        => 'text',
-				'disabled'    => defined( 'OIDC_CLIENT_SCOPE' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_CLIENT_SCOPE' ),
 				'section'     => 'client_settings',
 			),
 			'endpoint_login'    => array(
@@ -278,7 +278,7 @@ class OpenID_Connect_Generic_Settings_Page {
 				'description' => __( 'Identify provider authorization endpoint.', 'wordpress-hitobito-login' ),
 				'example'     => 'https://example.com/oauth2/authorize',
 				'type'        => 'text',
-				'disabled'    => defined( 'OIDC_ENDPOINT_LOGIN_URL' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_ENDPOINT_LOGIN_URL' ),
 				'section'     => 'client_settings',
 			),
 			'endpoint_userinfo' => array(
@@ -286,7 +286,7 @@ class OpenID_Connect_Generic_Settings_Page {
 				'description' => __( 'Identify provider User information endpoint.', 'wordpress-hitobito-login' ),
 				'example'     => 'https://example.com/oauth2/UserInfo',
 				'type'        => 'text',
-				'disabled'    => defined( 'OIDC_ENDPOINT_USERINFO_URL' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_ENDPOINT_USERINFO_URL' ),
 				'section'     => 'client_settings',
 			),
 			'endpoint_token'    => array(
@@ -294,7 +294,7 @@ class OpenID_Connect_Generic_Settings_Page {
 				'description' => __( 'Identify provider token endpoint.', 'wordpress-hitobito-login' ),
 				'example'     => 'https://example.com/oauth2/token',
 				'type'        => 'text',
-				'disabled'    => defined( 'OIDC_ENDPOINT_TOKEN_URL' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_ENDPOINT_TOKEN_URL' ),
 				'section'     => 'client_settings',
 			),
 			'endpoint_end_session'    => array(
@@ -302,7 +302,7 @@ class OpenID_Connect_Generic_Settings_Page {
 				'description' => __( 'Identify provider logout endpoint.', 'wordpress-hitobito-login' ),
 				'example'     => 'https://example.com/oauth2/logout',
 				'type'        => 'text',
-				'disabled'    => defined( 'OIDC_ENDPOINT_LOGOUT_URL' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_ENDPOINT_LOGOUT_URL' ),
 				'section'     => 'client_settings',
 			),
 			'endpoint_jwks' => array(
@@ -310,7 +310,7 @@ class OpenID_Connect_Generic_Settings_Page {
 				'description' => __( 'Identity provider JWKS (JSON Web Key Set) endpoint for JWT signature verification. Usually found at /.well-known/jwks.json', 'wordpress-hitobito-login' ),
 				'example'     => 'https://example.com/.well-known/jwks.json',
 				'type'        => 'text',
-				'disabled'    => defined( 'OIDC_ENDPOINT_JWKS_URL' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_ENDPOINT_JWKS_URL' ),
 				'section'     => 'client_settings',
 			),
 			'issuer' => array(
@@ -318,7 +318,7 @@ class OpenID_Connect_Generic_Settings_Page {
 				'description' => __( 'Identity provider issuer URL for JWT validation. If not set, the issuer will be automatically derived from the Login Endpoint URL. Only configure this if your IDP uses a different issuer than the base URL of the login endpoint.', 'wordpress-hitobito-login' ),
 				'example'     => 'https://example.com',
 				'type'        => 'text',
-				'disabled'    => defined( 'OIDC_ISSUER' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_ISSUER' ),
 				'section'     => 'client_settings',
 			),
 			'jwks_cache_ttl' => array(
@@ -332,7 +332,7 @@ class OpenID_Connect_Generic_Settings_Page {
 				'title'       => __( 'ACR values', 'wordpress-hitobito-login' ),
 				'description' => __( 'Use a specific defined authentication contract from the IDP - optional.', 'wordpress-hitobito-login' ),
 				'type'        => 'text',
-				'disabled'    => defined( 'OIDC_ACR_VALUES' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_ACR_VALUES' ),
 				'section'     => 'client_settings',
 			),
 			'identity_key'     => array(
@@ -353,7 +353,7 @@ class OpenID_Connect_Generic_Settings_Page {
 				'title'       => __( 'Enforce Privacy', 'wordpress-hitobito-login' ),
 				'description' => __( 'Require users be logged in to see the site.', 'wordpress-hitobito-login' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'OIDC_ENFORCE_PRIVACY' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_ENFORCE_PRIVACY' ),
 				'section'     => 'authorization_settings',
 			),
 			'alternate_redirect_uri'   => array(
@@ -419,47 +419,47 @@ class OpenID_Connect_Generic_Settings_Page {
 				'title'       => __( 'Link Existing Users', 'wordpress-hitobito-login' ),
 				'description' => __( 'If a WordPress account already exists with the same identity as a newly-authenticated user over OpenID Connect, login as that user instead of generating an error.', 'wordpress-hitobito-login' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'OIDC_LINK_EXISTING_USERS' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_LINK_EXISTING_USERS' ),
 				'section'     => 'user_settings',
 			),
 			'create_if_does_not_exist'   => array(
 				'title'       => __( 'Create user if does not exist', 'wordpress-hitobito-login' ),
 				'description' => __( 'If the user identity is not linked to an existing WordPress user, it is created. If this setting is not enabled, and if the user authenticates with an account which is not linked to an existing WordPress user, then the authentication will fail.', 'wordpress-hitobito-login' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'OIDC_CREATE_IF_DOES_NOT_EXIST' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_CREATE_IF_DOES_NOT_EXIST' ),
 				'section'     => 'user_settings',
 			),
 			'redirect_user_back'   => array(
 				'title'       => __( 'Redirect Back to Origin Page', 'wordpress-hitobito-login' ),
 				'description' => __( 'After a successful OpenID Connect authentication, this will redirect the user back to the page on which they clicked the OpenID Connect login button. This will cause the login process to proceed in a traditional WordPress fashion. For example, users logging in through the default wp-login.php page would end up on the WordPress Dashboard and users logging in through the WooCommerce "My Account" page would end up on their account page.', 'wordpress-hitobito-login' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'OIDC_REDIRECT_USER_BACK' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_REDIRECT_USER_BACK' ),
 				'section'     => 'user_settings',
 			),
 			'redirect_on_logout'   => array(
 				'title'       => __( 'Redirect to the login screen when session is expired', 'wordpress-hitobito-login' ),
 				'description' => __( 'When enabled, this will automatically redirect the user back to the WordPress login page if their access token has expired.', 'wordpress-hitobito-login' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'OIDC_REDIRECT_ON_LOGOUT' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_REDIRECT_ON_LOGOUT' ),
 				'section'     => 'user_settings',
 			),
 			'enable_logging'    => array(
 				'title'       => __( 'Enable Logging', 'wordpress-hitobito-login' ),
 				'description' => __( 'Very simple log messages for debugging purposes.', 'wordpress-hitobito-login' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'OIDC_ENABLE_LOGGING' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_ENABLE_LOGGING' ),
 				'section'     => 'log_settings',
 			),
 			'log_limit'         => array(
 				'title'       => __( 'Log Limit', 'wordpress-hitobito-login' ),
 				'description' => __( 'Number of items to keep in the log. These logs are stored as an option in the database, so space is limited.', 'wordpress-hitobito-login' ),
 				'type'        => 'number',
-				'disabled'    => defined( 'OIDC_LOG_LIMIT' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_LOG_LIMIT' ),
 				'section'     => 'log_settings',
 			),
 		);
 
-		return apply_filters( 'openid-connect-generic-settings-fields', $fields );
+		return apply_filters( 'hitobito-auth-settings-fields', $fields );
 	}
 
 	/**
@@ -493,12 +493,12 @@ class OpenID_Connect_Generic_Settings_Page {
 		// Handle discovery form submission before any output.
 		$this->handle_discovery_import();
 
-		wp_enqueue_style( 'wordpress-hitobito-login-admin', plugin_dir_url( __DIR__ ) . 'css/styles-admin.css', array(), OpenID_Connect_Generic::VERSION, 'all' );
+		wp_enqueue_style( 'wordpress-hitobito-login-admin', plugin_dir_url( __DIR__ ) . 'css/styles-admin.css', array(), Hitobito_Oidc::VERSION, 'all' );
 
-		$redirect_uri = admin_url( 'admin-ajax.php?action=openid-connect-authorize' );
+		$redirect_uri = admin_url( 'admin-ajax.php?action=hitobito-auth-authorize' );
 
 		if ( $this->settings->alternate_redirect_uri ) {
-			$redirect_uri = site_url( '/openid-connect-authorize' );
+			$redirect_uri = site_url( '/hitobito-auth-authorize' );
 		}
 		?>
 		<div class="wrap">
@@ -525,11 +525,11 @@ class OpenID_Connect_Generic_Settings_Page {
 			</p>
 			<p class="description">
 				<strong><?php esc_html_e( 'Login Button Shortcode', 'wordpress-hitobito-login' ); ?></strong>
-				<code>[openid_connect_generic_login_button]</code>
+				<code>[hitobito_login_button]</code>
 			</p>
 			<p class="description">
 				<strong><?php esc_html_e( 'Authentication URL Shortcode', 'wordpress-hitobito-login' ); ?></strong>
-				<code>[openid_connect_generic_auth_url]</code>
+				<code>[hitobito_auth_url]</code>
 			</p>
 
 			<?php if ( $this->settings->enable_logging ) { ?>
@@ -824,7 +824,7 @@ class OpenID_Connect_Generic_Settings_Page {
 			! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['oidc_discovery_nonce'] ) ), 'oidc_discovery_import' )
 		) {
 			add_settings_error(
-				'openid-connect-generic',
+				'hitobito-auth',
 				'invalid-nonce',
 				__( 'Security check failed. Please try again.', 'wordpress-hitobito-login' ),
 				'error'
@@ -842,7 +842,7 @@ class OpenID_Connect_Generic_Settings_Page {
 
 		if ( is_wp_error( $discovery ) ) {
 			add_settings_error(
-				'openid-connect-generic',
+				'hitobito-auth',
 				$discovery->get_error_code(),
 				$discovery->get_error_message(),
 				'error'
@@ -866,7 +866,7 @@ class OpenID_Connect_Generic_Settings_Page {
 		// Show success message.
 		$field_count = count( $populated_fields );
 		add_settings_error(
-			'openid-connect-generic',
+			'hitobito-auth',
 			'discovery-success',
 			sprintf(
 				/* translators: %d: number of fields populated */
