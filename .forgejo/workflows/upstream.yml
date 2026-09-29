@@ -42,6 +42,9 @@ name: upstream
 
 on:
   push:
+    # Branches only: without this, pushing a release tag fires a second run
+    # on the same commit, and release.yml already runs `doctor` for tags.
+    branches: [main]
     # Kept literal rather than a YAML anchor: GitHub Actions rejects anchors
     # outright, and Forgejo tracks that behaviour closely enough not to risk it.
     paths:
