@@ -3,7 +3,7 @@ Contributors: pfadilaupen
 Tags: hitobito, sso, openidconnect, login, roles
 Requires at least: 6.8.3
 Tested up to: 7.1
-Stable tag: 0.2.2
+Stable tag: 0.2.3
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -110,6 +110,9 @@ contacted when this feature is used.
    instance.
 
 == Changelog ==
+
+= 0.2.3 =
+* Text domain changed to `hitobito-auth` and heredoc removed so the plugin passes the WordPress.org upload check.
 
 = 0.2.2 =
 * Set a separate Author URI so the plugin passes the WordPress.org upload check.
