@@ -42,6 +42,14 @@ tools/upstream/fork-renames.tsv text eol=lf
 /codecov.yml export-ignore
 /wp-cli.yml export-ignore
 
+# WordPress.org directory art (banners, icons, screenshots). Not part of the
+# plugin: it goes into the SVN repo's top-level assets/ folder, not the zip.
+/.wordpress-org/ export-ignore
+# Source art for the above. Only assets/hitobito-group-explorer.html (added by
+# release.yml) is read at runtime.
+/assets/*.xcf export-ignore
+/assets/icon.jpg export-ignore
+
 # Ignored files during export.
 /.editorconfig export-ignore
 /.gitattributes export-ignore

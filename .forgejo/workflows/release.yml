@@ -231,7 +231,7 @@ jobs:
 
           # Development scaffolding must not ship. composer.json is
           # deliberately NOT in this list - see .gitattributes.
-          for f in tools/ tests/ .forgejo/ .gitmodules; do
+          for f in tools/ tests/ .forgejo/ .gitmodules .wordpress-org/ assets/banner assets/icon.jpg; do
             if printf '%s\n' "$LIST" | grep -Fq "wordpress-hitobito-login/$f"; then
               fail "development file leaked into the archive: $f"
             fi
