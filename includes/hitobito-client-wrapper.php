@@ -311,7 +311,7 @@ class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
 		wp_safe_redirect(
 			wp_login_url() .
 			'?login-error=access-denied' .
-			'&message=' . urlencode( __( 'Access denied.', 'wordpress-hitobito-login' ) )
+			'&message=' . urlencode( __( 'Access denied.', 'hitobito-auth' ) )
 		);
 		exit;
 	}
@@ -358,7 +358,7 @@ class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
 	 */
 	protected function flow_result_to_error( Hitobito_Auth_Flow_Result $result ) {
 		$code = $result->error_code    ? $result->error_code    : 'hitobito-flow-denied';
-		$msg  = $result->error_message ? $result->error_message : __( 'Login denied by Hitobito role mapping.', 'wordpress-hitobito-login' );
+		$msg  = $result->error_message ? $result->error_message : __( 'Login denied by Hitobito role mapping.', 'hitobito-auth' );
 		return new WP_Error( $code, $msg );
 	}
 }

@@ -43,7 +43,7 @@ trait Hitobito_Settings_Page_Users {
                 <div class="hfg-header-empty"></div>
                 <div class="hfg-header-empty"></div>
                 <div class="hfg-header-label">
-                    <?php esc_html_e( 'Update on login', 'wordpress-hitobito-login' ); ?>
+                    <?php esc_html_e( 'Update on login', 'hitobito-auth' ); ?>
                 </div>
             </div>
             <?php foreach ( $sub_fields as $key => $label ) :
@@ -76,7 +76,7 @@ trait Hitobito_Settings_Page_Users {
                                    <?php checked( $update_val, true ); ?>>
                         <?php else : ?>
                             <span class="hfg-never">
-                                <?php esc_html_e( 'never', 'wordpress-hitobito-login' ); ?>
+                                <?php esc_html_e( 'never', 'hitobito-auth' ); ?>
                             </span>
                         <?php endif; ?>
                     </div>
@@ -117,15 +117,15 @@ trait Hitobito_Settings_Page_Users {
                 <thead>
                     <tr>
                         <th>
-                            <?php esc_html_e( 'Group ID(s)', 'wordpress-hitobito-login' ); ?>
-                            <br><small><?php esc_html_e( 'comma-separated or *', 'wordpress-hitobito-login' ); ?></small>
+                            <?php esc_html_e( 'Group ID(s)', 'hitobito-auth' ); ?>
+                            <br><small><?php esc_html_e( 'comma-separated or *', 'hitobito-auth' ); ?></small>
                         </th>
                         <th>
-                            <?php esc_html_e( 'Role class(es)', 'wordpress-hitobito-login' ); ?>
-                            <br><small><?php esc_html_e( 'comma-separated or *', 'wordpress-hitobito-login' ); ?></small>
+                            <?php esc_html_e( 'Role class(es)', 'hitobito-auth' ); ?>
+                            <br><small><?php esc_html_e( 'comma-separated or *', 'hitobito-auth' ); ?></small>
                         </th>
-                        <th><?php esc_html_e( 'WordPress role', 'wordpress-hitobito-login' ); ?></th>
-                        <th><?php esc_html_e( 'Actions', 'wordpress-hitobito-login' ); ?></th>
+                        <th><?php esc_html_e( 'WordPress role', 'hitobito-auth' ); ?></th>
+                        <th><?php esc_html_e( 'Actions', 'hitobito-auth' ); ?></th>
                     </tr>
                 </thead>
                 <tbody id="hitobito-role-mappings-body" data-next-index="<?php print esc_attr( strval( $next_index ) ); ?>">
@@ -136,7 +136,7 @@ trait Hitobito_Settings_Page_Users {
             </table>
             <p>
                 <button type="button" class="button" id="hitobito-add-role-mapping">
-                    <?php esc_html_e( 'Add mapping', 'wordpress-hitobito-login' ); ?>
+                    <?php esc_html_e( 'Add mapping', 'hitobito-auth' ); ?>
                 </button>
             </p>
         </div>
@@ -192,7 +192,7 @@ trait Hitobito_Settings_Page_Users {
         ?>
         <p style="margin-top:16px;padding-top:12px;border-top:1px solid #dcdcde;">
             <button type="button" class="button" id="hitobito-group-explorer-toggle">
-                <?php esc_html_e( 'Explore Groups', 'wordpress-hitobito-login' ); ?>
+                <?php esc_html_e( 'Explore Groups', 'hitobito-auth' ); ?>
             </button>
         </p>
         <div id="hitobito-group-explorer-error" class="notice notice-error inline" style="display:none;margin:8px 0 12px;max-width:700px;">
@@ -202,7 +202,7 @@ trait Hitobito_Settings_Page_Users {
             <iframe id="hitobito-group-explorer-frame"
                     data-src="<?php echo esc_url( $group_explorer_src ); ?>"
                     style="width:100%;height:700px;border:none;outline:none;background:transparent;"
-                    title="<?php esc_attr_e( 'Hitobito Group Explorer', 'wordpress-hitobito-login' ); ?>"></iframe>
+                    title="<?php esc_attr_e( 'Hitobito Group Explorer', 'hitobito-auth' ); ?>"></iframe>
         </div>
         <script>
         (function(){
@@ -214,10 +214,10 @@ trait Hitobito_Settings_Page_Users {
             var issuerField = document.getElementById('issuer');
             if ( ! btn || ! wrap || ! frame || ! errorBox || ! errorText ) { return; }
 
-            var openLabel      = <?php echo wp_json_encode( __( 'Explore Groups', 'wordpress-hitobito-login' ) ); ?>;
-            var closeLabel     = <?php echo wp_json_encode( __( 'Hide Group Explorer', 'wordpress-hitobito-login' ) ); ?>;
-            var noIssuerText   = <?php echo wp_json_encode( __( 'Set an Issuer URL on the Connection tab first — the Group Explorer needs it to know which Hitobito wagon to load.', 'wordpress-hitobito-login' ) ); ?>;
-            var notAvailableText = <?php echo wp_json_encode( __( 'The Group Explorer app is not available in this install.', 'wordpress-hitobito-login' ) ); ?>;
+            var openLabel      = <?php echo wp_json_encode( __( 'Explore Groups', 'hitobito-auth' ) ); ?>;
+            var closeLabel     = <?php echo wp_json_encode( __( 'Hide Group Explorer', 'hitobito-auth' ) ); ?>;
+            var noIssuerText   = <?php echo wp_json_encode( __( 'Set an Issuer URL on the Connection tab first — the Group Explorer needs it to know which Hitobito wagon to load.', 'hitobito-auth' ) ); ?>;
+            var notAvailableText = <?php echo wp_json_encode( __( 'The Group Explorer app is not available in this install.', 'hitobito-auth' ) ); ?>;
 
             // Bare hostname from the Issuer field: subdomains kept, protocol,
             // port, path and trailing slash stripped. Delegates to the
@@ -302,7 +302,7 @@ trait Hitobito_Settings_Page_Users {
         if ( $wp_role_value && ! isset( $role_choices[ $wp_role_value ] ) ) {
             $role_choices[ $wp_role_value ] = sprintf(
                 /* translators: %s: role slug */
-                __( '%s (missing)', 'wordpress-hitobito-login' ),
+                __( '%s (missing)', 'hitobito-auth' ),
                 $wp_role_value
             );
         }
@@ -314,14 +314,14 @@ trait Hitobito_Settings_Page_Users {
                 <input type="text"
                        name="<?php print esc_attr( $base_name . '[' . $index . '][group]' ); ?>"
                        value="<?php print esc_attr( $group_value ); ?>"
-                       placeholder="<?php esc_attr_e( '1558, 1559 or *', 'wordpress-hitobito-login' ); ?>"
+                       placeholder="<?php esc_attr_e( '1558, 1559 or *', 'hitobito-auth' ); ?>"
                        class="regular-text">
             </td>
             <td>
                 <input type="text"
                        name="<?php print esc_attr( $base_name . '[' . $index . '][role]' ); ?>"
                        value="<?php print esc_attr( $role_value ); ?>"
-                       placeholder="<?php esc_attr_e( 'Group::Layer::Role, … or *', 'wordpress-hitobito-login' ); ?>"
+                       placeholder="<?php esc_attr_e( 'Group::Layer::Role, … or *', 'hitobito-auth' ); ?>"
                        class="regular-text">
             </td>
             <td>
@@ -336,7 +336,7 @@ trait Hitobito_Settings_Page_Users {
             </td>
             <td>
                 <button type="button" class="button-link delete hitobito-delete-role-mapping">
-                    <?php esc_html_e( 'Remove', 'wordpress-hitobito-login' ); ?>
+                    <?php esc_html_e( 'Remove', 'hitobito-auth' ); ?>
                 </button>
             </td>
         </tr>
@@ -362,8 +362,8 @@ trait Hitobito_Settings_Page_Users {
 
         $roles   = function_exists( 'get_editable_roles' ) ? get_editable_roles() : array();
         $choices = array(
-            '' => __( 'Select a role…', 'wordpress-hitobito-login' ),
-            $this->get_role_none_value() => __( 'No role (None)', 'wordpress-hitobito-login' ),
+            '' => __( 'Select a role…', 'hitobito-auth' ),
+            $this->get_role_none_value() => __( 'No role (None)', 'hitobito-auth' ),
         );
 
         foreach ( $roles as $slug => $details ) {
@@ -446,7 +446,7 @@ trait Hitobito_Settings_Page_Users {
         ) );
 
         if ( empty( $hitobito_users ) ) {
-            echo '<div id="' . esc_attr( $field['key'] ) . '"><p class="description">' . esc_html__( 'No Hitobito-linked users found yet. Users appear here after their first login via Hitobito.', 'wordpress-hitobito-login' ) . '</p></div>';
+            echo '<div id="' . esc_attr( $field['key'] ) . '"><p class="description">' . esc_html__( 'No Hitobito-linked users found yet. Users appear here after their first login via Hitobito.', 'hitobito-auth' ) . '</p></div>';
             $this->do_field_description( $field );
             return;
         }
@@ -490,10 +490,10 @@ trait Hitobito_Settings_Page_Users {
             <thead>
                 <tr>
                     <th style="width:36px;"></th>
-                    <th><?php esc_html_e( 'User',          'wordpress-hitobito-login' ); ?></th>
-                    <th><?php esc_html_e( 'Username',      'wordpress-hitobito-login' ); ?></th>
-                    <th><?php esc_html_e( 'Hitobito ID',   'wordpress-hitobito-login' ); ?></th>
-                    <th><?php esc_html_e( 'Current roles', 'wordpress-hitobito-login' ); ?></th>
+                    <th><?php esc_html_e( 'User',          'hitobito-auth' ); ?></th>
+                    <th><?php esc_html_e( 'Username',      'hitobito-auth' ); ?></th>
+                    <th><?php esc_html_e( 'Hitobito ID',   'hitobito-auth' ); ?></th>
+                    <th><?php esc_html_e( 'Current roles', 'hitobito-auth' ); ?></th>
                 </tr>
             </thead>
         <?php };
@@ -505,7 +505,7 @@ trait Hitobito_Settings_Page_Users {
             <p style="margin:0 0 6px;font-weight:600;font-size:13px;max-width:700px;">
                 <?php
                 /* translators: %d: number of bypassed users */
-                printf( esc_html( _n( '%d user bypasses role mapping', '%d users bypass role mapping', count( $bypassed_users ), 'wordpress-hitobito-login' ) ), count( $bypassed_users ) );
+                printf( esc_html( _n( '%d user bypasses role mapping', '%d users bypass role mapping', count( $bypassed_users ), 'hitobito-auth' ) ), count( $bypassed_users ) );
                 ?>
             </p>
             <table class="widefat striped hitobito-bypass-table" style="margin-bottom:12px;max-width:700px;">
@@ -523,7 +523,7 @@ trait Hitobito_Settings_Page_Users {
                     <?php
                     printf(
                         /* translators: %d: number of remaining users not already shown above. */
-                        esc_html( _n( 'Add bypass for %d other user…', 'Add bypass for %d other users…', count( $normal_users ), 'wordpress-hitobito-login' ) ),
+                        esc_html( _n( 'Add bypass for %d other user…', 'Add bypass for %d other users…', count( $normal_users ), 'hitobito-auth' ) ),
                         count( $normal_users )
                     );
                     ?>
@@ -531,7 +531,7 @@ trait Hitobito_Settings_Page_Users {
                 <div style="padding:8px 12px 12px;">
                     <input type="text"
                            class="hitobito-bypass-search"
-                           placeholder="<?php esc_attr_e( 'Filter by name or username…', 'wordpress-hitobito-login' ); ?>"
+                           placeholder="<?php esc_attr_e( 'Filter by name or username…', 'hitobito-auth' ); ?>"
                            style="width:100%;margin-bottom:8px;box-sizing:border-box;">
                     <div style="max-height:320px;overflow-y:auto;border:1px solid #dcdcde;">
                         <table class="widefat striped hitobito-bypass-table" id="hitobito-bypass-normal-table" style="border:none;">
@@ -612,8 +612,8 @@ trait Hitobito_Settings_Page_Users {
         <div id="<?php echo esc_attr( $field['key'] ); ?>">
         <div class="notice notice-warning inline" style="max-width:700px;margin:0 0 12px 0;padding:10px 14px;background:#fffbeb !important;">
             <p style="margin:0;font-size:13px;">
-                <strong style="color:#c5221f;"><?php esc_html_e( 'Warning:', 'wordpress-hitobito-login' ); ?></strong>
-                <?php esc_html_e( 'Linking a WordPress account to a Hitobito ID means that the next time that Hitobito person logs in, their data will be applied to this WordPress account and they will gain access to it. Setting an incorrect ID can grant another person access to an existing account.', 'wordpress-hitobito-login' ); ?>
+                <strong style="color:#c5221f;"><?php esc_html_e( 'Warning:', 'hitobito-auth' ); ?></strong>
+                <?php esc_html_e( 'Linking a WordPress account to a Hitobito ID means that the next time that Hitobito person logs in, their data will be applied to this WordPress account and they will gain access to it. Setting an incorrect ID can grant another person access to an existing account.', 'hitobito-auth' ); ?>
             </p>
         </div>
 
@@ -622,22 +622,22 @@ trait Hitobito_Settings_Page_Users {
                 <span class="huid-arrow" style="font-size:11px;color:#646970;transition:transform .15s;">&#9654;</span>
                 <?php printf(
                     /* translators: %d: total number of users listed below. */
-                    esc_html( _n( 'Manage Hitobito link for %d user…', 'Manage Hitobito links for %d users…', count( $all_users ), 'wordpress-hitobito-login' ) ),
+                    esc_html( _n( 'Manage Hitobito link for %d user…', 'Manage Hitobito links for %d users…', count( $all_users ), 'hitobito-auth' ) ),
                     count( $all_users )
                 ); ?>
             </summary>
             <div style="padding:8px 12px 12px;">
                 <input type="text"
                        id="huid-search"
-                       placeholder="<?php esc_attr_e( 'Filter by name or username…', 'wordpress-hitobito-login' ); ?>"
+                       placeholder="<?php esc_attr_e( 'Filter by name or username…', 'hitobito-auth' ); ?>"
                        style="width:100%;margin-bottom:8px;box-sizing:border-box;">
 
                 <table class="widefat striped" id="huid-table" style="table-layout:auto;">
                     <thead>
                         <tr>
-                            <th style="width:30%;"><?php esc_html_e( 'Display Name',  'wordpress-hitobito-login' ); ?></th>
-                            <th style="width:25%;"><?php esc_html_e( 'Username',       'wordpress-hitobito-login' ); ?></th>
-                            <th style="width:20%;"><?php esc_html_e( 'Hitobito ID',    'wordpress-hitobito-login' ); ?></th>
+                            <th style="width:30%;"><?php esc_html_e( 'Display Name',  'hitobito-auth' ); ?></th>
+                            <th style="width:25%;"><?php esc_html_e( 'Username',       'hitobito-auth' ); ?></th>
+                            <th style="width:20%;"><?php esc_html_e( 'Hitobito ID',    'hitobito-auth' ); ?></th>
                             <th></th>
                         </tr>
                     </thead>
@@ -654,7 +654,7 @@ trait Hitobito_Settings_Page_Users {
                                        data-user-id="<?php echo esc_attr( $wp_user->ID ); ?>"
                                        data-original="<?php echo esc_attr( $hid ); ?>"
                                        value="<?php echo esc_attr( $hid ); ?>"
-                                       placeholder="<?php esc_attr_e( 'not linked', 'wordpress-hitobito-login' ); ?>"
+                                       placeholder="<?php esc_attr_e( 'not linked', 'hitobito-auth' ); ?>"
                                        style="width:100%;box-sizing:border-box;min-width:80px;">
                             </td>
                             <td style="white-space:nowrap;">
@@ -662,7 +662,7 @@ trait Hitobito_Settings_Page_Users {
                                         class="button huid-save"
                                         data-user-id="<?php echo esc_attr( $wp_user->ID ); ?>"
                                         data-nonce="<?php echo esc_attr( $nonce ); ?>">
-                                    <?php esc_html_e( 'Save', 'wordpress-hitobito-login' ); ?>
+                                    <?php esc_html_e( 'Save', 'hitobito-auth' ); ?>
                                 </button>
                                 <span class="huid-status" style="margin-left:6px;font-size:12px;"></span>
                             </td>

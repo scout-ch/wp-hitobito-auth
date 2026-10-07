@@ -57,7 +57,7 @@ class Hitobito_Login_Form extends Hitobito_Oidc_Login_Form {
 		if ( 'access-denied' === $error_code ) {
 			?>
 			<div id="login_error" class="notice notice-error" aria-live="polite" role="alert">
-				<p><?php esc_html_e( 'Login failed. Please try again, or contact your administrator if this keeps happening.', 'wordpress-hitobito-login' ); ?></p>
+				<p><?php esc_html_e( 'Login failed. Please try again, or contact your administrator if this keeps happening.', 'hitobito-auth' ); ?></p>
 			</div>
 			<?php
 		} else {
@@ -68,7 +68,7 @@ class Hitobito_Login_Form extends Hitobito_Oidc_Login_Form {
 					<?php
 					printf(
 						/* translators: %1$s is the error code from the IDP. */
-						esc_html__( 'Error (%1$s)', 'wordpress-hitobito-login' ),
+						esc_html__( 'Error (%1$s)', 'hitobito-auth' ),
 						esc_html( $error_code )
 					);
 					?>

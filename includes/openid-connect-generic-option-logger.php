@@ -227,31 +227,31 @@ class Hitobito_Oidc_Option_Logger {
 		?>
 		<table id="logger-table" class="wp-list-table widefat fixed striped posts">
 			<thead>
-				<th class="col-details"><?php esc_html_e( 'Details', 'wordpress-hitobito-login' ); ?></th>
-				<th class="col-data"><?php esc_html_e( 'Data', 'wordpress-hitobito-login' ); ?></th>
+				<th class="col-details"><?php esc_html_e( 'Details', 'hitobito-auth' ); ?></th>
+				<th class="col-data"><?php esc_html_e( 'Data', 'hitobito-auth' ); ?></th>
 			</thead>
 			<tbody>
 			<?php foreach ( $logs as $log ) { ?>
 				<tr>
 					<td class="col-details">
 						<div>
-							<label><?php esc_html_e( 'Date', 'wordpress-hitobito-login' ); ?></label>
+							<label><?php esc_html_e( 'Date', 'hitobito-auth' ); ?></label>
 							<?php print esc_html( ! empty( $log['time'] ) ? gmdate( 'Y-m-d H:i:s', $log['time'] ) : '' ); ?>
 						</div>
 						<div>
-							<label><?php esc_html_e( 'Type', 'wordpress-hitobito-login' ); ?></label>
+							<label><?php esc_html_e( 'Type', 'hitobito-auth' ); ?></label>
 							<?php print esc_html( ! empty( $log['type'] ) ? $log['type'] : '' ); ?>
 						</div>
 						<div>
-							<label><?php esc_html_e( 'User', 'wordpress-hitobito-login' ); ?>: </label>
+							<label><?php esc_html_e( 'User', 'hitobito-auth' ); ?>: </label>
 							<?php print esc_html( ( get_userdata( $log['user_ID'] ) ) ? get_userdata( $log['user_ID'] )->user_login : '0' ); ?>
 						</div>
 						<div>
-							<label><?php esc_html_e( 'URI ', 'wordpress-hitobito-login' ); ?>: </label>
+							<label><?php esc_html_e( 'URI ', 'hitobito-auth' ); ?>: </label>
 							<?php print esc_url( ! empty( $log['uri'] ) ? $log['uri'] : '' ); ?>
 						</div>
 						<div>
-							<label><?php esc_html_e( 'Response&nbsp;Time&nbsp;(sec)', 'wordpress-hitobito-login' ); ?></label>
+							<label><?php esc_html_e( 'Response&nbsp;Time&nbsp;(sec)', 'hitobito-auth' ); ?></label>
 							<?php print esc_html( ! empty( $log['processing_time'] ) ? $log['processing_time'] : 0 ); ?>
 						</div>
 					</td>

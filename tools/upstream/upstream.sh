@@ -780,6 +780,27 @@ cmd_doctor() {
 		violations=$((violations + 1))
 	fi
 
+	# phpcs.xml.dist's WordPress.WP.I18n text_domain must equal the plugin
+	# header, or check_text_domain() flags every correct call as a mismatch.
+	local header_domain phpcs_domain
+	header_domain="$(fork_text_domain)"
+	phpcs_domain="$(sed -n '/WordPress.WP.I18n/,/<\/rule>/s/.*<element value="\([^"]*\)".*/\1/p' \
+		"${REPO_ROOT}/phpcs.xml.dist" | tr -d '\r' | head -n1)"
+	checked=$((checked + 1))
+	if [ "$phpcs_domain" != "$header_domain" ]; then
+		if [ "$violations" -eq 0 ]; then
+			echo
+			echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
+			echo
+		fi
+		printf '  %s\n' "${C_BOLD}phpcs.xml.dist text domain${C_RESET}"
+		printf '    found:    %s\n' "${C_RED}${phpcs_domain:-<none>}${C_RESET}"
+		printf '    expected: %s\n' "${C_GREEN}${header_domain}${C_RESET} (Text Domain header in openid-connect-generic.php)"
+		echo "    ${C_YELLOW}patch will NOT fix this - edit phpcs.xml.dist by hand${C_RESET}"
+		echo
+		violations=$((violations + 1))
+	fi
+
 	# Renames: a name upstream shares with a real OpenID Connect Generic
 	# install. One row counts as one invariant, however many lines it hits.
 	local rename_rows rename_hits=0

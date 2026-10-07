@@ -61,7 +61,7 @@ class Hitobito_Connection_Test {
 	 */
 	public static function ajax_start() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'Permission denied.', 'wordpress-hitobito-login' ), '', array( 'response' => 403 ) );
+			wp_die( esc_html__( 'Permission denied.', 'hitobito-auth' ), '', array( 'response' => 403 ) );
 		}
 
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
@@ -71,7 +71,7 @@ class Hitobito_Connection_Test {
 		if ( empty( $settings->client_id ) || empty( $settings->client_secret ) || empty( $settings->endpoint_login ) ) {
 			self::render_result(
 				false,
-				__( 'Client ID, Client Secret and Login Endpoint URL must all be set (and saved) before testing the connection.', 'wordpress-hitobito-login' )
+				__( 'Client ID, Client Secret and Login Endpoint URL must all be set (and saved) before testing the connection.', 'hitobito-auth' )
 			);
 		}
 
@@ -153,7 +153,7 @@ class Hitobito_Connection_Test {
 			return $token_response;
 		}
 
-		self::render_result( true, __( 'Connection successful — the Client ID and Client Secret were accepted by Hitobito.', 'wordpress-hitobito-login' ) );
+		self::render_result( true, __( 'Connection successful — the Client ID and Client Secret were accepted by Hitobito.', 'hitobito-auth' ) );
 
 		return $token_response; // Unreachable; render_result() exits. Keeps the filter contract honest.
 	}
@@ -171,7 +171,7 @@ class Hitobito_Connection_Test {
 			false,
 			sprintf(
 				/* translators: %1$s: error code (e.g. invalid_client), %2$s: error message. */
-				__( 'Connection failed: %1$s — %2$s', 'wordpress-hitobito-login' ),
+				__( 'Connection failed: %1$s — %2$s', 'hitobito-auth' ),
 				$error->get_error_code(),
 				$error->get_error_message()
 			)
@@ -190,7 +190,7 @@ class Hitobito_Connection_Test {
 	 */
 	private static function render_result( $success, $message ) {
 		$color = $success ? '#00a32a' : '#d63638';
-		$label = $success ? __( 'Success', 'wordpress-hitobito-login' ) : __( 'Failed', 'wordpress-hitobito-login' );
+		$label = $success ? __( 'Success', 'hitobito-auth' ) : __( 'Failed', 'hitobito-auth' );
 		?>
 		<!DOCTYPE html>
 		<html>

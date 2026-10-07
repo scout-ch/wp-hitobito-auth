@@ -177,13 +177,13 @@ class Hitobito_Plugin extends Hitobito_Oidc {
 		?>
 		<div class="notice notice-error">
 			<p>
-				<strong><?php esc_html_e( 'Hitobito Auth is inactive: dependencies are missing.', 'wordpress-hitobito-login' ); ?></strong>
+				<strong><?php esc_html_e( 'Hitobito Auth is inactive: dependencies are missing.', 'hitobito-auth' ); ?></strong>
 			</p>
 			<p>
-				<?php esc_html_e( 'The plugin needs its bundled libraries to verify Hitobito login tokens, and vendor/autoload.php was not found. Login via Hitobito is unavailable until this is resolved; the rest of the site is unaffected.', 'wordpress-hitobito-login' ); ?>
+				<?php esc_html_e( 'The plugin needs its bundled libraries to verify Hitobito login tokens, and vendor/autoload.php was not found. Login via Hitobito is unavailable until this is resolved; the rest of the site is unaffected.', 'hitobito-auth' ); ?>
 			</p>
 			<p>
-				<?php esc_html_e( 'Install the official release archive, or from a source checkout run:', 'wordpress-hitobito-login' ); ?>
+				<?php esc_html_e( 'Install the official release archive, or from a source checkout run:', 'hitobito-auth' ); ?>
 				<code>composer install --no-dev --optimize-autoloader</code>
 			</p>
 		</div>

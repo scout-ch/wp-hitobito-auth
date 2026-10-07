@@ -182,7 +182,7 @@ class Hitobito_Auth_Flow {
 
 		if ( ! $result->existing_user ) {
 			if ( ! $this->settings->create_if_does_not_exist ) {
-				return $result->deny( 'hitobito-create-disabled', __( 'User is unknown and creation of new accounts is disabled.', 'wordpress-hitobito-login' ) );
+				return $result->deny( 'hitobito-create-disabled', __( 'User is unknown and creation of new accounts is disabled.', 'hitobito-auth' ) );
 			}
 			$result->mark_new_user();
 		}
@@ -195,7 +195,7 @@ class Hitobito_Auth_Flow {
 		if ( empty( $mappings ) ) {
 			if ( $result->is_new_user ) {
 				// New user with no mapping → cannot create.
-				return $result->deny( 'hitobito-no-mapping', __( 'No matching Hitobito role mapping found.', 'wordpress-hitobito-login' ) );
+				return $result->deny( 'hitobito-no-mapping', __( 'No matching Hitobito role mapping found.', 'hitobito-auth' ) );
 			}
 			// Existing user with no mapping → clear roles and allow login.
 			if ( $update_roles ) {
@@ -213,7 +213,7 @@ class Hitobito_Auth_Flow {
 
 		if ( $result->is_new_user ) {
 			if ( empty( $target_roles ) ) {
-				return $result->deny( 'hitobito-mapping-missing-role', __( 'New users require a valid role mapping.', 'wordpress-hitobito-login' ) );
+				return $result->deny( 'hitobito-mapping-missing-role', __( 'New users require a valid role mapping.', 'hitobito-auth' ) );
 			}
 			$result->set_target_roles( $target_roles );
 			return $result->allow();
@@ -358,7 +358,7 @@ class Hitobito_Auth_Flow {
 			if ( self::ROLE_NONE === $wp_role ) {
 				return new WP_Error(
 					'hitobito-mapping-none',
-					__( 'Role mapping resolved to "None". Access denied.', 'wordpress-hitobito-login' )
+					__( 'Role mapping resolved to "None". Access denied.', 'hitobito-auth' )
 				);
 			}
 
@@ -560,7 +560,7 @@ class Hitobito_Auth_Flow {
 		if ( empty( $mappings ) ) {
 			return new WP_Error(
 				'hitobito-no-mapping',
-				__( 'No matching Hitobito role mapping found.', 'wordpress-hitobito-login' )
+				__( 'No matching Hitobito role mapping found.', 'hitobito-auth' )
 			);
 		}
 
@@ -572,7 +572,7 @@ class Hitobito_Auth_Flow {
 		if ( empty( $target_roles ) ) {
 			return new WP_Error(
 				'hitobito-mapping-missing-role',
-				__( 'New users require a valid role mapping.', 'wordpress-hitobito-login' )
+				__( 'New users require a valid role mapping.', 'hitobito-auth' )
 			);
 		}
 
@@ -861,7 +861,7 @@ class Hitobito_Auth_Flow {
 				// No mapping matched — strip all roles to reflect Hitobito state,
 				// then deny login so the user cannot enter without a valid mapping.
 				$result->set_target_roles( array() );
-				return $result->deny( 'hitobito-no-mapping', __( 'No matching Hitobito role mapping found. All roles have been removed.', 'wordpress-hitobito-login' ) );
+				return $result->deny( 'hitobito-no-mapping', __( 'No matching Hitobito role mapping found. All roles have been removed.', 'hitobito-auth' ) );
 			} else {
 				// Role updates disabled — keep existing roles and allow login.
 				$result->set_target_roles( $user->roles, false );

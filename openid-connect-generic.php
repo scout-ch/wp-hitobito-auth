@@ -24,7 +24,7 @@
  * Requires PHP:      7.4
  * Author:            Pfadi Laupen
  * Author URI:        https://codeberg.org/pfadilaupen/
- * Text Domain:       wordpress-hitobito-login
+ * Text Domain:       hitobito-auth
  * Domain Path:       /languages
  * License:           GPL-2.0+
  * License URI:       http://www.gnu.org/licenses/gpl-2.0.txt
@@ -252,7 +252,7 @@ class Hitobito_Oidc {
 	 */
 	public function enforce_privacy_feeds( $content ) {
 		if ( $this->settings->enforce_privacy && ! is_user_logged_in() ) {
-			$content = __( 'Private site', 'wordpress-hitobito-login' );
+			$content = __( 'Private site', 'hitobito-auth' );
 		}
 		return $content;
 	}
@@ -282,24 +282,24 @@ class Hitobito_Oidc {
 		?>
 		<div class="notice notice-error">
 			<p>
-				<strong><?php esc_html_e( 'OpenID Connect Generic - Security Configuration Required', 'wordpress-hitobito-login' ); ?></strong>
+				<strong><?php esc_html_e( 'OpenID Connect Generic - Security Configuration Required', 'hitobito-auth' ); ?></strong>
 			</p>
 			<p>
 				<?php
 				echo wp_kses_post(
 					sprintf(
 						/* translators: %s is a link to the settings page */
-						__( 'Your OpenID Connect authentication is using an insecure fallback method. You must configure the <strong>JWKS endpoint</strong> in <a href="%s">plugin settings</a> as soon as possible.', 'wordpress-hitobito-login' ),
+						__( 'Your OpenID Connect authentication is using an insecure fallback method. You must configure the <strong>JWKS endpoint</strong> in <a href="%s">plugin settings</a> as soon as possible.', 'hitobito-auth' ),
 						esc_url( $settings_url )
 					)
 				);
 				?>
 			</p>
 			<p>
-				<?php esc_html_e( 'The current insecure fallback will be removed in version 3.12.0. After that update, authentication will fail until the JWKS endpoint is configured.', 'wordpress-hitobito-login' ); ?>
+				<?php esc_html_e( 'The current insecure fallback will be removed in version 3.12.0. After that update, authentication will fail until the JWKS endpoint is configured.', 'hitobito-auth' ); ?>
 			</p>
 			<p>
-				<strong><?php esc_html_e( 'Common JWKS endpoints:', 'wordpress-hitobito-login' ); ?></strong><br>
+				<strong><?php esc_html_e( 'Common JWKS endpoints:', 'hitobito-auth' ); ?></strong><br>
 				• Keycloak: <code>https://your-domain/realms/your-realm/protocol/openid-connect/certs</code><br>
 				• Auth0: <code>https://your-domain.auth0.com/.well-known/jwks.json</code><br>
 				• Okta: <code>https://your-domain.okta.com/oauth2/default/v1/keys</code><br>

@@ -318,8 +318,8 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
 
         // Shared hint shown once below the user-format group.
         $claim_hint = implode( '<br>', array(
-            __( '<strong>Placeholders:</strong> <code>{id}</code> <code>{sub}</code> (same value) <code>{email}</code> <code>{first_name}</code> <code>{last_name}</code> <code>{nickname}</code> <code>{primary_group_id}</code> <code>{language}</code>', 'wordpress-hitobito-login' ),
-            __( '<strong>Fallback with <code>|</code>:</strong> Separate alternatives with a pipe — the first one that produces a non-empty result is used.<br>Example: <code>{nickname}|{first_name} {last_name}</code> → uses nickname if set, otherwise falls back to first + last name.', 'wordpress-hitobito-login' ),
+            __( '<strong>Placeholders:</strong> <code>{id}</code> <code>{sub}</code> (same value) <code>{email}</code> <code>{first_name}</code> <code>{last_name}</code> <code>{nickname}</code> <code>{primary_group_id}</code> <code>{language}</code>', 'hitobito-auth' ),
+            __( '<strong>Fallback with <code>|</code>:</strong> Separate alternatives with a pipe — the first one that produces a non-empty result is used.<br>Example: <code>{nickname}|{first_name} {last_name}</code> → uses nickname if set, otherwise falls back to first + last name.', 'hitobito-auth' ),
         ) );
 
         // ── Hitobito-specific fields ──────────────────────────────────────────
@@ -332,21 +332,21 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
             // it out of admin_init()'s normal add_settings_field() loop so it
             // does not also render a second time inside a tab's field table.
             'simple_settings' => array(
-                'title'       => __( 'Simple settings', 'wordpress-hitobito-login' ),
-                'description' => __( 'Toggle to show only simplified settings', 'wordpress-hitobito-login' ),
+                'title'       => __( 'Simple settings', 'hitobito-auth' ),
+                'description' => __( 'Toggle to show only simplified settings', 'hitobito-auth' ),
                 'type'        => 'ios_toggle',
                 'section'     => 'client_settings',
                 'hidden'      => true,
             ),
             'endpoint_url' => array(
-                'title'              => __( 'Hitobito URL', 'wordpress-hitobito-login' ),
-                'description'        => __( 'For testing please use: XXX.puzzle.ch/ and for production please use e.g. db.scout.ch', 'wordpress-hitobito-login' ),
+                'title'              => __( 'Hitobito URL', 'hitobito-auth' ),
+                'description'        => __( 'For testing please use: XXX.puzzle.ch/ and for production please use e.g. db.scout.ch', 'hitobito-auth' ),
                 'type'               => 'select_custom',
                 'options'            => $this->get_endpoint_url_field_choices(),
                 'custom_key'         => 'endpoint_url_custom',
                 'custom_value'       => 'custom',
-                'custom_label'       => __( 'Custom URL', 'wordpress-hitobito-login' ),
-                'custom_placeholder' => __( 'https://example.com/', 'wordpress-hitobito-login' ),
+                'custom_label'       => __( 'Custom URL', 'hitobito-auth' ),
+                'custom_placeholder' => __( 'https://example.com/', 'hitobito-auth' ),
                 'disabled'           => defined( 'HITOBITO_AUTH_ENDPOINT_URL' ),
                 'section'            => 'client_settings',
                 // Visibility controlled by JavaScript based on toggle state
@@ -354,47 +354,47 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
 
             // Users tab
             'hitobito_role_mappings' => array(
-                'title'       => __( 'Role mappings', 'wordpress-hitobito-login' ),
-                'description' => __( 'Each row is a rule: if a Hitobito user\'s group and role class both match, they get the selected WordPress role. Enter one or more Group IDs (e.g. <code>1558, 1559</code>) and one or more Role classes (e.g. <code>Group::Pfadi::Einheitsleitung, Group::Pfadi::Mitleitung</code>) separated by commas, or use <code>*</code> to match anything. Rules are checked top to bottom, and the first matching row wins – so put more specific rules above general ones.', 'wordpress-hitobito-login' ),
+                'title'       => __( 'Role mappings', 'hitobito-auth' ),
+                'description' => __( 'Each row is a rule: if a Hitobito user\'s group and role class both match, they get the selected WordPress role. Enter one or more Group IDs (e.g. <code>1558, 1559</code>) and one or more Role classes (e.g. <code>Group::Pfadi::Einheitsleitung, Group::Pfadi::Mitleitung</code>) separated by commas, or use <code>*</code> to match anything. Rules are checked top to bottom, and the first matching row wins – so put more specific rules above general ones.', 'hitobito-auth' ),
                 'type'        => 'role_mappings',
                 'section'     => 'user_settings',
             ),
             'user_format_group' => array(
-                'title'       => __( 'User Field Formatting', 'wordpress-hitobito-login' ),
+                'title'       => __( 'User Field Formatting', 'hitobito-auth' ),
                 'description' => $claim_hint,
                 'type'        => 'user_format_group',
                 'section'     => 'user_settings',
                 'fields'      => array(
-                    'username_format'    => __( 'Username',     'wordpress-hitobito-login' ),
-                    'firstname_format'   => __( 'First Name',   'wordpress-hitobito-login' ),
-                    'lastname_format'    => __( 'Last Name',    'wordpress-hitobito-login' ),
-                    'nickname_format'    => __( 'Nickname',     'wordpress-hitobito-login' ),
-                    'displayname_format' => __( 'Display Name', 'wordpress-hitobito-login' ),
-                    'email_format'       => __( 'Email',        'wordpress-hitobito-login' ),
+                    'username_format'    => __( 'Username',     'hitobito-auth' ),
+                    'firstname_format'   => __( 'First Name',   'hitobito-auth' ),
+                    'lastname_format'    => __( 'Last Name',    'hitobito-auth' ),
+                    'nickname_format'    => __( 'Nickname',     'hitobito-auth' ),
+                    'displayname_format' => __( 'Display Name', 'hitobito-auth' ),
+                    'email_format'       => __( 'Email',        'hitobito-auth' ),
                 ),
             ),
             'role_mapping_bypass_users' => array(
-                'title'       => __( 'Role Mapping Bypass', 'wordpress-hitobito-login' ),
-                'description' => __( 'Users selected here are <strong>excluded from automatic role mapping</strong> on every login. Their WordPress roles are left exactly as-is and must be managed manually by an administrator. This is intended for site admins and other privileged accounts that should not be overwritten by Hitobito group/role mappings.<br>Profile fields (name, email, …) are still updated normally from Hitobito data.', 'wordpress-hitobito-login' ),
+                'title'       => __( 'Role Mapping Bypass', 'hitobito-auth' ),
+                'description' => __( 'Users selected here are <strong>excluded from automatic role mapping</strong> on every login. Their WordPress roles are left exactly as-is and must be managed manually by an administrator. This is intended for site admins and other privileged accounts that should not be overwritten by Hitobito group/role mappings.<br>Profile fields (name, email, …) are still updated normally from Hitobito data.', 'hitobito-auth' ),
                 'type'        => 'bypass_users',
                 'section'     => 'user_settings',
             ),
             'user_identity_manager' => array(
-                'title'       => __( 'Link / Update Existing Users', 'wordpress-hitobito-login' ),
-                'description' => __( 'Manually link a WordPress account to a specific Hitobito person by entering their Hitobito ID. On the next login that person will be recognised as this WordPress account and their Hitobito data will be applied to it. Leave the field empty and save to remove a link.', 'wordpress-hitobito-login' ),
+                'title'       => __( 'Link / Update Existing Users', 'hitobito-auth' ),
+                'description' => __( 'Manually link a WordPress account to a specific Hitobito person by entering their Hitobito ID. On the next login that person will be recognised as this WordPress account and their Hitobito data will be applied to it. Leave the field empty and save to remove a link.', 'hitobito-auth' ),
                 'type'        => 'user_identity_manager',
                 'section'     => 'user_settings',
             ),
 
             // Logging tab
             'log_level' => array(
-                'title'       => __( 'Logging Level', 'wordpress-hitobito-login' ),
-                'description' => __( '<strong>Off</strong> — nothing is ever written to the database.<br><strong>Basic</strong> — one structured entry per login: who logged in, which roles were assigned or changed, which profile fields were updated.<br><strong>Verbose</strong> — everything: all OAuth endpoint calls, full token and claim strings (for debugging).', 'wordpress-hitobito-login' ),
+                'title'       => __( 'Logging Level', 'hitobito-auth' ),
+                'description' => __( '<strong>Off</strong> — nothing is ever written to the database.<br><strong>Basic</strong> — one structured entry per login: who logged in, which roles were assigned or changed, which profile fields were updated.<br><strong>Verbose</strong> — everything: all OAuth endpoint calls, full token and claim strings (for debugging).', 'hitobito-auth' ),
                 'type'        => 'select',
                 'options'     => array(
-                    '0' => __( 'Off',     'wordpress-hitobito-login' ),
-                    '1' => __( 'Basic',   'wordpress-hitobito-login' ),
-                    '2' => __( 'Verbose', 'wordpress-hitobito-login' ),
+                    '0' => __( 'Off',     'hitobito-auth' ),
+                    '1' => __( 'Basic',   'hitobito-auth' ),
+                    '2' => __( 'Verbose', 'hitobito-auth' ),
                 ),
                 'section'     => 'log_settings',
             ),
@@ -535,8 +535,8 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
      */
     public function admin_menu() {
         add_options_page(
-            __( 'Hitobito Auth - Settings', 'wordpress-hitobito-login' ),
-            __( 'Hitobito Auth',            'wordpress-hitobito-login' ),
+            __( 'Hitobito Auth - Settings', 'hitobito-auth' ),
+            __( 'Hitobito Auth',            'hitobito-auth' ),
             'manage_options',
             $this->options_page_name,
             array( $this, 'settings_page' )
@@ -556,7 +556,7 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
         check_ajax_referer( 'hitobito_save_user_identity', 'nonce' );
 
         if ( ! current_user_can( 'manage_options' ) ) {
-            wp_send_json_error( __( 'Permission denied.', 'wordpress-hitobito-login' ) );
+            wp_send_json_error( __( 'Permission denied.', 'hitobito-auth' ) );
         }
 
         $user_id     = intval( isset( $_POST['user_id'] )     ? $_POST['user_id']     : 0 );
@@ -564,14 +564,14 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
         $hitobito_id = trim( $hitobito_id );
 
         if ( ! $user_id || ! get_user_by( 'id', $user_id ) ) {
-            wp_send_json_error( __( 'Invalid user.', 'wordpress-hitobito-login' ) );
+            wp_send_json_error( __( 'Invalid user.', 'hitobito-auth' ) );
         }
 
         $meta_key = 'hitobito-auth-subject-identity';
 
         if ( '' === $hitobito_id ) {
             delete_user_meta( $user_id, $meta_key );
-            wp_send_json_success( array( 'message' => __( 'Link removed.', 'wordpress-hitobito-login' ) ) );
+            wp_send_json_success( array( 'message' => __( 'Link removed.', 'hitobito-auth' ) ) );
         } else {
             // Warn if another user already has this Hitobito ID.
             $existing = get_users( array(
@@ -584,14 +584,14 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
             if ( ! empty( $existing ) ) {
                 wp_send_json_error( sprintf(
                     /* translators: %1$s: the Hitobito ID being linked. %2$s: the username it is already linked to. */
-                    __( 'Hitobito ID %1$s is already linked to user "%2$s". Remove that link first.', 'wordpress-hitobito-login' ),
+                    __( 'Hitobito ID %1$s is already linked to user "%2$s". Remove that link first.', 'hitobito-auth' ),
                     esc_html( $hitobito_id ),
                     esc_html( $existing[0]->user_login )
                 ) );
             }
 
             update_user_meta( $user_id, $meta_key, $hitobito_id );
-            wp_send_json_success( array( 'message' => __( 'Saved.', 'wordpress-hitobito-login' ) ) );
+            wp_send_json_success( array( 'message' => __( 'Saved.', 'hitobito-auth' ) ) );
         }
     }
 
@@ -617,10 +617,10 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
         }
 
         $tabs = array(
-            'connection'    => __( 'Connection',    'wordpress-hitobito-login' ),
-            'users'         => __( 'Users',         'wordpress-hitobito-login' ),
-            'authorization' => __( 'Authorization', 'wordpress-hitobito-login' ),
-            'logging'       => __( 'Logging',       'wordpress-hitobito-login' ),
+            'connection'    => __( 'Connection',    'hitobito-auth' ),
+            'users'         => __( 'Users',         'hitobito-auth' ),
+            'authorization' => __( 'Authorization', 'hitobito-auth' ),
+            'logging'       => __( 'Logging',       'hitobito-auth' ),
         );
 
         $section_map = array(
@@ -646,11 +646,11 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
                  role="alert"
                  aria-live="polite">
                 <p>
-                    <strong class="hwb-title"><?php esc_html_e( 'Are you sure? The following role mapping settings may be risky:', 'wordpress-hitobito-login' ); ?></strong>
+                    <strong class="hwb-title"><?php esc_html_e( 'Are you sure? The following role mapping settings may be risky:', 'hitobito-auth' ); ?></strong>
                 </p>
                 <ul id="hitobito-warning-list"></ul>
                 <button type="button" class="notice-dismiss" id="hitobito-warning-close">
-                    <span class="screen-reader-text"><?php esc_html_e( 'Dismiss this notice.', 'wordpress-hitobito-login' ); ?></span>
+                    <span class="screen-reader-text"><?php esc_html_e( 'Dismiss this notice.', 'hitobito-auth' ); ?></span>
                 </button>
             </div>
 
@@ -709,12 +709,12 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
                                                     class="button button-secondary"
                                                     id="hitobito-test-connection-btn"
                                                     data-nonce="<?php echo esc_attr( wp_create_nonce( Hitobito_Connection_Test::NONCE_ACTION ) ); ?>">
-                                                <?php esc_html_e( 'Test Connection', 'wordpress-hitobito-login' ); ?>
+                                                <?php esc_html_e( 'Test Connection', 'hitobito-auth' ); ?>
                                             </button>
                                             <span id="hitobito-test-connection-result"></span>
                                         </div>
                                         <p class="description">
-                                            <?php esc_html_e( 'Tests the currently saved Client ID, Client Secret and endpoints against Hitobito in a popup — save any changes first.', 'wordpress-hitobito-login' ); ?>
+                                            <?php esc_html_e( 'Tests the currently saved Client ID, Client Secret and endpoints against Hitobito in a popup — save any changes first.', 'hitobito-auth' ); ?>
                                         </p>
                                     </td>
                                 </tr>
@@ -725,8 +725,8 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
                                 var result = document.getElementById('hitobito-test-connection-result');
                                 if ( ! btn || ! result ) { return; }
 
-                                var testingLabel = <?php echo wp_json_encode( __( 'Testing…', 'wordpress-hitobito-login' ) ); ?>;
-                                var blockedLabel = <?php echo wp_json_encode( __( 'Could not open the test window — check your popup blocker.', 'wordpress-hitobito-login' ) ); ?>;
+                                var testingLabel = <?php echo wp_json_encode( __( 'Testing…', 'hitobito-auth' ) ); ?>;
+                                var blockedLabel = <?php echo wp_json_encode( __( 'Could not open the test window — check your popup blocker.', 'hitobito-auth' ) ); ?>;
 
                                 var popup = null;
                                 var pollTimer = null;
@@ -789,7 +789,7 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
                         <?php endif; ?>
 
                         <?php if ( 'logging' === $id && $this->settings->enable_logging ) : ?>
-                            <h2><?php esc_html_e( 'Logs', 'wordpress-hitobito-login' ); ?></h2>
+                            <h2><?php esc_html_e( 'Logs', 'hitobito-auth' ); ?></h2>
                             <div id="logger-table-wrapper">
                                 <?php echo $this->logger->get_logs_table(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- logger escapes all output internally ?>
                             </div>
@@ -801,11 +801,11 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
 
                 <div id="hitobito-settings-footer" style="padding-top:10px;border-top:1px solid #dcdcde;margin-top:20px;">
                     <p class="description" style="margin-bottom:6px;">
-                        <strong><?php esc_html_e( 'Redirect URI', 'wordpress-hitobito-login' ); ?></strong>
+                        <strong><?php esc_html_e( 'Redirect URI', 'hitobito-auth' ); ?></strong>
                         <code><?php echo esc_url( $redirect_uri ); ?></code>
                     </p>
                     <p class="description" style="margin-bottom:12px;">
-                        <strong><?php esc_html_e( 'Login Button Shortcode', 'wordpress-hitobito-login' ); ?></strong>
+                        <strong><?php esc_html_e( 'Login Button Shortcode', 'hitobito-auth' ); ?></strong>
                         <code>[hitobito_login_button]</code>
                     </p>
                     <div id="hitobito-submit-wrap">
@@ -1068,7 +1068,7 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
                    data-toggle-target="simple-mode">
             <label for="<?php print esc_attr( $key ); ?>" class="hitobito-toggle-switch"></label>
             <label for="<?php print esc_attr( $key ); ?>" style="margin: 0; cursor: pointer;">
-                <?php echo $value ? esc_html__( 'Simple Mode (On)', 'wordpress-hitobito-login' ) : esc_html__( 'Advanced Mode (Off)', 'wordpress-hitobito-login' ); ?>
+                <?php echo $value ? esc_html__( 'Simple Mode (On)', 'hitobito-auth' ) : esc_html__( 'Advanced Mode (Off)', 'hitobito-auth' ); ?>
             </label>
         </div>
         <?php

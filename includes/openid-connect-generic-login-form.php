@@ -129,7 +129,7 @@ class Hitobito_Oidc_Login_Form {
 		ob_start();
 		?>
 		<div id="login_error"><?php // translators: %1$s is the error code from the IDP. ?>
-			<strong><?php printf( esc_html__( 'ERROR (%1$s)', 'wordpress-hitobito-login' ), esc_html( $error_code ) ); ?>: </strong>
+			<strong><?php printf( esc_html__( 'ERROR (%1$s)', 'hitobito-auth' ), esc_html( $error_code ) ); ?>: </strong>
 			<?php print esc_html( $error_message ); ?>
 		</div>
 		<?php
@@ -149,7 +149,7 @@ class Hitobito_Oidc_Login_Form {
 		// Use admin-configured button text, or fall back to default.
 		$default_button_text = ! empty( trim( $this->settings->login_button_text ?? '' ) )
 			? $this->settings->login_button_text
-			: __( 'Login with OpenID Connect', 'wordpress-hitobito-login' );
+			: __( 'Login with OpenID Connect', 'hitobito-auth' );
 
 		$atts = shortcode_atts(
 			array(

@@ -76,7 +76,7 @@
   <rule ref="WordPress.WP.I18n">
 		<properties>
 			<property name="text_domain" type="array">
-				<element value="wordpress-hitobito-login"/>
+				<element value="hitobito-auth"/>
 			</property>
 		</properties>
   </rule>

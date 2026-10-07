@@ -575,7 +575,7 @@ class Hitobito_Oidc_Client_Wrapper {
 					$this->error_redirect( $user );
 				}
 			} else {
-				$this->error_redirect( new WP_Error( 'identity-not-map-existing-user', __( 'User identity is not linked to an existing WordPress user.', 'wordpress-hitobito-login' ), $user_claim ) );
+				$this->error_redirect( new WP_Error( 'identity-not-map-existing-user', __( 'User identity is not linked to an existing WordPress user.', 'hitobito-auth' ), $user_claim ) );
 			}
 		}
 
@@ -636,7 +636,7 @@ class Hitobito_Oidc_Client_Wrapper {
 	public function validate_user( $user ) {
 		// Ensure the found user is a real WP_User.
 		if ( ! is_a( $user, 'WP_User' ) || ! $user->exists() ) {
-			return new WP_Error( 'invalid-user', __( 'Invalid user.', 'wordpress-hitobito-login' ), $user );
+			return new WP_Error( 'invalid-user', __( 'Invalid user.', 'hitobito-auth' ), $user );
 		}
 
 		return true;
@@ -825,7 +825,7 @@ class Hitobito_Oidc_Client_Wrapper {
 		}
 		if ( empty( $desired_username ) ) {
 			// Nothing to build a name from.
-			return new WP_Error( 'no-username', __( 'No appropriate username found.', 'wordpress-hitobito-login' ), $user_claim );
+			return new WP_Error( 'no-username', __( 'No appropriate username found.', 'hitobito-auth' ), $user_claim );
 		}
 
 		// Don't use the full email address for a username.
@@ -835,7 +835,7 @@ class Hitobito_Oidc_Client_Wrapper {
 		$sanitized_username = sanitize_user( $desired_username, true );
 		if ( empty( $sanitized_username ) ) {
 			// translators: %1$s is the santitized version of the username from the IDP.
-			return new WP_Error( 'username-sanitization-failed', sprintf( __( 'Username %1$s could not be sanitized.', 'wordpress-hitobito-login' ), $desired_username ), $desired_username );
+			return new WP_Error( 'username-sanitization-failed', sprintf( __( 'Username %1$s could not be sanitized.', 'hitobito-auth' ), $desired_username ), $desired_username );
 		}
 
 		return $sanitized_username;
@@ -857,7 +857,7 @@ class Hitobito_Oidc_Client_Wrapper {
 
 		if ( empty( $desired_nickname ) ) {
 			// translators: %1$s is the configured User Claim nickname key.
-			return new WP_Error( 'no-nickname', sprintf( __( 'No nickname found in user claim using key: %1$s.', 'wordpress-hitobito-login' ), $this->settings->nickname_key ), $this->settings->nickname_key );
+			return new WP_Error( 'no-nickname', sprintf( __( 'No nickname found in user claim using key: %1$s.', 'hitobito-auth' ), $this->settings->nickname_key ), $this->settings->nickname_key );
 		}
 
 		return $desired_nickname;
@@ -989,7 +989,7 @@ class Hitobito_Oidc_Client_Wrapper {
 					if ( $error_on_missing_key ) {
 						return new WP_Error(
 							'incomplete-user-claim',
-							__( 'User claim incomplete.', 'wordpress-hitobito-login' ),
+							__( 'User claim incomplete.', 'hitobito-auth' ),
 							array(
 								'message'    => 'Unable to find key: ' . $key . ' in user_claim',
 								'hint'       => 'Verify OpenID Scope includes a scope with the attributes you need',
@@ -1092,7 +1092,7 @@ class Hitobito_Oidc_Client_Wrapper {
 
 			// Make sure we didn't get an error.
 			if ( is_wp_error( $user_claim_result ) ) {
-				return new WP_Error( 'bad-user-claim-result', __( 'Bad user claim result.', 'wordpress-hitobito-login' ), $user_claim_result );
+				return new WP_Error( 'bad-user-claim-result', __( 'Bad user claim result.', 'hitobito-auth' ), $user_claim_result );
 			}
 
 			$user_claim = json_decode( $user_claim_result['body'], true );
@@ -1158,7 +1158,7 @@ class Hitobito_Oidc_Client_Wrapper {
 		$create_user = apply_filters( 'hitobito-auth-user-creation-test', $this->settings->create_if_does_not_exist, $user_claim );
 
 		if ( ! $create_user ) {
-			return new WP_Error( 'cannot-authorize', __( 'Can not authorize.', 'wordpress-hitobito-login' ), $create_user );
+			return new WP_Error( 'cannot-authorize', __( 'Can not authorize.', 'hitobito-auth' ), $create_user );
 		}
 
 		// Copy the username for incrementing.
@@ -1187,7 +1187,7 @@ class Hitobito_Oidc_Client_Wrapper {
 
 		// Make sure we didn't fail in creating the user.
 		if ( is_wp_error( $uid ) ) {
-			return new WP_Error( 'failed-user-creation', __( 'Failed user creation.', 'wordpress-hitobito-login' ), $uid );
+			return new WP_Error( 'failed-user-creation', __( 'Failed user creation.', 'hitobito-auth' ), $uid );
 		}
 
 		// Retrieve our new user.

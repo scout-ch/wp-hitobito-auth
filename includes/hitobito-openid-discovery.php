@@ -40,7 +40,7 @@ class Hitobito_OpenID_Discovery {
 			wp_send_json_error(
 				array(
 					'code'    => 'forbidden',
-					'message' => __( 'Permission denied.', 'wordpress-hitobito-login' ),
+					'message' => __( 'Permission denied.', 'hitobito-auth' ),
 				)
 			);
 		}
@@ -50,7 +50,7 @@ class Hitobito_OpenID_Discovery {
 			wp_send_json_error(
 				array(
 					'code'    => 'invalid-nonce',
-					'message' => __( 'Security token invalid. Please reload the page.', 'wordpress-hitobito-login' ),
+					'message' => __( 'Security token invalid. Please reload the page.', 'hitobito-auth' ),
 				)
 			);
 		}
@@ -60,7 +60,7 @@ class Hitobito_OpenID_Discovery {
 			wp_send_json_error(
 				array(
 					'code'    => 'missing-url',
-					'message' => __( 'Base URL is required.', 'wordpress-hitobito-login' ),
+					'message' => __( 'Base URL is required.', 'hitobito-auth' ),
 				)
 			);
 		}
@@ -72,7 +72,7 @@ class Hitobito_OpenID_Discovery {
 			wp_send_json_error(
 				array(
 					'code'    => 'invalid-url',
-					'message' => __( 'Invalid base URL format.', 'wordpress-hitobito-login' ),
+					'message' => __( 'Invalid base URL format.', 'hitobito-auth' ),
 				)
 			);
 		}
@@ -108,7 +108,7 @@ class Hitobito_OpenID_Discovery {
 		$base_url = self::normalize_url( $base_url );
 
 		if ( ! $base_url ) {
-			return new WP_Error( 'invalid-url', __( 'Invalid URL format.', 'wordpress-hitobito-login' ) );
+			return new WP_Error( 'invalid-url', __( 'Invalid URL format.', 'hitobito-auth' ) );
 		}
 
 		$discovery_url = $base_url . '.well-known/openid-configuration';
@@ -131,7 +131,7 @@ class Hitobito_OpenID_Discovery {
 				'discovery-fetch-failed',
 				sprintf(
 					/* translators: %s: the underlying WP_Error message from the failed HTTP request. */
-					__( 'Failed to fetch discovery document: %s', 'wordpress-hitobito-login' ),
+					__( 'Failed to fetch discovery document: %s', 'hitobito-auth' ),
 					$response->get_error_message()
 				)
 			);
@@ -144,7 +144,7 @@ class Hitobito_OpenID_Discovery {
 				'discovery-not-found',
 				sprintf(
 					/* translators: %d: the HTTP status code the discovery endpoint returned. */
-					__( 'OpenID discovery document not found (HTTP %d). Is this a valid Hitobito installation?', 'wordpress-hitobito-login' ),
+					__( 'OpenID discovery document not found (HTTP %d). Is this a valid Hitobito installation?', 'hitobito-auth' ),
 					$status_code
 				)
 			);
@@ -155,7 +155,7 @@ class Hitobito_OpenID_Discovery {
 		if ( empty( $body ) ) {
 			return new WP_Error(
 				'empty-discovery',
-				__( 'Discovery document is empty.', 'wordpress-hitobito-login' )
+				__( 'Discovery document is empty.', 'hitobito-auth' )
 			);
 		}
 
@@ -164,7 +164,7 @@ class Hitobito_OpenID_Discovery {
 		if ( ! is_array( $config ) ) {
 			return new WP_Error(
 				'invalid-json',
-				__( 'Discovery document is not valid JSON.', 'wordpress-hitobito-login' )
+				__( 'Discovery document is not valid JSON.', 'hitobito-auth' )
 			);
 		}
 
@@ -181,7 +181,7 @@ class Hitobito_OpenID_Discovery {
 					'missing-endpoint',
 					sprintf(
 						/* translators: %s: the missing OpenID discovery field name, e.g. "token_endpoint". */
-						__( 'Discovery document missing required endpoint: %s', 'wordpress-hitobito-login' ),
+						__( 'Discovery document missing required endpoint: %s', 'hitobito-auth' ),
 						$key
 					)
 				);

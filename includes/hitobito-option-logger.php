@@ -106,7 +106,7 @@ class Hitobito_Option_Logger extends Hitobito_Oidc_Option_Logger {
 					'failed-user-creation',
 					sprintf(
 						/* translators: %1$s: inner WP_Error code (e.g. existing_user_email), %2$s: inner WP_Error message. */
-						__( 'Failed user creation: %1$s — %2$s', 'wordpress-hitobito-login' ),
+						__( 'Failed user creation: %1$s — %2$s', 'hitobito-auth' ),
 						$inner->get_error_code(),
 						$inner->get_error_message()
 					)
@@ -138,8 +138,8 @@ class Hitobito_Option_Logger extends Hitobito_Oidc_Option_Logger {
 		<table id="logger-table" class="wp-list-table widefat fixed striped posts">
 			<thead>
 				<tr>
-					<th class="col-details" style="width:220px;"><?php esc_html_e( 'Details', 'wordpress-hitobito-login' ); ?></th>
-					<th class="col-data"><?php esc_html_e( 'Event', 'wordpress-hitobito-login' ); ?></th>
+					<th class="col-details" style="width:220px;"><?php esc_html_e( 'Details', 'hitobito-auth' ); ?></th>
+					<th class="col-data"><?php esc_html_e( 'Event', 'hitobito-auth' ); ?></th>
 				</tr>
 			</thead>
 			<tbody>
