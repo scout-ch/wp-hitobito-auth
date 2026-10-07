@@ -190,19 +190,13 @@ class Hitobito_Auth_Flow {
 		$mappings = $this->resolve_role_mappings( $user_claim );
 		$result->applied_mapping = ! empty( $mappings ) ? $mappings[0] : null;
 
-		$update_roles = $this->get_setting_bool( 'hitobito_update_roles', true );
-
 		if ( empty( $mappings ) ) {
 			if ( $result->is_new_user ) {
 				// New user with no mapping → cannot create.
 				return $result->deny( 'hitobito-no-mapping', __( 'No matching Hitobito role mapping found.', 'hitobito-auth' ) );
 			}
 			// Existing user with no mapping → clear roles and allow login.
-			if ( $update_roles ) {
-				$result->set_target_roles( array() );
-			} else {
-				$result->set_target_roles( $result->existing_user->roles, false );
-			}
+			$result->set_target_roles( array() );
 			return $result->allow();
 		}
 
@@ -219,12 +213,8 @@ class Hitobito_Auth_Flow {
 			return $result->allow();
 		}
 
-		// Existing user: update or preserve roles.
-		if ( $update_roles ) {
-			$result->set_target_roles( $target_roles );
-		} else {
-			$result->set_target_roles( $result->existing_user->roles, false );
-		}
+		// Existing user: apply the mapped roles.
+		$result->set_target_roles( $target_roles );
 
 		return $result->allow();
 	}
@@ -519,21 +509,6 @@ class Hitobito_Auth_Flow {
 
 		$regex = '/^' . str_replace( '\\*', '.*', preg_quote( $normalized_pattern, '/' ) ) . '$/i';
 		return (bool) preg_match( $regex, $role_class );
-	}
-
-	/**
-	 * Helper for boolean settings with defaults.
-	 *
-	 * @param string $key     Settings property name.
-	 * @param bool   $default Default value if setting absent.
-	 *
-	 * @return bool
-	 */
-	protected function get_setting_bool( $key, $default = false ) {
-		if ( isset( $this->settings->{$key} ) ) {
-			return (bool) $this->settings->{$key};
-		}
-		return $default;
 	}
 
 	// ── Hook callbacks, registered by Hitobito_Client_Wrapper::register() ─────
@@ -854,19 +829,11 @@ class Hitobito_Auth_Flow {
 		$mappings              = $this->resolve_role_mappings( $user_claim );
 		$result->applied_mapping = ! empty( $mappings ) ? $mappings[0] : null;
 
-		$update_roles = $this->get_setting_bool( 'hitobito_update_roles', true );
-
 		if ( empty( $mappings ) ) {
-			if ( $update_roles ) {
-				// No mapping matched — strip all roles to reflect Hitobito state,
-				// then deny login so the user cannot enter without a valid mapping.
-				$result->set_target_roles( array() );
-				return $result->deny( 'hitobito-no-mapping', __( 'No matching Hitobito role mapping found. All roles have been removed.', 'hitobito-auth' ) );
-			} else {
-				// Role updates disabled — keep existing roles and allow login.
-				$result->set_target_roles( $user->roles, false );
-				return $result->allow();
-			}
+			// No mapping matched — strip all roles to reflect Hitobito state,
+			// then deny login so the user cannot enter without a valid mapping.
+			$result->set_target_roles( array() );
+			return $result->deny( 'hitobito-no-mapping', __( 'No matching Hitobito role mapping found. All roles have been removed.', 'hitobito-auth' ) );
 		}
 
 		$target_roles = $this->target_roles_from_mappings( $mappings );
@@ -874,11 +841,7 @@ class Hitobito_Auth_Flow {
 			return $result->deny( $target_roles->get_error_code(), $target_roles->get_error_message() );
 		}
 
-		if ( $update_roles ) {
-			$result->set_target_roles( $target_roles );
-		} else {
-			$result->set_target_roles( $user->roles, false );
-		}
+		$result->set_target_roles( $target_roles );
 
 		return $result->allow();
 	}

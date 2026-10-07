@@ -19,15 +19,9 @@ flowchart TD
     C -->|Mapped to 'None'| H["Deny — access denied<br>(mapped to None)"]
     C -->|Valid role| I["Create WP user<br>with mapped role"]
 
-    F -->|No mapping found| J{"'Update roles'<br>setting enabled?"}
+    F -->|No mapping found| M["Strip all WP roles"] --> N["Deny — no matching mapping<br>(roles cleared)"]
     F -->|Mapped to 'None'| K["Deny — access denied<br>(mapped to None,<br>roles unchanged)"]
-    F -->|Valid role| L{"'Update roles'<br>setting enabled?"}
-
-    J -->|Yes| M["Strip all WP roles"] --> N["Deny — no matching mapping<br>(roles cleared)"]
-    J -->|No| E
-
-    L -->|Yes| O["Apply mapped role(s)"] --> P["Logged in"]
-    L -->|No| E
+    F -->|Valid role| O["Apply mapped role(s)"] --> P["Logged in"]
 
     I --> P
     E --> P

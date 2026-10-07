@@ -23,10 +23,11 @@ login.
 * **Login with Hitobito** — a button on the WordPress login form, or fully automatic SSO.
 * **Role mapping** — match Hitobito group IDs and role classes (for example
   `Group::Pfadi::Einheitsleitung`) to WordPress roles. Comma-separated lists and `*`
-  wildcards are supported; the first matching rule wins.
+  wildcards are supported. Every matching rule grants its role; the topmost matching
+  rule sets the primary role. A rule mapped to "None" rejects the login.
 * **Roles stay current** — a member who loses a function in Hitobito loses the matching
-  WordPress role at their next login. If no rule matches, the account keeps working but
-  without mapped roles.
+  WordPress role at their next login. If no rule matches any more, all WordPress roles
+  are removed from the account and the login is refused.
 * **Automatic configuration** — enter your Hitobito URL and the endpoints are discovered
   through `/.well-known/openid-configuration`. No hardcoded URLs, so it works with any
   instance, production or test.
@@ -48,7 +49,7 @@ and contributors, and **this release is built on upstream version 3.11.3**.
 
 = Status =
 
-Version 0.2.0 is a pre-release. It works, but the version number is deliberately below
+Version 0.2.x is a pre-release. It works, but the version number is deliberately below
 1.0.0 while configuration, defaults and the settings UI are still being finished. Expect
 settings to move before 1.0.0. Pin a specific version if you deploy it to production.
 
@@ -76,8 +77,10 @@ with the OAuth application that issues your Client ID and Client Secret.
 = What happens to a user whose Hitobito roles change? =
 
 Their WordPress roles are recalculated at their next login. Losing a role in Hitobito
-removes the mapped WordPress role. Accounts listed under **Role Mapping Bypass** are left
-alone.
+removes the mapped WordPress role. If none of their Hitobito roles matches a rule any
+more, all of their WordPress roles are removed and the login is refused. Accounts listed
+under **Role Mapping Bypass** are left alone: they keep their WordPress roles and can
+always log in, while their profile fields are still updated from Hitobito.
 
 = Can existing WordPress users be linked to Hitobito accounts? =
 
