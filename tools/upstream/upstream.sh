@@ -759,6 +759,27 @@ cmd_doctor() {
 		checked=$((checked + 1))
 	fi
 
+	# WordPress.org's automated plugin check rejects heredoc/nowdoc syntax
+	# (PluginCheck.CodeAnalysis.Heredoc.NotAllowed). Upstream uses it, and a
+	# multi-line construct cannot be a fork-invariants.tsv row, so it is caught
+	# here and rewritten by hand. Not fixed by `patch`.
+	local heredocs
+	heredocs="$(git -C "$REPO_ROOT" grep -n -E -- '<<<[[:space:]]*['"'"'"]?[A-Za-z_]' -- \
+		'openid-connect-generic.php' 'includes/*.php' 2>/dev/null || true)"
+	checked=$((checked + 1))
+	if [ -n "$heredocs" ]; then
+		if [ "$violations" -eq 0 ]; then
+			echo
+			echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
+			echo
+		fi
+		printf '  %s\n' "${C_BOLD}heredoc syntax${C_RESET} (rejected by the WordPress.org plugin check)"
+		echo "$heredocs" | sed 's/^/    /'
+		echo "    ${C_YELLOW}patch will NOT fix this - rewrite as sprintf()/plain strings by hand${C_RESET}"
+		echo
+		violations=$((violations + 1))
+	fi
+
 	# Renames: a name upstream shares with a real OpenID Connect Generic
 	# install. One row counts as one invariant, however many lines it hits.
 	local rename_rows rename_hits=0

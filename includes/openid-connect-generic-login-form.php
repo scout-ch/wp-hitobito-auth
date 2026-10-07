@@ -180,11 +180,14 @@ class Hitobito_Oidc_Login_Form {
 		);
 		$href = esc_url_raw( $href );
 
-		$login_button = <<<HTML
-<div class="hitobito-auth-login-button" style="margin: 1em 0; text-align: center;">
-	<a class="button button-large" href="{$href}">{$text}</a>
-</div>
-HTML;
+		// No heredoc: the WordPress.org plugin check rejects it (see UPGRADING.md).
+		$login_button = sprintf(
+			'<div class="hitobito-auth-login-button" style="margin: 1em 0; text-align: center;">' . "\n" .
+			"\t" . '<a class="button button-large" href="%1$s">%2$s</a>' . "\n" .
+			'</div>',
+			$href,
+			$text
+		);
 
 		return $login_button;
 	}
