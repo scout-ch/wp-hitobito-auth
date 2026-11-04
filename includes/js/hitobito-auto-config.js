@@ -4,7 +4,7 @@
  * JavaScript UI for discovering and auto-configuring OpenID Connect endpoints
  * from a Hitobito base URL using the standard .well-known endpoint.
  *
- * @package   MiData Auth
+ * @package   AuthFlow Sync for Hitobito
  * @category  Settings
  * @author    Pfadi Laupen
  * @copyright 2025 Pfadi Laupen

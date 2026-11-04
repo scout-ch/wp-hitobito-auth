@@ -2,7 +2,7 @@
 /**
  * Plugin Admin settings page class.
  *
- * @package   MiData Auth
+ * @package   AuthFlow Sync for Hitobito
  * @category  Settings
  * @author    Pfadi Laupen
  * @copyright 2025 Pfadi Laupen

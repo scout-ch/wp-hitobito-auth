@@ -2,7 +2,7 @@
 /**
  * Users tab — field renderers and role-mapping helpers.
  *
- * @package   MiData Auth
+ * @package   AuthFlow Sync for Hitobito
  * @category  Settings
  * @author    Pfadi Laupen
  * @copyright 2025 Pfadi Laupen

@@ -2,7 +2,7 @@
 /**
  * Class AuthFlowSync_Option_Settings_Test
  *
- * @package MiData Auth
+ * @package AuthFlow Sync for Hitobito
  */
 
 /**

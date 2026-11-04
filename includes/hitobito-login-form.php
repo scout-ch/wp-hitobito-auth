@@ -3,7 +3,7 @@
  * Hitobito login form. Overrides only register() and make_error_output();
  * everything else is inherited unchanged.
  *
- * @package   MiData Auth
+ * @package   AuthFlow Sync for Hitobito
  * @category  Login
  * @author    Pfadi Laupen
  * @copyright 2025 Pfadi Laupen

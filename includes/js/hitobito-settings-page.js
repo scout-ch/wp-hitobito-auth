@@ -4,7 +4,7 @@
  * Simple/Advanced mode toggling, tab switching and the unsaved-changes guard
  * on the plugin's settings screen.
  *
- * @package   MiData Auth
+ * @package   AuthFlow Sync for Hitobito
  * @category  Settings
  * @author    Pfadi Laupen
  * @copyright 2025 Pfadi Laupen

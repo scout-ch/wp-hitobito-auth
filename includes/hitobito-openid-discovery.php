@@ -2,7 +2,7 @@
 /**
  * OpenID Connect discovery - auto-configuration from a .well-known endpoint.
  *
- * @package   MiData Auth
+ * @package   AuthFlow Sync for Hitobito
  * @category  Settings
  * @author    Pfadi Laupen
  * @copyright 2025 Pfadi Laupen

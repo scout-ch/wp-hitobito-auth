@@ -2,7 +2,7 @@
 /**
  * Hitobito levelled logger.
  *
- * @package   MiData Auth
+ * @package   AuthFlow Sync for Hitobito
  * @category  Logging
  * @author    Pfadi Laupen
  * @copyright 2025 Pfadi Laupen

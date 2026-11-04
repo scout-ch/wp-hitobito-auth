@@ -2,7 +2,7 @@
 /**
  * Hitobito specific authentication flow helpers.
  *
- * @package   MiData Auth
+ * @package   AuthFlow Sync for Hitobito
  * @category  Authentication
  * @author    Pfadi Laupen
  * @copyright 2025 Pfadi Laupen

@@ -2,7 +2,7 @@
 /**
  * Hitobito Plugin subclass.
  *
- * @package   MiData Auth
+ * @package   AuthFlow Sync for Hitobito
  * @category  General
  * @author    Pfadi Laupen
  * @copyright 2025 Pfadi Laupen

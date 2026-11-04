@@ -9,7 +9,7 @@
  * `muplugins_loaded`, so its own `plugins_loaded` hook still fires normally
  * afterward.
  *
- * @package MiData Auth
+ * @package AuthFlow Sync for Hitobito
  */
 
 if ( false === getenv( 'WP_PHPUNIT__DIR' ) ) {
