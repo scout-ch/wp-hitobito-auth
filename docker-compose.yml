@@ -25,7 +25,21 @@ services:
       - .:/workspaces/wordpress-hitobito-login:cached
       - ./tools/local-env:/app:cached
       - ./tools/php/php-cli.ini:/usr/local/etc/php/php-cli.ini:ro,cached
-      - .:/app/wp-content/plugins/authflowsync-hitobito:ro,cached
+      # Plugin directory: only what the release zip ships (everything not
+      # export-ignored in .gitattributes), so Plugin Check scans exactly what
+      # WordPress.org receives. Keep this list in sync with .gitattributes and
+      # with the other service in this file.
+      - ./openid-connect-generic.php:/app/wp-content/plugins/authflowsync-hitobito/openid-connect-generic.php:ro,cached
+      - ./readme.txt:/app/wp-content/plugins/authflowsync-hitobito/readme.txt:ro,cached
+      - ./LICENSE:/app/wp-content/plugins/authflowsync-hitobito/LICENSE:ro,cached
+      - ./composer.json:/app/wp-content/plugins/authflowsync-hitobito/composer.json:ro,cached
+      - ./composer.lock:/app/wp-content/plugins/authflowsync-hitobito/composer.lock:ro,cached
+      - ./css:/app/wp-content/plugins/authflowsync-hitobito/css:ro,cached
+      - ./includes:/app/wp-content/plugins/authflowsync-hitobito/includes:ro,cached
+      - ./languages:/app/wp-content/plugins/authflowsync-hitobito/languages:ro,cached
+      - ./vendor:/app/wp-content/plugins/authflowsync-hitobito/vendor:ro,cached
+      # Release builds copy the Group Explorer here (see release.yml).
+      - ./tools/hitobito-group-explorer/dist/hitobito-group-explorer.html:/app/wp-content/plugins/authflowsync-hitobito/assets/hitobito-group-explorer.html:ro,cached
       - ~/.composer:/root/.composer:cached
       - ~/.npm:/root/.npm:cached
     networks:
@@ -42,7 +56,21 @@ services:
       <<: *env
     volumes:
       - ./tools/local-env:/app:cached
-      - .:/app/wp-content/plugins/authflowsync-hitobito:ro,cached
+      # Plugin directory: only what the release zip ships (everything not
+      # export-ignored in .gitattributes), so Plugin Check scans exactly what
+      # WordPress.org receives. Keep this list in sync with .gitattributes and
+      # with the other service in this file.
+      - ./openid-connect-generic.php:/app/wp-content/plugins/authflowsync-hitobito/openid-connect-generic.php:ro,cached
+      - ./readme.txt:/app/wp-content/plugins/authflowsync-hitobito/readme.txt:ro,cached
+      - ./LICENSE:/app/wp-content/plugins/authflowsync-hitobito/LICENSE:ro,cached
+      - ./composer.json:/app/wp-content/plugins/authflowsync-hitobito/composer.json:ro,cached
+      - ./composer.lock:/app/wp-content/plugins/authflowsync-hitobito/composer.lock:ro,cached
+      - ./css:/app/wp-content/plugins/authflowsync-hitobito/css:ro,cached
+      - ./includes:/app/wp-content/plugins/authflowsync-hitobito/includes:ro,cached
+      - ./languages:/app/wp-content/plugins/authflowsync-hitobito/languages:ro,cached
+      - ./vendor:/app/wp-content/plugins/authflowsync-hitobito/vendor:ro,cached
+      # Release builds copy the Group Explorer here (see release.yml).
+      - ./tools/hitobito-group-explorer/dist/hitobito-group-explorer.html:/app/wp-content/plugins/authflowsync-hitobito/assets/hitobito-group-explorer.html:ro,cached
       - ./tools/apache/httpd.conf:/usr/local/apache2/conf/httpd.conf:ro,cached
     networks:
       - oidcwp-net

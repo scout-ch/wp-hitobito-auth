@@ -151,6 +151,10 @@ scan reject some things upstream does. These rules affect merges:
 
 Before uploading a release, run the [Plugin Check](https://wordpress.org/plugins/plugin-check/)
 plugin (`wp plugin check authflowsync-hitobito`). It covers rules `doctor` doesn't.
+The dev containers (`docker-compose.yml`) mount only the paths the release zip ships
+into `wp-content/plugins/authflowsync-hitobito`, so Plugin Check, in the admin or
+via WP-CLI, sees what WordPress.org receives. If you change what `.gitattributes`
+export-ignores, update those mounts in both services.
 
 ## Fork invariants
 
