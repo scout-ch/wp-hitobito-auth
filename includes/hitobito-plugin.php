@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 
 	/**
-	 * Autoloader for Hitobito_ prefixed classes.
+	 * Autoloader for AuthFlowSync_ prefixed classes.
 	 *
 	 * Registered by bootstrap() alongside the upstream autoloader.
 	 * Looks in the same includes/ directory as the upstream autoloader.
@@ -35,16 +35,20 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 	 * @return void
 	 */
 	public static function authflowsync_autoload( $class ) {
-		if ( strncmp( $class, 'Hitobito_', 9 ) !== 0 ) {
+		$prefix          = 'AuthFlowSync_';
+		$upstream_prefix = 'AuthFlowSync_Oidc_';
+
+		if ( strncmp( $class, $prefix, strlen( $prefix ) ) !== 0 ) {
 			return;
 		}
 
 		// The bundled upstream classes were renamed (tools/upstream/fork-renames.tsv)
 		// but keep upstream's filenames, so merges still line up file for file.
-		if ( strncmp( $class, 'AuthFlowSync_Oidc_', 14 ) === 0 ) {
-			$filename = 'openid-connect-generic-' . strtolower( str_replace( '_', '-', substr( $class, 14 ) ) ) . '.php';
+		// The fork's own classes live in includes/hitobito-*.php.
+		if ( strncmp( $class, $upstream_prefix, strlen( $upstream_prefix ) ) === 0 ) {
+			$filename = 'openid-connect-generic-' . strtolower( str_replace( '_', '-', substr( $class, strlen( $upstream_prefix ) ) ) ) . '.php';
 		} else {
-			$filename = strtolower( str_replace( '_', '-', $class ) ) . '.php';
+			$filename = 'hitobito-' . strtolower( str_replace( '_', '-', substr( $class, strlen( $prefix ) ) ) ) . '.php';
 		}
 		$filepath = __DIR__ . '/' . $filename;
 
@@ -201,8 +205,8 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 	 * @return void
 	 */
 	public function enqueue_admin_scripts( $hook ) {
-		// Only enqueue on OpenID Connect settings pages.
-		if ( false === strpos( $hook, 'openid' ) && false === strpos( $hook, 'hitobito' ) ) {
+		// Only enqueue on this plugin's settings page (settings_page_authflowsync-settings).
+		if ( false === strpos( $hook, 'authflowsync' ) ) {
 			return;
 		}
 

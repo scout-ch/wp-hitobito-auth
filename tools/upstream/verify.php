@@ -246,10 +246,28 @@ if ( ! empty( $fail ) ) {
 	exit( 1 );
 }
 
+// ── 2a. The fork's own classes must autoload ────────────────────────────────
+// They are not in Composer's classmap: AuthFlowSync_Plugin::authflowsync_autoload()
+// is the only thing that loads them on a real site. Step 2 requires every file
+// by hand, which would hide a broken class-to-filename mapping - after the
+// rename to AuthFlowSync_ that mapping silently matched nothing. So resolve
+// each class named after its file through the autoloader first.
+require_once $root . '/openid-connect-generic.php';
+spl_autoload_register( array( 'AuthFlowSync_Plugin', 'authflowsync_autoload' ) );
+foreach ( glob( $root . '/includes/hitobito-*.php' ) as $f ) {
+	preg_match_all( '/^\s*(?:abstract\s+|final\s+)?class\s+(AuthFlowSync_\w+)/m', file_get_contents( $f ), $m );
+	foreach ( $m[1] as $class ) {
+		$expected = 'hitobito-' . strtolower( str_replace( '_', '-', substr( $class, strlen( 'AuthFlowSync_' ) ) ) ) . '.php';
+		if ( basename( $f ) === $expected && ! class_exists( $class ) ) {
+			$fail[] = "$class does not autoload from includes/$expected - check AuthFlowSync_Plugin::authflowsync_autoload()";
+		}
+	}
+}
+
 // ── 2. Load the class hierarchy so PHP checks declarations ──────────────────
 // Parents before children, or the subclass cannot be declared at all. The root
 // plugin file comes first: it defines AuthFlowSync_Oidc, the base class every
-// Hitobito_* subclass extends.
+// AuthFlowSync_* subclass extends.
 $order = array_merge(
 	array( $root . '/openid-connect-generic.php' ),
 	glob( $root . '/includes/openid-connect-generic-*.php' ),
@@ -269,7 +287,7 @@ foreach ( $order as $file ) {
 // gives a readable report instead of a bare fatal, and covers constructors,
 // which PHP exempts but which still break callers.
 foreach ( get_declared_classes() as $class ) {
-	if ( strpos( $class, 'Hitobito_' ) !== 0 ) {
+	if ( strpos( $class, 'AuthFlowSync_' ) !== 0 ) {
 		continue;
 	}
 	$rc     = new ReflectionClass( $class );
