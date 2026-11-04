@@ -223,7 +223,7 @@ class AuthFlowSync_Oidc_Option_Logger {
 		}
 		$logs = array_reverse( $logs );
 
-		// ← fork: no ini_set() here (WordPress.org review: PHP settings must not be changed globally).
+		// ← fork: Xdebug depth override removed (WordPress.org review: no global PHP setting changes).
 
 		ob_start();
 		?>
