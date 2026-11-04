@@ -118,6 +118,7 @@ contacted when this feature is used.
 * "Requires at least" now names the major WordPress version (6.8).
 * Every PHP file now refuses direct access.
 * Admin scripts and styles are enqueued instead of printed inline.
+* Admin notices only appear on the Plugins screen and the plugin's own settings page.
 * Shortcode output (`[authflowsync_auth_url]`, `[authflowsync_login_button]`) is escaped with `esc_url()`.
 
 = 0.2.3 =

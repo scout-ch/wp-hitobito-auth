@@ -168,6 +168,62 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 	}
 
 	/**
+	 * Whether the current admin screen is one this plugin may show notices on:
+	 * the Plugins list and its own settings page.
+	 *
+	 * ← Hitobito. Notices elsewhere would "hijack the admin dashboard"
+	 * (WordPress.org guideline 11); upstream shows its JWKS notice everywhere.
+	 *
+	 * @return bool
+	 */
+	protected static function is_own_admin_screen() {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+
+		return $screen && in_array( $screen->id, array( 'plugins', 'settings_page_authflowsync-settings' ), true );
+	}
+
+	/**
+	 * Admin notice when no JWKS endpoint is configured.
+	 *
+	 * ← Hitobito: replaces upstream's notice, which showed on every admin
+	 * page, named the upstream plugin and listed other identity providers.
+	 * Same conditions, limited to is_own_admin_screen().
+	 *
+	 * @return void
+	 */
+	public function admin_notice_jwks_required() {
+		if ( ! current_user_can( 'manage_options' ) || ! self::is_own_admin_screen() ) {
+			return;
+		}
+
+		// Only when the plugin is in use (a login endpoint is set) but the
+		// JWKS endpoint that ID token signatures are verified against is not.
+		if ( ! empty( $this->settings->endpoint_jwks ) || empty( $this->settings->endpoint_login ) ) {
+			return;
+		}
+
+		$settings_url = admin_url( 'options-general.php?page=authflowsync-settings' );
+		?>
+		<div class="notice notice-error">
+			<p>
+				<strong><?php esc_html_e( 'AuthFlow Sync for Hitobito: JWKS endpoint missing', 'authflowsync-hitobito' ); ?></strong>
+			</p>
+			<p>
+				<?php
+				echo wp_kses_post(
+					sprintf(
+						/* translators: %s: URL of the plugin settings page */
+						__( 'Without the JWKS endpoint, Hitobito login tokens cannot be verified securely. Open the <a href="%s">plugin settings</a> and use "Auto-configure" on the Connection tab to fill in all endpoints from your Hitobito instance.', 'authflowsync-hitobito' ),
+						esc_url( $settings_url )
+					)
+				);
+				?>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
 	 * Admin notice shown when the Composer dependencies are missing.
 	 *
 	 * ← Hitobito. Reached only when vendor/autoload.php is absent, which means
@@ -176,7 +232,7 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 	 * @return void
 	 */
 	public static function admin_notice_missing_dependencies() {
-		if ( ! current_user_can( 'activate_plugins' ) ) {
+		if ( ! current_user_can( 'activate_plugins' ) || ! self::is_own_admin_screen() ) {
 			return;
 		}
 		?>
