@@ -2,7 +2,7 @@
 /**
  * WordPress options handling class.
  *
- * @package   Hitobito_Oidc
+ * @package   AuthFlowSync_Oidc
  * @category  Settings
  * @author    Jonathan Daggerhart <jonathan@daggerhart.com>
  * @copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
@@ -14,7 +14,7 @@
  *
  * WordPress options handling.
  *
- * @package Hitobito_Oidc
+ * @package AuthFlowSync_Oidc
  * @category  Settings
  *
  * Legacy Settings:
@@ -63,14 +63,14 @@
  * @property bool $enable_logging           The flag to enable/disable logging.
  * @property int  $log_limit                The maximum number of log entries to keep.
  */
-class Hitobito_Oidc_Option_Settings {
+class AuthFlowSync_Oidc_Option_Settings {
 
 	/**
 	 * WordPress option name/key.
 	 *
 	 * @var string
 	 */
-	const OPTION_NAME = 'hitobito_auth_settings';
+	const OPTION_NAME = 'authflowsync_settings';
 
 	/**
 	 * Stored option values array.
@@ -92,24 +92,24 @@ class Hitobito_Oidc_Option_Settings {
 	 * @var array<string,string>
 	 */
 	protected $environment_settings = array(
-		'client_id'                 => 'HITOBITO_AUTH_CLIENT_ID',
-		'client_secret'             => 'HITOBITO_AUTH_CLIENT_SECRET',
-		'endpoint_end_session'      => 'HITOBITO_AUTH_ENDPOINT_LOGOUT_URL',
-		'endpoint_login'            => 'HITOBITO_AUTH_ENDPOINT_LOGIN_URL',
-		'endpoint_token'            => 'HITOBITO_AUTH_ENDPOINT_TOKEN_URL',
-		'endpoint_userinfo'         => 'HITOBITO_AUTH_ENDPOINT_USERINFO_URL',
-		'endpoint_jwks'             => 'HITOBITO_AUTH_ENDPOINT_JWKS_URL',
-		'issuer'                    => 'HITOBITO_AUTH_ISSUER',
-		'login_type'                => 'HITOBITO_AUTH_LOGIN_TYPE',
-		'scope'                     => 'HITOBITO_AUTH_CLIENT_SCOPE',
-		'create_if_does_not_exist'  => 'HITOBITO_AUTH_CREATE_IF_DOES_NOT_EXIST',
-		'enforce_privacy'           => 'HITOBITO_AUTH_ENFORCE_PRIVACY',
-		'link_existing_users'       => 'HITOBITO_AUTH_LINK_EXISTING_USERS',
-		'redirect_on_logout'        => 'HITOBITO_AUTH_REDIRECT_ON_LOGOUT',
-		'redirect_user_back'        => 'HITOBITO_AUTH_REDIRECT_USER_BACK',
-		'acr_values'                => 'HITOBITO_AUTH_ACR_VALUES',
-		'enable_logging'            => 'HITOBITO_AUTH_ENABLE_LOGGING',
-		'log_limit'                 => 'HITOBITO_AUTH_LOG_LIMIT',
+		'client_id'                 => 'AUTHFLOWSYNC_CLIENT_ID',
+		'client_secret'             => 'AUTHFLOWSYNC_CLIENT_SECRET',
+		'endpoint_end_session'      => 'AUTHFLOWSYNC_ENDPOINT_LOGOUT_URL',
+		'endpoint_login'            => 'AUTHFLOWSYNC_ENDPOINT_LOGIN_URL',
+		'endpoint_token'            => 'AUTHFLOWSYNC_ENDPOINT_TOKEN_URL',
+		'endpoint_userinfo'         => 'AUTHFLOWSYNC_ENDPOINT_USERINFO_URL',
+		'endpoint_jwks'             => 'AUTHFLOWSYNC_ENDPOINT_JWKS_URL',
+		'issuer'                    => 'AUTHFLOWSYNC_ISSUER',
+		'login_type'                => 'AUTHFLOWSYNC_LOGIN_TYPE',
+		'scope'                     => 'AUTHFLOWSYNC_CLIENT_SCOPE',
+		'create_if_does_not_exist'  => 'AUTHFLOWSYNC_CREATE_IF_DOES_NOT_EXIST',
+		'enforce_privacy'           => 'AUTHFLOWSYNC_ENFORCE_PRIVACY',
+		'link_existing_users'       => 'AUTHFLOWSYNC_LINK_EXISTING_USERS',
+		'redirect_on_logout'        => 'AUTHFLOWSYNC_REDIRECT_ON_LOGOUT',
+		'redirect_user_back'        => 'AUTHFLOWSYNC_REDIRECT_USER_BACK',
+		'acr_values'                => 'AUTHFLOWSYNC_ACR_VALUES',
+		'enable_logging'            => 'AUTHFLOWSYNC_ENABLE_LOGGING',
+		'log_limit'                 => 'AUTHFLOWSYNC_LOG_LIMIT',
 	);
 
 	/**

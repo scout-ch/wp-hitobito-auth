@@ -6,8 +6,8 @@
 # .gitattributes, which `git archive` honours — not by a list kept in here that
 # would drift. Build the exact same artifact locally with:
 #
-#   git archive --prefix=wordpress-hitobito-login/ --format=zip HEAD -o plugin.zip
-#   python3 -c "import zipfile; zipfile.ZipFile('plugin.zip', 'a', zipfile.ZIP_DEFLATED).write('tools/hitobito-group-explorer/dist/hitobito-group-explorer.html', 'wordpress-hitobito-login/assets/hitobito-group-explorer.html')"
+#   git archive --prefix=authflowsync-hitobito/ --format=zip HEAD -o plugin.zip
+#   python3 -c "import zipfile; zipfile.ZipFile('plugin.zip', 'a', zipfile.ZIP_DEFLATED).write('tools/hitobito-group-explorer/dist/hitobito-group-explorer.html', 'authflowsync-hitobito/assets/hitobito-group-explorer.html')"
 #
 # The archive includes vendor/, because firebase/php-jwt is a runtime
 # dependency: a zip without it cannot verify a login token. It also includes
@@ -174,8 +174,8 @@ jobs:
       - name: Build the plugin archive
         run: |
           set -euo pipefail
-          ZIP="wordpress-hitobito-login-${VERSION}.zip"
-          git archive --prefix=wordpress-hitobito-login/ --format=zip HEAD -o "$ZIP"
+          ZIP="authflowsync-hitobito-${VERSION}.zip"
+          git archive --prefix=authflowsync-hitobito/ --format=zip HEAD -o "$ZIP"
 
           # git archive never includes submodule content, so the Group
           # Explorer app (tools/hitobito-group-explorer/, a submodule) would
@@ -190,7 +190,7 @@ jobs:
           python3 -c "
           import zipfile
           with zipfile.ZipFile('$ZIP', 'a', zipfile.ZIP_DEFLATED) as z:
-              z.write('$EXPLORER_SRC', 'wordpress-hitobito-login/assets/hitobito-group-explorer.html')
+              z.write('$EXPLORER_SRC', 'authflowsync-hitobito/assets/hitobito-group-explorer.html')
           "
 
           echo "ZIP=$ZIP" >> "$GITHUB_ENV"
@@ -218,13 +218,13 @@ jobs:
           }
 
           for f in \
-            wordpress-hitobito-login/openid-connect-generic.php \
-            wordpress-hitobito-login/readme.txt \
-            wordpress-hitobito-login/vendor/autoload.php \
-            wordpress-hitobito-login/vendor/firebase/php-jwt/src/JWT.php \
-            wordpress-hitobito-login/assets/hitobito-group-explorer.html \
-            wordpress-hitobito-login/composer.json \
-            wordpress-hitobito-login/composer.lock
+            authflowsync-hitobito/openid-connect-generic.php \
+            authflowsync-hitobito/readme.txt \
+            authflowsync-hitobito/vendor/autoload.php \
+            authflowsync-hitobito/vendor/firebase/php-jwt/src/JWT.php \
+            authflowsync-hitobito/assets/hitobito-group-explorer.html \
+            authflowsync-hitobito/composer.json \
+            authflowsync-hitobito/composer.lock
           do
             printf '%s\n' "$LIST" | grep -Fxq "$f" || fail "missing from archive: $f"
           done
@@ -232,7 +232,7 @@ jobs:
           # Development scaffolding must not ship. composer.json is
           # deliberately NOT in this list - see .gitattributes.
           for f in tools/ tests/ .forgejo/ .gitmodules .wordpress-org/ assets/banner assets/icon.jpg; do
-            if printf '%s\n' "$LIST" | grep -Fq "wordpress-hitobito-login/$f"; then
+            if printf '%s\n' "$LIST" | grep -Fq "authflowsync-hitobito/$f"; then
               fail "development file leaked into the archive: $f"
             fi
           done

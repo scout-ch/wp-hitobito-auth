@@ -14,12 +14,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Hitobito_OpenID_Discovery class.
+ * AuthFlowSync_OpenID_Discovery class.
  *
  * Discovers endpoints from a Hitobito base URL per OpenID Connect Discovery
  * 1.0, so the plugin adapts if Hitobito changes its endpoint structure.
  */
-class Hitobito_OpenID_Discovery {
+class AuthFlowSync_OpenID_Discovery {
 
 	/**
 	 * Register AJAX endpoints for discovery.
@@ -27,7 +27,7 @@ class Hitobito_OpenID_Discovery {
 	 * @return void
 	 */
 	public static function register() {
-		add_action( 'wp_ajax_hitobito_discover_endpoints', array( __CLASS__, 'discover_endpoints_ajax' ) );
+		add_action( 'wp_ajax_authflowsync_discover_endpoints', array( __CLASS__, 'discover_endpoints_ajax' ) );
 	}
 
 	/**
@@ -40,17 +40,17 @@ class Hitobito_OpenID_Discovery {
 			wp_send_json_error(
 				array(
 					'code'    => 'forbidden',
-					'message' => __( 'Permission denied.', 'hitobito-auth' ),
+					'message' => __( 'Permission denied.', 'authflowsync-hitobito' ),
 				)
 			);
 		}
 
 		// Verify nonce.
-		if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'hitobito-discovery' ) ) {
+		if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'authflowsync-discovery' ) ) {
 			wp_send_json_error(
 				array(
 					'code'    => 'invalid-nonce',
-					'message' => __( 'Security token invalid. Please reload the page.', 'hitobito-auth' ),
+					'message' => __( 'Security token invalid. Please reload the page.', 'authflowsync-hitobito' ),
 				)
 			);
 		}
@@ -60,7 +60,7 @@ class Hitobito_OpenID_Discovery {
 			wp_send_json_error(
 				array(
 					'code'    => 'missing-url',
-					'message' => __( 'Base URL is required.', 'hitobito-auth' ),
+					'message' => __( 'Base URL is required.', 'authflowsync-hitobito' ),
 				)
 			);
 		}
@@ -72,7 +72,7 @@ class Hitobito_OpenID_Discovery {
 			wp_send_json_error(
 				array(
 					'code'    => 'invalid-url',
-					'message' => __( 'Invalid base URL format.', 'hitobito-auth' ),
+					'message' => __( 'Invalid base URL format.', 'authflowsync-hitobito' ),
 				)
 			);
 		}
@@ -108,14 +108,14 @@ class Hitobito_OpenID_Discovery {
 		$base_url = self::normalize_url( $base_url );
 
 		if ( ! $base_url ) {
-			return new WP_Error( 'invalid-url', __( 'Invalid URL format.', 'hitobito-auth' ) );
+			return new WP_Error( 'invalid-url', __( 'Invalid URL format.', 'authflowsync-hitobito' ) );
 		}
 
 		$discovery_url = $base_url . '.well-known/openid-configuration';
 
 		// Same SSRF guard as the login flow: wp_safe_remote_get() blocks private
 		// network addresses unless the admin opted into an internal IdP.
-		$options            = (array) get_option( Hitobito_Oidc_Option_Settings::OPTION_NAME, array() );
+		$options            = (array) get_option( AuthFlowSync_Oidc_Option_Settings::OPTION_NAME, array() );
 		$allow_internal_idp = ! empty( $options['allow_internal_idp'] );
 		$request_args       = array(
 			'timeout'   => 10,
@@ -131,7 +131,7 @@ class Hitobito_OpenID_Discovery {
 				'discovery-fetch-failed',
 				sprintf(
 					/* translators: %s: the underlying WP_Error message from the failed HTTP request. */
-					__( 'Failed to fetch discovery document: %s', 'hitobito-auth' ),
+					__( 'Failed to fetch discovery document: %s', 'authflowsync-hitobito' ),
 					$response->get_error_message()
 				)
 			);
@@ -144,7 +144,7 @@ class Hitobito_OpenID_Discovery {
 				'discovery-not-found',
 				sprintf(
 					/* translators: %d: the HTTP status code the discovery endpoint returned. */
-					__( 'OpenID discovery document not found (HTTP %d). Is this a valid Hitobito installation?', 'hitobito-auth' ),
+					__( 'OpenID discovery document not found (HTTP %d). Is this a valid Hitobito installation?', 'authflowsync-hitobito' ),
 					$status_code
 				)
 			);
@@ -155,7 +155,7 @@ class Hitobito_OpenID_Discovery {
 		if ( empty( $body ) ) {
 			return new WP_Error(
 				'empty-discovery',
-				__( 'Discovery document is empty.', 'hitobito-auth' )
+				__( 'Discovery document is empty.', 'authflowsync-hitobito' )
 			);
 		}
 
@@ -164,7 +164,7 @@ class Hitobito_OpenID_Discovery {
 		if ( ! is_array( $config ) ) {
 			return new WP_Error(
 				'invalid-json',
-				__( 'Discovery document is not valid JSON.', 'hitobito-auth' )
+				__( 'Discovery document is not valid JSON.', 'authflowsync-hitobito' )
 			);
 		}
 
@@ -181,7 +181,7 @@ class Hitobito_OpenID_Discovery {
 					'missing-endpoint',
 					sprintf(
 						/* translators: %s: the missing OpenID discovery field name, e.g. "token_endpoint". */
-						__( 'Discovery document missing required endpoint: %s', 'hitobito-auth' ),
+						__( 'Discovery document missing required endpoint: %s', 'authflowsync-hitobito' ),
 						$key
 					)
 				);
@@ -232,7 +232,7 @@ class Hitobito_OpenID_Discovery {
 
 // Register on admin pages.
 if ( is_admin() ) {
-	Hitobito_OpenID_Discovery::register();
+	AuthFlowSync_OpenID_Discovery::register();
 }
 
 

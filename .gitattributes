@@ -24,7 +24,7 @@ tools/upstream/fork-renames.tsv text eol=lf
 # dependency and the plugin cannot verify a login token without it.
 #
 # Build and inspect locally with:
-#   git archive --prefix=wordpress-hitobito-login/ -o /tmp/plugin.zip HEAD
+#   git archive --prefix=authflowsync-hitobito/ -o /tmp/plugin.zip HEAD
 /.devcontainer/ export-ignore
 /.forgejo/ export-ignore
 /.github/ export-ignore

@@ -448,7 +448,7 @@ rename_scope_files() {
 }
 
 # A rename whose output contains any upstream text would be rewritten again on
-# the next `patch`, forever - e.g. a class prefix Hitobito_OIDC_ matched by the
+# the next `patch`, forever - e.g. a class prefix AuthFlowSync_OIDC_ matched by the
 # OIDC_ constant row. Checked before applying anything, and by `doctor`.
 check_renames_file() {
 	local bad=0 find repl other_find

@@ -16,7 +16,7 @@
 #
 # NOTE: `new self(` in client-wrapper.php and login-form.php is deliberately
 # NOT listed. Those are worked around by overriding register() in
-# Hitobito_Client_Wrapper / Hitobito_Login_Form instead of editing upstream.
+# AuthFlowSync_Client_Wrapper / AuthFlowSync_Login_Form instead of editing upstream.
 #
 # NOTE: whole upstream files this fork wants gone (not a text edit within a
 # kept file) live separately in pruned-upstream-tooling.txt - a merge
@@ -49,7 +49,7 @@ includes/openid-connect-generic-option-logger.php	private function save_logs(	pr
 includes/openid-connect-generic-settings-page.php	private $settings;	protected $settings;
 includes/openid-connect-generic-settings-page.php	private $logger;	protected $logger;
 includes/openid-connect-generic-settings-page.php	private $settings_fields = array();	protected $settings_fields = array();
-includes/openid-connect-generic-settings-page.php	private $options_page_name = 'openid-connect-generic-settings';	protected $options_page_name = 'hitobito-auth-settings';
+includes/openid-connect-generic-settings-page.php	private $options_page_name = 'openid-connect-generic-settings';	protected $options_page_name = 'authflowsync-settings';
 includes/openid-connect-generic-settings-page.php	private $settings_field_group;	protected $settings_field_group;
 includes/openid-connect-generic-settings-page.php	private function get_settings_fields(	protected function get_settings_fields(
 includes/openid-connect-generic-settings-page.php	new self( $settings, $logger )	new static( $settings, $logger )

@@ -1,14 +1,14 @@
 <?php
 /**
- * Class Hitobito_Oidc_Client_Test
+ * Class AuthFlowSync_Oidc_Client_Test
  *
- * @package   Hitobito_Oidc
+ * @package   AuthFlowSync_Oidc
  */
 
 /**
  * Plugin OIDC/oAuth client class test case.
  */
-class Hitobito_Oidc_Client_Test extends WP_UnitTestCase {
+class AuthFlowSync_Oidc_Client_Test extends WP_UnitTestCase {
 
 	/**
 	 * Test case setup method.
@@ -297,7 +297,7 @@ class Hitobito_Oidc_Client_Test extends WP_UnitTestCase {
 	 *
 	 * @param array $settings Optional settings to override defaults.
 	 *
-	 * @return Hitobito_Oidc_Client
+	 * @return AuthFlowSync_Oidc_Client
 	 */
 	private function create_client( $settings = array() ) {
 		$default_settings = array(
@@ -318,9 +318,9 @@ class Hitobito_Oidc_Client_Test extends WP_UnitTestCase {
 
 		$merged = array_merge( $default_settings, $settings );
 
-		$logger = $this->createMock( Hitobito_Oidc_Option_Logger::class );
+		$logger = $this->createMock( AuthFlowSync_Oidc_Option_Logger::class );
 
-		return new Hitobito_Oidc_Client(
+		return new AuthFlowSync_Oidc_Client(
 			$merged['client_id'],
 			$merged['client_secret'],
 			$merged['scope'],

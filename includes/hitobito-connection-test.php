@@ -14,44 +14,44 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Hitobito_Connection_Test class.
+ * AuthFlowSync_Connection_Test class.
  */
-class Hitobito_Connection_Test {
+class AuthFlowSync_Connection_Test {
 
 	/**
 	 * Nonce action, shared by the button's data-nonce and check_ajax_referer().
 	 */
-	const NONCE_ACTION = 'hitobito_test_connection';
+	const NONCE_ACTION = 'authflowsync_test_connection';
 
 	/**
 	 * Client wrapper, used to build an authentication URL from saved settings.
 	 *
-	 * @var Hitobito_Client_Wrapper
+	 * @var AuthFlowSync_Client_Wrapper
 	 */
 	private static $client_wrapper;
 
 	/**
 	 * Plugin settings; passed separately since the wrapper's is protected.
 	 *
-	 * @var Hitobito_Oidc_Option_Settings
+	 * @var AuthFlowSync_Oidc_Option_Settings
 	 */
 	private static $settings;
 
 	/**
 	 * Register hooks.
 	 *
-	 * @param Hitobito_Client_Wrapper                $client_wrapper The client wrapper instance.
-	 * @param Hitobito_Oidc_Option_Settings $settings       The plugin settings.
+	 * @param AuthFlowSync_Client_Wrapper                $client_wrapper The client wrapper instance.
+	 * @param AuthFlowSync_Oidc_Option_Settings $settings       The plugin settings.
 	 *
 	 * @return void
 	 */
-	public static function register( Hitobito_Client_Wrapper $client_wrapper, Hitobito_Oidc_Option_Settings $settings ) {
+	public static function register( AuthFlowSync_Client_Wrapper $client_wrapper, AuthFlowSync_Oidc_Option_Settings $settings ) {
 		self::$client_wrapper = $client_wrapper;
 		self::$settings       = $settings;
 
-		add_action( 'wp_ajax_hitobito_test_connection', array( __CLASS__, 'ajax_start' ) );
+		add_action( 'wp_ajax_authflowsync_test_connection', array( __CLASS__, 'ajax_start' ) );
 
-		add_filter( 'hitobito-auth-modify-token-response-before-validation', array( __CLASS__, 'maybe_report_success' ) );
+		add_filter( 'authflowsync-modify-token-response-before-validation', array( __CLASS__, 'maybe_report_success' ) );
 	}
 
 	/**
@@ -61,7 +61,7 @@ class Hitobito_Connection_Test {
 	 */
 	public static function ajax_start() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'Permission denied.', 'hitobito-auth' ), '', array( 'response' => 403 ) );
+			wp_die( esc_html__( 'Permission denied.', 'authflowsync-hitobito' ), '', array( 'response' => 403 ) );
 		}
 
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
@@ -71,13 +71,13 @@ class Hitobito_Connection_Test {
 		if ( empty( $settings->client_id ) || empty( $settings->client_secret ) || empty( $settings->endpoint_login ) ) {
 			self::render_result(
 				false,
-				__( 'Client ID, Client Secret and Login Endpoint URL must all be set (and saved) before testing the connection.', 'hitobito-auth' )
+				__( 'Client ID, Client Secret and Login Endpoint URL must all be set (and saved) before testing the connection.', 'authflowsync-hitobito' )
 			);
 		}
 
 		// Mark the state as a test, so maybe_report_success() and error_redirect()
 		// short-circuit instead of running a real login.
-		add_filter( 'hitobito-auth-new-state-value', array( __CLASS__, 'mark_state_as_test' ) );
+		add_filter( 'authflowsync-new-state-value', array( __CLASS__, 'mark_state_as_test' ) );
 
 		$auth_url = self::$client_wrapper->get_authentication_url();
 
@@ -97,7 +97,7 @@ class Hitobito_Connection_Test {
 	}
 
 	/**
-	 * Filter callback: hitobito-auth-new-state-value.
+	 * Filter callback: authflowsync-new-state-value.
 	 *
 	 * @param array $state_value The state's transient payload, keyed by the state string.
 	 *
@@ -124,13 +124,13 @@ class Hitobito_Connection_Test {
 			return false;
 		}
 
-		$data = get_transient( 'hitobito-auth-state--' . $state );
+		$data = get_transient( 'authflowsync-state--' . $state );
 
 		return is_array( $data ) && ! empty( $data[ $state ]['is_connection_test'] );
 	}
 
 	/**
-	 * Filter callback: hitobito-auth-modify-token-response-before-validation.
+	 * Filter callback: authflowsync-modify-token-response-before-validation.
 	 *
 	 * A real access_token here already proves the credentials were accepted, so
 	 * nothing downstream needs to run.
@@ -153,13 +153,13 @@ class Hitobito_Connection_Test {
 			return $token_response;
 		}
 
-		self::render_result( true, __( 'Connection successful — the Client ID and Client Secret were accepted by Hitobito.', 'hitobito-auth' ) );
+		self::render_result( true, __( 'Connection successful — the Client ID and Client Secret were accepted by Hitobito.', 'authflowsync-hitobito' ) );
 
 		return $token_response; // Unreachable; render_result() exits. Keeps the filter contract honest.
 	}
 
 	/**
-	 * Report a failed test. Called from Hitobito_Client_Wrapper::error_redirect()
+	 * Report a failed test. Called from AuthFlowSync_Client_Wrapper::error_redirect()
 	 * once it has confirmed the failing request was a connection test.
 	 *
 	 * @param WP_Error $error The error that would otherwise have redirected to wp-login.php.
@@ -171,7 +171,7 @@ class Hitobito_Connection_Test {
 			false,
 			sprintf(
 				/* translators: %1$s: error code (e.g. invalid_client), %2$s: error message. */
-				__( 'Connection failed: %1$s — %2$s', 'hitobito-auth' ),
+				__( 'Connection failed: %1$s — %2$s', 'authflowsync-hitobito' ),
 				$error->get_error_code(),
 				$error->get_error_message()
 			)
@@ -190,7 +190,7 @@ class Hitobito_Connection_Test {
 	 */
 	private static function render_result( $success, $message ) {
 		$color = $success ? '#00a32a' : '#d63638';
-		$label = $success ? __( 'Success', 'hitobito-auth' ) : __( 'Failed', 'hitobito-auth' );
+		$label = $success ? __( 'Success', 'authflowsync-hitobito' ) : __( 'Failed', 'authflowsync-hitobito' );
 		?>
 		<!DOCTYPE html>
 		<html>
@@ -212,7 +212,7 @@ class Hitobito_Connection_Test {
 				if ( window.opener ) {
 					try {
 						window.opener.postMessage(
-							{ hitobitoConnectionTest: true, success: <?php echo $success ? 'true' : 'false'; ?>, message: <?php echo wp_json_encode( $message ); ?> },
+							{ authflowsyncConnectionTest: true, success: <?php echo $success ? 'true' : 'false'; ?>, message: <?php echo wp_json_encode( $message ); ?> },
 							window.location.origin
 						);
 					} catch ( e ) {}

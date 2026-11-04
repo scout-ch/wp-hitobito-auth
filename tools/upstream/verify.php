@@ -98,11 +98,11 @@ if ( isset( $argv[1] ) && '--coexist' === $argv[1] ) {
 
 	// Upstream registers its (stand-in) autoloader from its own bootstrap. This
 	// fork registers its autoloaders on plugins_loaded, which never fires here,
-	// so that is done by hand - it also exercises the Hitobito_Oidc_* mapping.
+	// so that is done by hand - it also exercises the AuthFlowSync_Oidc_* mapping.
 	require_once $pristine . '/openid-connect-generic.php';
 	require_once $root . '/openid-connect-generic.php';
 	require_once $root . '/vendor/autoload.php';
-	spl_autoload_register( array( 'Hitobito_Plugin', 'hitobito_autoload' ) );
+	spl_autoload_register( array( 'AuthFlowSync_Plugin', 'authflowsync_autoload' ) );
 
 	// Then every file, so nothing escapes because no code path reached it yet.
 	foreach ( array( $pristine, $root ) as $dir ) {
@@ -248,7 +248,7 @@ if ( ! empty( $fail ) ) {
 
 // ── 2. Load the class hierarchy so PHP checks declarations ──────────────────
 // Parents before children, or the subclass cannot be declared at all. The root
-// plugin file comes first: it defines Hitobito_Oidc, the base class every
+// plugin file comes first: it defines AuthFlowSync_Oidc, the base class every
 // Hitobito_* subclass extends.
 $order = array_merge(
 	array( $root . '/openid-connect-generic.php' ),

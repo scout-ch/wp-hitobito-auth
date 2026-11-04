@@ -1,4 +1,4 @@
-=== Hitobito Auth ===
+=== AuthFlow Sync for Hitobito ===
 Contributors: pfadilaupen
 Tags: hitobito, sso, openidconnect, login, roles
 Requires at least: 6.8.3
@@ -12,7 +12,7 @@ Log in to WordPress with a Hitobito account (MiData, jubla.db, …) and map Hito
 
 == Description ==
 
-Hitobito Auth connects a WordPress site to a [Hitobito](https://hitobito.com) instance
+AuthFlow Sync for Hitobito connects a WordPress site to a [Hitobito](https://hitobito.com) instance
 using OpenID Connect, so members sign in with the account they already have. It goes
 beyond plain single sign-on: a rule set decides which WordPress role somebody gets from
 the Hitobito groups and role classes they hold, and that role is re-evaluated on every
@@ -64,12 +64,12 @@ way.
 = Which redirect URI do I register with Hitobito? =
 
 You do not have to work it out by hand: the exact URL for your site is shown at the
-bottom of **Settings > Hitobito Auth**, under "Redirect URI". Copy it from there, since
+bottom of **Settings > AuthFlow Sync for Hitobito**, under "Redirect URI". Copy it from there, since
 it already accounts for your settings.
 
 It normally looks like this:
 
-`https://example.com/wp-admin/admin-ajax.php?action=hitobito-auth-authorize`
+`https://example.com/wp-admin/admin-ajax.php?action=authflowsync-authorize`
 
 Your Hitobito administrator needs this URL in advance, because it has to be registered
 with the OAuth application that issues your Client ID and Client Secret.
@@ -110,6 +110,11 @@ contacted when this feature is used.
    instance.
 
 == Changelog ==
+
+= 0.3.0 =
+* Renamed to **AuthFlow Sync for Hitobito** (slug and text domain `authflowsync-hitobito`), as requested by the WordPress.org plugin review. The plugin is not affiliated with the Hitobito project.
+* All internal names now use the `authflowsync` prefix: hooks (`authflowsync-…`), options, user meta, `AUTHFLOWSYNC_*` constants, AJAX actions and the shortcodes `[authflowsync_login_button]` and `[authflowsync_auth_url]`. Settings and user links from 0.2.x are not migrated.
+* **Redirect URI changed** to `…/admin-ajax.php?action=authflowsync-authorize` (or `/authflowsync-authorize`). Register the new URL in your Hitobito OAuth application.
 
 = 0.2.3 =
 * Text domain changed to `hitobito-auth` and heredoc removed so the plugin passes the WordPress.org upload check.

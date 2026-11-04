@@ -1,17 +1,17 @@
 <?php
 /**
- * Class Hitobito_Oidc_Client_Wrapper_Test
+ * Class AuthFlowSync_Oidc_Client_Wrapper_Test
  *
- * @package   Hitobito_Oidc
+ * @package   AuthFlowSync_Oidc
  */
 
 /**
  * Plugin OIDC/oAuth client wrapper class test case.
  */
-class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
+class AuthFlowSync_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 
 	/**
-	 * @var Hitobito_Oidc_Client_Wrapper
+	 * @var AuthFlowSync_Oidc_Client_Wrapper
 	 */
 	private $client_wrapper;
 
@@ -33,7 +33,7 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 		$user_id        = self::factory()->user->create();
 		$this->manager  = WP_Session_Tokens::get_instance( $user_id );
 
-		$this->client_wrapper = Hitobito_Oidc::instance()->client_wrapper;
+		$this->client_wrapper = AuthFlowSync_Oidc::instance()->client_wrapper;
 
 	}
 
@@ -69,15 +69,15 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 	 */
 	public function test_plugin_client_wrapper_remember_me() {
 		// Set the remember me option to true
-		add_filter( 'hitobito-auth-remember-me', '__return_true' );
+		add_filter( 'authflowsync-remember-me', '__return_true' );
 
 		// Create a user and log in using the login function of the client wrapper.
-		// Bypass Hitobito's role-mapping gate (Hitobito_Auth_Flow::handle_existing_user_login())
+		// Bypass Hitobito's role-mapping gate (AuthFlowSync_Auth_Flow::handle_existing_user_login())
 		// so login_user() actually reaches the upstream behaviour under test here -
 		// without this, a user with no matching role mapping is denied before
 		// session tokens are ever set.
 		$user = $this->factory()->user->create_and_get( array( 'user_login' => 'test-remember-me-user' ) );
-		update_user_meta( $user->ID, 'hitobito_bypass_role_mapping', true );
+		update_user_meta( $user->ID, 'authflowsync_bypass_role_mapping', true );
 		$this->client_wrapper->login_user( $user, array(
 			'expires_in' => 5 * MINUTE_IN_SECONDS,
 		), array(), array(), '' );
@@ -91,7 +91,7 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 		$this->assertLessThan( time() + 15 * DAY_IN_SECONDS, $token['expiration'] );
 
 		// Cleanup
-		remove_filter( 'hitobito-auth-remember-me', '__return_true' );
+		remove_filter( 'authflowsync-remember-me', '__return_true' );
 		$manager->destroy_all();
 		wp_clear_auth_cookie();
 	}
@@ -133,17 +133,17 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 		remove_all_actions( 'init' );
 
 		// Create settings with token refresh enabled.
-		$settings = new Hitobito_Oidc_Option_Settings(
+		$settings = new AuthFlowSync_Oidc_Option_Settings(
 			array(
 				'token_refresh_enable' => 1,
 			)
 		);
 
-		$client = $this->createMock( Hitobito_Oidc_Client::class );
-		$logger = $this->createMock( Hitobito_Oidc_Option_Logger::class );
+		$client = $this->createMock( AuthFlowSync_Oidc_Client::class );
+		$logger = $this->createMock( AuthFlowSync_Oidc_Option_Logger::class );
 
 		// Register the client wrapper.
-		$client_wrapper = Hitobito_Oidc_Client_Wrapper::register( $client, $settings, $logger );
+		$client_wrapper = AuthFlowSync_Oidc_Client_Wrapper::register( $client, $settings, $logger );
 
 		// Verify the hook is registered.
 		$this->assertGreaterThan(
@@ -164,17 +164,17 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 		remove_all_actions( 'init' );
 
 		// Create settings with token refresh DISABLED.
-		$settings = new Hitobito_Oidc_Option_Settings(
+		$settings = new AuthFlowSync_Oidc_Option_Settings(
 			array(
 				'token_refresh_enable' => 0,
 			)
 		);
 
-		$client = $this->createMock( Hitobito_Oidc_Client::class );
-		$logger = $this->createMock( Hitobito_Oidc_Option_Logger::class );
+		$client = $this->createMock( AuthFlowSync_Oidc_Client::class );
+		$logger = $this->createMock( AuthFlowSync_Oidc_Option_Logger::class );
 
 		// Register the client wrapper.
-		$client_wrapper = Hitobito_Oidc_Client_Wrapper::register( $client, $settings, $logger );
+		$client_wrapper = AuthFlowSync_Oidc_Client_Wrapper::register( $client, $settings, $logger );
 
 		// Verify the hook is NOT registered.
 		$this->assertFalse(
@@ -205,7 +205,7 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 
 		// Now add refresh token to the session.
 		$session = $manager->get( $session_token );
-		$session[ Hitobito_Oidc_Client_Wrapper::COOKIE_TOKEN_REFRESH_KEY ] = array(
+		$session[ AuthFlowSync_Oidc_Client_Wrapper::COOKIE_TOKEN_REFRESH_KEY ] = array(
 			'refresh_token' => 'valid_refresh_token',
 		);
 		$manager->update( $session_token, $session );
@@ -217,10 +217,10 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 			'time'          => time() - 7200, // Expired 2 hours ago.
 			'refresh_token' => 'valid_refresh_token',
 		);
-		update_user_option( $user->ID, 'hitobito-auth-last-token-response', $expired_token_response );
+		update_user_option( $user->ID, 'authflowsync-last-token-response', $expired_token_response );
 
 		// Mock the client to expect token refresh.
-		$client = $this->createMock( Hitobito_Oidc_Client::class );
+		$client = $this->createMock( AuthFlowSync_Oidc_Client::class );
 		$client->expects( $this->once() )
 			->method( 'request_new_tokens' )
 			->with( 'valid_refresh_token' )
@@ -241,22 +241,22 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 				'id_token'      => 'new_id_token',
 			) );
 
-		$settings = new Hitobito_Oidc_Option_Settings(
+		$settings = new AuthFlowSync_Oidc_Option_Settings(
 			array(
 				'token_refresh_enable' => 1,
 			)
 		);
 
-		$logger = $this->createMock( Hitobito_Oidc_Option_Logger::class );
+		$logger = $this->createMock( AuthFlowSync_Oidc_Option_Logger::class );
 
 		// Create wrapper directly (not using register to avoid init hook complications).
-		$client_wrapper = new Hitobito_Oidc_Client_Wrapper( $client, $settings, $logger );
+		$client_wrapper = new AuthFlowSync_Oidc_Client_Wrapper( $client, $settings, $logger );
 
 		// Call the method directly - this proves the logic works.
 		$client_wrapper->ensure_tokens_still_fresh();
 
 		// Verify new token was saved.
-		$updated_token = get_user_option( 'hitobito-auth-last-token-response', $user->ID );
+		$updated_token = get_user_option( 'authflowsync-last-token-response', $user->ID );
 		$this->assertEquals( 'new_token', $updated_token['access_token'], 'Token should have been refreshed' );
 
 		// Cleanup.
@@ -276,18 +276,18 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 		wp_set_current_user( 0 );
 
 		// Mock client that should NOT be called.
-		$client = $this->createMock( Hitobito_Oidc_Client::class );
+		$client = $this->createMock( AuthFlowSync_Oidc_Client::class );
 		$client->expects( $this->never() )
 			->method( 'request_new_tokens' );
 
-		$settings = new Hitobito_Oidc_Option_Settings(
+		$settings = new AuthFlowSync_Oidc_Option_Settings(
 			array(
 				'token_refresh_enable' => 1,
 			)
 		);
 
-		$logger = $this->createMock( Hitobito_Oidc_Option_Logger::class );
-		$client_wrapper = new Hitobito_Oidc_Client_Wrapper( $client, $settings, $logger );
+		$logger = $this->createMock( AuthFlowSync_Oidc_Option_Logger::class );
+		$client_wrapper = new AuthFlowSync_Oidc_Client_Wrapper( $client, $settings, $logger );
 
 		// Should return early without calling client.
 		$client_wrapper->ensure_tokens_still_fresh();
@@ -311,21 +311,21 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 			'time'          => time(), // Just created, not expired.
 			'refresh_token' => 'refresh_token',
 		);
-		update_user_option( $user->ID, 'hitobito-auth-last-token-response', $valid_token_response );
+		update_user_option( $user->ID, 'authflowsync-last-token-response', $valid_token_response );
 
 		// Mock client that should NOT be called.
-		$client = $this->createMock( Hitobito_Oidc_Client::class );
+		$client = $this->createMock( AuthFlowSync_Oidc_Client::class );
 		$client->expects( $this->never() )
 			->method( 'request_new_tokens' );
 
-		$settings = new Hitobito_Oidc_Option_Settings(
+		$settings = new AuthFlowSync_Oidc_Option_Settings(
 			array(
 				'token_refresh_enable' => 1,
 			)
 		);
 
-		$logger = $this->createMock( Hitobito_Oidc_Option_Logger::class );
-		$client_wrapper = new Hitobito_Oidc_Client_Wrapper( $client, $settings, $logger );
+		$logger = $this->createMock( AuthFlowSync_Oidc_Option_Logger::class );
+		$client_wrapper = new AuthFlowSync_Oidc_Client_Wrapper( $client, $settings, $logger );
 
 		// Should return early since token is still valid.
 		$client_wrapper->ensure_tokens_still_fresh();
@@ -357,7 +357,7 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 
 		// Add refresh token to the session.
 		$session = $manager->get( $session_token );
-		$session[ Hitobito_Oidc_Client_Wrapper::COOKIE_TOKEN_REFRESH_KEY ] = array(
+		$session[ AuthFlowSync_Oidc_Client_Wrapper::COOKIE_TOKEN_REFRESH_KEY ] = array(
 			'refresh_token' => 'old_refresh_token',
 		);
 		$manager->update( $session_token, $session );
@@ -369,10 +369,10 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 			'time'          => time() - 7200, // Expired 2 hours ago.
 			'refresh_token' => 'old_refresh_token',
 		);
-		update_user_meta( $user->ID, 'hitobito-auth-last-token-response', $expired_token_response );
+		update_user_meta( $user->ID, 'authflowsync-last-token-response', $expired_token_response );
 
 		// Mock the client to expect token refresh.
-		$client = $this->createMock( Hitobito_Oidc_Client::class );
+		$client = $this->createMock( AuthFlowSync_Oidc_Client::class );
 		$client->expects( $this->once() )
 			->method( 'request_new_tokens' )
 			->with( 'old_refresh_token' )
@@ -393,20 +393,20 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 				'id_token'      => 'new_id_token',
 			) );
 
-		$settings = new Hitobito_Oidc_Option_Settings(
+		$settings = new AuthFlowSync_Oidc_Option_Settings(
 			array(
 				'token_refresh_enable' => 1,
 			)
 		);
 
-		$logger = $this->createMock( Hitobito_Oidc_Option_Logger::class );
-		$client_wrapper = new Hitobito_Oidc_Client_Wrapper( $client, $settings, $logger );
+		$logger = $this->createMock( AuthFlowSync_Oidc_Option_Logger::class );
+		$client_wrapper = new AuthFlowSync_Oidc_Client_Wrapper( $client, $settings, $logger );
 
 		// Call the method - should read from old user_meta and update to user_option.
 		$client_wrapper->ensure_tokens_still_fresh();
 
 		// Verify new token was saved using user_option.
-		$updated_token = get_user_option( 'hitobito-auth-last-token-response', $user->ID );
+		$updated_token = get_user_option( 'authflowsync-last-token-response', $user->ID );
 		$this->assertEquals( 'new_token_from_old_meta', $updated_token['access_token'], 'Token should have been refreshed and migrated from user_meta to user_option' );
 
 		// Cleanup.
@@ -425,7 +425,7 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 		$user = $this->factory()->user->create_and_get();
 		// Bypass Hitobito's role-mapping gate - see the comment in
 		// test_plugin_client_wrapper_remember_me() above for why this is needed.
-		update_user_meta( $user->ID, 'hitobito_bypass_role_mapping', true );
+		update_user_meta( $user->ID, 'authflowsync_bypass_role_mapping', true );
 
 		$token_response = array(
 			'access_token'  => 'test_access_token',
@@ -447,15 +447,15 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 		$this->client_wrapper->login_user( $user, $token_response, $id_token_claim, $user_claim, 'test_subject' );
 
 		// Verify token response was stored with user_option.
-		$stored_token = get_user_option( 'hitobito-auth-last-token-response', $user->ID );
+		$stored_token = get_user_option( 'authflowsync-last-token-response', $user->ID );
 		$this->assertEquals( 'test_access_token', $stored_token['access_token'], 'Token response should be stored with user_option' );
 
 		// Verify id_token claim was stored with user_option.
-		$stored_id_claim = get_user_option( 'hitobito-auth-last-id-token-claim', $user->ID );
+		$stored_id_claim = get_user_option( 'authflowsync-last-id-token-claim', $user->ID );
 		$this->assertEquals( 'test_subject', $stored_id_claim['sub'], 'ID token claim should be stored with user_option' );
 
 		// Verify user claim was stored with user_option.
-		$stored_user_claim = get_user_option( 'hitobito-auth-last-user-claim', $user->ID );
+		$stored_user_claim = get_user_option( 'authflowsync-last-user-claim', $user->ID );
 		$this->assertEquals( 'test@example.com', $stored_user_claim['email'], 'User claim should be stored with user_option' );
 
 		// Cleanup session.
@@ -471,8 +471,8 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 	 * @group UserOptionTests
 	 */
 	public function test_create_new_user_stores_subject_identity_globally() {
-		$client = $this->createMock( Hitobito_Oidc_Client::class );
-		$settings = new Hitobito_Oidc_Option_Settings(
+		$client = $this->createMock( AuthFlowSync_Oidc_Client::class );
+		$settings = new AuthFlowSync_Oidc_Option_Settings(
 			array(
 				'create_if_does_not_exist' => true,
 				'identity_key'             => 'preferred_username',
@@ -481,9 +481,9 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 				'displayname_format'       => '{name}',
 			)
 		);
-		$logger = $this->createMock( Hitobito_Oidc_Option_Logger::class );
+		$logger = $this->createMock( AuthFlowSync_Oidc_Option_Logger::class );
 
-		$client_wrapper = new Hitobito_Oidc_Client_Wrapper( $client, $settings, $logger );
+		$client_wrapper = new AuthFlowSync_Oidc_Client_Wrapper( $client, $settings, $logger );
 
 		$subject_identity = 'test_subject_123';
 		$user_claim = array(
@@ -498,7 +498,7 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 		$this->assertInstanceOf( 'WP_User', $user, 'Should create a new user' );
 
 		// Verify subject identity is stored with global = true.
-		$stored_subject = get_user_option( 'hitobito-auth-subject-identity', $user->ID );
+		$stored_subject = get_user_option( 'authflowsync-subject-identity', $user->ID );
 		$this->assertEquals( $subject_identity, $stored_subject, 'Subject identity should be stored as user option' );
 
 		// In a multisite environment, the global parameter would make this accessible across sites.
@@ -522,7 +522,7 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 		$this->assertEquals( $user->ID, $updated_user->ID, 'Should be the same user' );
 
 		// Verify subject identity is stored with global = true.
-		$stored_subject = get_user_option( 'hitobito-auth-subject-identity', $user->ID );
+		$stored_subject = get_user_option( 'authflowsync-subject-identity', $user->ID );
 		$this->assertEquals( $subject_identity, $stored_subject, 'Subject identity should be stored as user option' );
 	}
 
@@ -542,7 +542,7 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 		);
 
 		// Mock the client methods.
-		$client = $this->createMock( Hitobito_Oidc_Client::class );
+		$client = $this->createMock( AuthFlowSync_Oidc_Client::class );
 
 		$id_token_claim = array(
 			'sub' => 'test_subject',
@@ -569,27 +569,27 @@ class Hitobito_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 		$client->method( 'validate_user_claim' )
 			->willReturn( true );
 
-		$settings = new Hitobito_Oidc_Option_Settings(
+		$settings = new AuthFlowSync_Oidc_Option_Settings(
 			array(
 				'endpoint_userinfo' => 'https://example.com/userinfo',
 			)
 		);
 
-		$logger = $this->createMock( Hitobito_Oidc_Option_Logger::class );
-		$client_wrapper = new Hitobito_Oidc_Client_Wrapper( $client, $settings, $logger );
+		$logger = $this->createMock( AuthFlowSync_Oidc_Option_Logger::class );
+		$client_wrapper = new AuthFlowSync_Oidc_Client_Wrapper( $client, $settings, $logger );
 
 		$result = $client_wrapper->refresh_user_claim( $user, $token_response );
 
 		$this->assertIsArray( $result, 'Should return user claim array' );
 
 		// Verify all three values are stored with user_option.
-		$stored_token = get_user_option( 'hitobito-auth-last-token-response', $user->ID );
+		$stored_token = get_user_option( 'authflowsync-last-token-response', $user->ID );
 		$this->assertEquals( 'refreshed_access_token', $stored_token['access_token'], 'Refreshed token should be stored with user_option' );
 
-		$stored_id_claim = get_user_option( 'hitobito-auth-last-id-token-claim', $user->ID );
+		$stored_id_claim = get_user_option( 'authflowsync-last-id-token-claim', $user->ID );
 		$this->assertEquals( 'test_subject', $stored_id_claim['sub'], 'Refreshed ID claim should be stored with user_option' );
 
-		$stored_user_claim = get_user_option( 'hitobito-auth-last-user-claim', $user->ID );
+		$stored_user_claim = get_user_option( 'authflowsync-last-user-claim', $user->ID );
 		$this->assertEquals( 'refreshed@example.com', $stored_user_claim['email'], 'Refreshed user claim should be stored with user_option' );
 	}
 

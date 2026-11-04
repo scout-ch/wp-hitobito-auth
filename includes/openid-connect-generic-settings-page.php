@@ -2,7 +2,7 @@
 /**
  * Plugin Admin settings page class.
  *
- * @package   Hitobito_Oidc
+ * @package   AuthFlowSync_Oidc
  * @category  Settings
  * @author    Jonathan Daggerhart <jonathan@daggerhart.com>
  * @copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
@@ -10,26 +10,26 @@
  */
 
 /**
- * Hitobito_Oidc_Settings_Page class.
+ * AuthFlowSync_Oidc_Settings_Page class.
  *
  * Admin settings page.
  *
- * @package Hitobito_Oidc
+ * @package AuthFlowSync_Oidc
  * @category  Settings
  */
-class Hitobito_Oidc_Settings_Page {
+class AuthFlowSync_Oidc_Settings_Page {
 
 	/**
 	 * Local copy of the settings provided by the base plugin.
 	 *
-	 * @var Hitobito_Oidc_Option_Settings
+	 * @var AuthFlowSync_Oidc_Option_Settings
 	 */
 	protected $settings;
 
 	/**
 	 * Instance of the plugin logger.
 	 *
-	 * @var Hitobito_Oidc_Option_Logger
+	 * @var AuthFlowSync_Oidc_Option_Logger
 	 */
 	protected $logger;
 
@@ -46,7 +46,7 @@ class Hitobito_Oidc_Settings_Page {
 	 *
 	 * @var string
 	 */
-	protected $options_page_name = 'hitobito-auth-settings';
+	protected $options_page_name = 'authflowsync-settings';
 
 	/**
 	 * Options page settings group name.
@@ -58,10 +58,10 @@ class Hitobito_Oidc_Settings_Page {
 	/**
 	 * Settings page class constructor.
 	 *
-	 * @param Hitobito_Oidc_Option_Settings $settings The plugin settings object.
-	 * @param Hitobito_Oidc_Option_Logger   $logger   The plugin logging class object.
+	 * @param AuthFlowSync_Oidc_Option_Settings $settings The plugin settings object.
+	 * @param AuthFlowSync_Oidc_Option_Logger   $logger   The plugin logging class object.
 	 */
-	public function __construct( Hitobito_Oidc_Option_Settings $settings, Hitobito_Oidc_Option_Logger $logger ) {
+	public function __construct( AuthFlowSync_Oidc_Option_Settings $settings, AuthFlowSync_Oidc_Option_Logger $logger ) {
 
 		$this->settings             = $settings;
 		$this->logger               = $logger;
@@ -101,12 +101,12 @@ class Hitobito_Oidc_Settings_Page {
 	/**
 	 * Hook the settings page into WordPress.
 	 *
-	 * @param Hitobito_Oidc_Option_Settings $settings A plugin settings object instance.
-	 * @param Hitobito_Oidc_Option_Logger   $logger   A plugin logger object instance.
+	 * @param AuthFlowSync_Oidc_Option_Settings $settings A plugin settings object instance.
+	 * @param AuthFlowSync_Oidc_Option_Logger   $logger   A plugin logger object instance.
 	 *
 	 * @return void
 	 */
-	public static function register( Hitobito_Oidc_Option_Settings $settings, Hitobito_Oidc_Option_Logger $logger ) {
+	public static function register( AuthFlowSync_Oidc_Option_Settings $settings, AuthFlowSync_Oidc_Option_Logger $logger ) {
 		$settings_page = new static( $settings, $logger );
 
 		// Add our options page the the admin menu.
@@ -124,8 +124,8 @@ class Hitobito_Oidc_Settings_Page {
 	 */
 	public function admin_menu() {
 		add_options_page(
-			__( 'OpenID Connect - Generic Client', 'hitobito-auth' ),
-			__( 'OpenID Connect Client', 'hitobito-auth' ),
+			__( 'OpenID Connect - Generic Client', 'authflowsync-hitobito' ),
+			__( 'OpenID Connect Client', 'authflowsync-hitobito' ),
 			'manage_options',
 			$this->options_page_name,
 			array( $this, 'settings_page' )
@@ -149,28 +149,28 @@ class Hitobito_Oidc_Settings_Page {
 
 		add_settings_section(
 			'client_settings',
-			__( 'Client Settings', 'hitobito-auth' ),
+			__( 'Client Settings', 'authflowsync-hitobito' ),
 			array( $this, 'client_settings_description' ),
 			$this->options_page_name
 		);
 
 		add_settings_section(
 			'user_settings',
-			__( 'WordPress User Settings', 'hitobito-auth' ),
+			__( 'WordPress User Settings', 'authflowsync-hitobito' ),
 			array( $this, 'user_settings_description' ),
 			$this->options_page_name
 		);
 
 		add_settings_section(
 			'authorization_settings',
-			__( 'Authorization Settings', 'hitobito-auth' ),
+			__( 'Authorization Settings', 'authflowsync-hitobito' ),
 			array( $this, 'authorization_settings_description' ),
 			$this->options_page_name
 		);
 
 		add_settings_section(
 			'log_settings',
-			__( 'Log Settings', 'hitobito-auth' ),
+			__( 'Log Settings', 'authflowsync-hitobito' ),
 			array( $this, 'log_settings_description' ),
 			$this->options_page_name
 		);
@@ -233,233 +233,233 @@ class Hitobito_Oidc_Settings_Page {
 		 */
 		$fields = array(
 			'login_type'        => array(
-				'title'       => __( 'Login Type', 'hitobito-auth' ),
-				'description' => __( 'Select how the client (login form) should provide login options.', 'hitobito-auth' ),
+				'title'       => __( 'Login Type', 'authflowsync-hitobito' ),
+				'description' => __( 'Select how the client (login form) should provide login options.', 'authflowsync-hitobito' ),
 				'type'        => 'select',
 				'options'     => array(
-					'button' => __( 'OpenID Connect button on login form', 'hitobito-auth' ),
-					'auto'   => __( 'Auto Login - SSO', 'hitobito-auth' ),
+					'button' => __( 'OpenID Connect button on login form', 'authflowsync-hitobito' ),
+					'auto'   => __( 'Auto Login - SSO', 'authflowsync-hitobito' ),
 				),
-				'disabled'    => defined( 'HITOBITO_AUTH_LOGIN_TYPE' ),
+				'disabled'    => defined( 'AUTHFLOWSYNC_LOGIN_TYPE' ),
 				'section'     => 'client_settings',
 			),
 			'login_button_text' => array(
-				'title'       => __( 'Login Button Text', 'hitobito-auth' ),
-				'description' => __( 'Customize the text shown on the OpenID Connect login button. Leave empty to use the default text.', 'hitobito-auth' ),
+				'title'       => __( 'Login Button Text', 'authflowsync-hitobito' ),
+				'description' => __( 'Customize the text shown on the OpenID Connect login button. Leave empty to use the default text.', 'authflowsync-hitobito' ),
 				'example'     => 'Login with Single Sign-On',
 				'type'        => 'text',
 				'section'     => 'client_settings',
 			),
 			'client_id'         => array(
-				'title'       => __( 'Client ID', 'hitobito-auth' ),
-				'description' => __( 'The ID this client will be recognized as when connecting the to Identity provider server.', 'hitobito-auth' ),
+				'title'       => __( 'Client ID', 'authflowsync-hitobito' ),
+				'description' => __( 'The ID this client will be recognized as when connecting the to Identity provider server.', 'authflowsync-hitobito' ),
 				'example'     => 'my-wordpress-client-id',
 				'type'        => 'text',
-				'disabled'    => defined( 'HITOBITO_AUTH_CLIENT_ID' ),
+				'disabled'    => defined( 'AUTHFLOWSYNC_CLIENT_ID' ),
 				'section'     => 'client_settings',
 			),
 			'client_secret'     => array(
-				'title'       => __( 'Client Secret Key', 'hitobito-auth' ),
-				'description' => __( 'Arbitrary secret key the server expects from this client. Can be anything, but should be very unique.', 'hitobito-auth' ),
+				'title'       => __( 'Client Secret Key', 'authflowsync-hitobito' ),
+				'description' => __( 'Arbitrary secret key the server expects from this client. Can be anything, but should be very unique.', 'authflowsync-hitobito' ),
 				'type'        => 'text',
-				'disabled'    => defined( 'HITOBITO_AUTH_CLIENT_SECRET' ),
+				'disabled'    => defined( 'AUTHFLOWSYNC_CLIENT_SECRET' ),
 				'section'     => 'client_settings',
 			),
 			'scope'             => array(
-				'title'       => __( 'OpenID Scope', 'hitobito-auth' ),
-				'description' => __( 'Space separated list of scopes this client should access.', 'hitobito-auth' ),
+				'title'       => __( 'OpenID Scope', 'authflowsync-hitobito' ),
+				'description' => __( 'Space separated list of scopes this client should access.', 'authflowsync-hitobito' ),
 				'example'     => 'email profile openid offline_access',
 				'type'        => 'text',
-				'disabled'    => defined( 'HITOBITO_AUTH_CLIENT_SCOPE' ),
+				'disabled'    => defined( 'AUTHFLOWSYNC_CLIENT_SCOPE' ),
 				'section'     => 'client_settings',
 			),
 			'endpoint_login'    => array(
-				'title'       => __( 'Login Endpoint URL', 'hitobito-auth' ),
-				'description' => __( 'Identify provider authorization endpoint.', 'hitobito-auth' ),
+				'title'       => __( 'Login Endpoint URL', 'authflowsync-hitobito' ),
+				'description' => __( 'Identify provider authorization endpoint.', 'authflowsync-hitobito' ),
 				'example'     => 'https://example.com/oauth2/authorize',
 				'type'        => 'text',
-				'disabled'    => defined( 'HITOBITO_AUTH_ENDPOINT_LOGIN_URL' ),
+				'disabled'    => defined( 'AUTHFLOWSYNC_ENDPOINT_LOGIN_URL' ),
 				'section'     => 'client_settings',
 			),
 			'endpoint_userinfo' => array(
-				'title'       => __( 'Userinfo Endpoint URL', 'hitobito-auth' ),
-				'description' => __( 'Identify provider User information endpoint.', 'hitobito-auth' ),
+				'title'       => __( 'Userinfo Endpoint URL', 'authflowsync-hitobito' ),
+				'description' => __( 'Identify provider User information endpoint.', 'authflowsync-hitobito' ),
 				'example'     => 'https://example.com/oauth2/UserInfo',
 				'type'        => 'text',
-				'disabled'    => defined( 'HITOBITO_AUTH_ENDPOINT_USERINFO_URL' ),
+				'disabled'    => defined( 'AUTHFLOWSYNC_ENDPOINT_USERINFO_URL' ),
 				'section'     => 'client_settings',
 			),
 			'endpoint_token'    => array(
-				'title'       => __( 'Token Validation Endpoint URL', 'hitobito-auth' ),
-				'description' => __( 'Identify provider token endpoint.', 'hitobito-auth' ),
+				'title'       => __( 'Token Validation Endpoint URL', 'authflowsync-hitobito' ),
+				'description' => __( 'Identify provider token endpoint.', 'authflowsync-hitobito' ),
 				'example'     => 'https://example.com/oauth2/token',
 				'type'        => 'text',
-				'disabled'    => defined( 'HITOBITO_AUTH_ENDPOINT_TOKEN_URL' ),
+				'disabled'    => defined( 'AUTHFLOWSYNC_ENDPOINT_TOKEN_URL' ),
 				'section'     => 'client_settings',
 			),
 			'endpoint_end_session'    => array(
-				'title'       => __( 'End Session Endpoint URL', 'hitobito-auth' ),
-				'description' => __( 'Identify provider logout endpoint.', 'hitobito-auth' ),
+				'title'       => __( 'End Session Endpoint URL', 'authflowsync-hitobito' ),
+				'description' => __( 'Identify provider logout endpoint.', 'authflowsync-hitobito' ),
 				'example'     => 'https://example.com/oauth2/logout',
 				'type'        => 'text',
-				'disabled'    => defined( 'HITOBITO_AUTH_ENDPOINT_LOGOUT_URL' ),
+				'disabled'    => defined( 'AUTHFLOWSYNC_ENDPOINT_LOGOUT_URL' ),
 				'section'     => 'client_settings',
 			),
 			'endpoint_jwks' => array(
-				'title'       => __( 'JWKS URI', 'hitobito-auth' ),
-				'description' => __( 'Identity provider JWKS (JSON Web Key Set) endpoint for JWT signature verification. Usually found at /.well-known/jwks.json', 'hitobito-auth' ),
+				'title'       => __( 'JWKS URI', 'authflowsync-hitobito' ),
+				'description' => __( 'Identity provider JWKS (JSON Web Key Set) endpoint for JWT signature verification. Usually found at /.well-known/jwks.json', 'authflowsync-hitobito' ),
 				'example'     => 'https://example.com/.well-known/jwks.json',
 				'type'        => 'text',
-				'disabled'    => defined( 'HITOBITO_AUTH_ENDPOINT_JWKS_URL' ),
+				'disabled'    => defined( 'AUTHFLOWSYNC_ENDPOINT_JWKS_URL' ),
 				'section'     => 'client_settings',
 			),
 			'issuer' => array(
-				'title'       => __( 'Issuer', 'hitobito-auth' ),
-				'description' => __( 'Identity provider issuer URL for JWT validation. If not set, the issuer will be automatically derived from the Login Endpoint URL. Only configure this if your IDP uses a different issuer than the base URL of the login endpoint.', 'hitobito-auth' ),
+				'title'       => __( 'Issuer', 'authflowsync-hitobito' ),
+				'description' => __( 'Identity provider issuer URL for JWT validation. If not set, the issuer will be automatically derived from the Login Endpoint URL. Only configure this if your IDP uses a different issuer than the base URL of the login endpoint.', 'authflowsync-hitobito' ),
 				'example'     => 'https://example.com',
 				'type'        => 'text',
-				'disabled'    => defined( 'HITOBITO_AUTH_ISSUER' ),
+				'disabled'    => defined( 'AUTHFLOWSYNC_ISSUER' ),
 				'section'     => 'client_settings',
 			),
 			'jwks_cache_ttl' => array(
-				'title'       => __( 'JWKS Cache TTL (seconds)', 'hitobito-auth' ),
-				'description' => __( 'Time in seconds to cache JWKS keys. Default: 3600 (1 hour)', 'hitobito-auth' ),
+				'title'       => __( 'JWKS Cache TTL (seconds)', 'authflowsync-hitobito' ),
+				'description' => __( 'Time in seconds to cache JWKS keys. Default: 3600 (1 hour)', 'authflowsync-hitobito' ),
 				'example'     => 3600,
 				'type'        => 'number',
 				'section'     => 'client_settings',
 			),
 			'acr_values'    => array(
-				'title'       => __( 'ACR values', 'hitobito-auth' ),
-				'description' => __( 'Use a specific defined authentication contract from the IDP - optional.', 'hitobito-auth' ),
+				'title'       => __( 'ACR values', 'authflowsync-hitobito' ),
+				'description' => __( 'Use a specific defined authentication contract from the IDP - optional.', 'authflowsync-hitobito' ),
 				'type'        => 'text',
-				'disabled'    => defined( 'HITOBITO_AUTH_ACR_VALUES' ),
+				'disabled'    => defined( 'AUTHFLOWSYNC_ACR_VALUES' ),
 				'section'     => 'client_settings',
 			),
 			'identity_key'     => array(
-				'title'       => __( 'Identity Key', 'hitobito-auth' ),
-				'description' => __( 'Where in the user claim array to find the user\'s identification data. Possible standard values: preferred_username, name, or sub. If you\'re having trouble, use "sub".', 'hitobito-auth' ),
+				'title'       => __( 'Identity Key', 'authflowsync-hitobito' ),
+				'description' => __( 'Where in the user claim array to find the user\'s identification data. Possible standard values: preferred_username, name, or sub. If you\'re having trouble, use "sub".', 'authflowsync-hitobito' ),
 				'example'     => 'preferred_username',
 				'type'        => 'text',
 				'section'     => 'client_settings',
 			),
 			'http_request_timeout'      => array(
-				'title'       => __( 'HTTP Request Timeout', 'hitobito-auth' ),
-				'description' => __( 'Set the timeout for requests made to the IDP. Default value is 5.', 'hitobito-auth' ),
+				'title'       => __( 'HTTP Request Timeout', 'authflowsync-hitobito' ),
+				'description' => __( 'Set the timeout for requests made to the IDP. Default value is 5.', 'authflowsync-hitobito' ),
 				'example'     => 30,
 				'type'        => 'text',
 				'section'     => 'client_settings',
 			),
 			'enforce_privacy'   => array(
-				'title'       => __( 'Enforce Privacy', 'hitobito-auth' ),
-				'description' => __( 'Require users be logged in to see the site.', 'hitobito-auth' ),
+				'title'       => __( 'Enforce Privacy', 'authflowsync-hitobito' ),
+				'description' => __( 'Require users be logged in to see the site.', 'authflowsync-hitobito' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'HITOBITO_AUTH_ENFORCE_PRIVACY' ),
+				'disabled'    => defined( 'AUTHFLOWSYNC_ENFORCE_PRIVACY' ),
 				'section'     => 'authorization_settings',
 			),
 			'alternate_redirect_uri'   => array(
-				'title'       => __( 'Alternate Redirect URI', 'hitobito-auth' ),
-				'description' => __( 'Provide an alternative redirect route. Useful if your server is causing issues with the default admin-ajax method. You must flush rewrite rules after changing this setting. This can be done by saving the Permalinks settings page.', 'hitobito-auth' ),
+				'title'       => __( 'Alternate Redirect URI', 'authflowsync-hitobito' ),
+				'description' => __( 'Provide an alternative redirect route. Useful if your server is causing issues with the default admin-ajax method. You must flush rewrite rules after changing this setting. This can be done by saving the Permalinks settings page.', 'authflowsync-hitobito' ),
 				'type'        => 'checkbox',
 				'section'     => 'authorization_settings',
 			),
 			'nickname_key'     => array(
-				'title'       => __( 'Nickname Key', 'hitobito-auth' ),
-				'description' => __( 'Where in the user claim array to find the user\'s nickname. Possible standard values: preferred_username, name, or sub.', 'hitobito-auth' ),
+				'title'       => __( 'Nickname Key', 'authflowsync-hitobito' ),
+				'description' => __( 'Where in the user claim array to find the user\'s nickname. Possible standard values: preferred_username, name, or sub.', 'authflowsync-hitobito' ),
 				'example'     => 'preferred_username',
 				'type'        => 'text',
 				'section'     => 'client_settings',
 			),
 			'email_format'     => array(
-				'title'       => __( 'Email Formatting', 'hitobito-auth' ),
-				'description' => __( 'String from which the user\'s email address is built. Specify "{email}" as long as the user claim contains an email claim.', 'hitobito-auth' ),
+				'title'       => __( 'Email Formatting', 'authflowsync-hitobito' ),
+				'description' => __( 'String from which the user\'s email address is built. Specify "{email}" as long as the user claim contains an email claim.', 'authflowsync-hitobito' ),
 				'example'     => '{email}',
 				'type'        => 'text',
 				'section'     => 'client_settings',
 			),
 			'displayname_format'     => array(
-				'title'       => __( 'Display Name Formatting', 'hitobito-auth' ),
-				'description' => __( 'String from which the user\'s display name is built.', 'hitobito-auth' ),
+				'title'       => __( 'Display Name Formatting', 'authflowsync-hitobito' ),
+				'description' => __( 'String from which the user\'s display name is built.', 'authflowsync-hitobito' ),
 				'example'     => '{given_name} {family_name}',
 				'type'        => 'text',
 				'section'     => 'client_settings',
 			),
 			'identify_with_username'     => array(
-				'title'       => __( 'Identify with User Name', 'hitobito-auth' ),
-				'description' => __( 'If checked, the user\'s identity will be determined by the user name instead of the email address.', 'hitobito-auth' ),
+				'title'       => __( 'Identify with User Name', 'authflowsync-hitobito' ),
+				'description' => __( 'If checked, the user\'s identity will be determined by the user name instead of the email address.', 'authflowsync-hitobito' ),
 				'type'        => 'checkbox',
 				'section'     => 'client_settings',
 			),
 			'state_time_limit'     => array(
-				'title'       => __( 'State time limit', 'hitobito-auth' ),
-				'description' => __( 'State valid time in seconds. Defaults to 180', 'hitobito-auth' ),
+				'title'       => __( 'State time limit', 'authflowsync-hitobito' ),
+				'description' => __( 'State valid time in seconds. Defaults to 180', 'authflowsync-hitobito' ),
 				'type'        => 'number',
 				'section'     => 'client_settings',
 			),
 			'token_refresh_enable'   => array(
-				'title'       => __( 'Enable Refresh Token', 'hitobito-auth' ),
-				'description' => __( 'If checked, support refresh tokens used to obtain access tokens from supported IDPs.', 'hitobito-auth' ),
+				'title'       => __( 'Enable Refresh Token', 'authflowsync-hitobito' ),
+				'description' => __( 'If checked, support refresh tokens used to obtain access tokens from supported IDPs.', 'authflowsync-hitobito' ),
 				'type'        => 'checkbox',
 				'section'     => 'client_settings',
 			),
 			'no_sslverify'      => array(
-				'title'       => __( 'Disable SSL Verify', 'hitobito-auth' ),
+				'title'       => __( 'Disable SSL Verify', 'authflowsync-hitobito' ),
 				// translators: %1$s HTML tags for layout/styles (strong tag start with warning class), %2$s closing HTML tag for styles.
-				'description' => sprintf( __( 'Do not require SSL verification during authorization. %1$sOnly works in local development (WP_DEBUG=true, WP_ENVIRONMENT_TYPE=local).%2$s This setting is automatically disabled in production. If you need this in production, fix your SSL certificates instead.', 'hitobito-auth' ), '<br><strong class="oidc-warning">', '</strong>' ),
+				'description' => sprintf( __( 'Do not require SSL verification during authorization. %1$sOnly works in local development (WP_DEBUG=true, WP_ENVIRONMENT_TYPE=local).%2$s This setting is automatically disabled in production. If you need this in production, fix your SSL certificates instead.', 'authflowsync-hitobito' ), '<br><strong class="oidc-warning">', '</strong>' ),
 				'type'        => 'checkbox',
 				'section'     => 'client_settings',
 			),
 			'allow_internal_idp'      => array(
-				'title'       => __( 'Allow Internal IDP', 'hitobito-auth' ),
+				'title'       => __( 'Allow Internal IDP', 'authflowsync-hitobito' ),
 				// translators: %1$s HTML tags for layout/styles (strong tag start with warning class), %2$s closing HTML tag for styles.
-				'description' => sprintf( __( 'Allow HTTP requests to internal/private network endpoints (localhost, 127.0.0.1, 10.x.x.x, 192.168.x.x, 172.16-31.x.x). %1$sOnly enable this for local development or corporate internal identity providers. Disabling SSRF protection can expose your server to security risks.%2$s', 'hitobito-auth' ), '<br><strong class="oidc-warning">', '</strong>' ),
+				'description' => sprintf( __( 'Allow HTTP requests to internal/private network endpoints (localhost, 127.0.0.1, 10.x.x.x, 192.168.x.x, 172.16-31.x.x). %1$sOnly enable this for local development or corporate internal identity providers. Disabling SSRF protection can expose your server to security risks.%2$s', 'authflowsync-hitobito' ), '<br><strong class="oidc-warning">', '</strong>' ),
 				'type'        => 'checkbox',
 				'section'     => 'client_settings',
 			),
 			'link_existing_users'   => array(
-				'title'       => __( 'Link Existing Users', 'hitobito-auth' ),
-				'description' => __( 'If a WordPress account already exists with the same identity as a newly-authenticated user over OpenID Connect, login as that user instead of generating an error.', 'hitobito-auth' ),
+				'title'       => __( 'Link Existing Users', 'authflowsync-hitobito' ),
+				'description' => __( 'If a WordPress account already exists with the same identity as a newly-authenticated user over OpenID Connect, login as that user instead of generating an error.', 'authflowsync-hitobito' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'HITOBITO_AUTH_LINK_EXISTING_USERS' ),
+				'disabled'    => defined( 'AUTHFLOWSYNC_LINK_EXISTING_USERS' ),
 				'section'     => 'user_settings',
 			),
 			'create_if_does_not_exist'   => array(
-				'title'       => __( 'Create user if does not exist', 'hitobito-auth' ),
-				'description' => __( 'If the user identity is not linked to an existing WordPress user, it is created. If this setting is not enabled, and if the user authenticates with an account which is not linked to an existing WordPress user, then the authentication will fail.', 'hitobito-auth' ),
+				'title'       => __( 'Create user if does not exist', 'authflowsync-hitobito' ),
+				'description' => __( 'If the user identity is not linked to an existing WordPress user, it is created. If this setting is not enabled, and if the user authenticates with an account which is not linked to an existing WordPress user, then the authentication will fail.', 'authflowsync-hitobito' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'HITOBITO_AUTH_CREATE_IF_DOES_NOT_EXIST' ),
+				'disabled'    => defined( 'AUTHFLOWSYNC_CREATE_IF_DOES_NOT_EXIST' ),
 				'section'     => 'user_settings',
 			),
 			'redirect_user_back'   => array(
-				'title'       => __( 'Redirect Back to Origin Page', 'hitobito-auth' ),
-				'description' => __( 'After a successful OpenID Connect authentication, this will redirect the user back to the page on which they clicked the OpenID Connect login button. This will cause the login process to proceed in a traditional WordPress fashion. For example, users logging in through the default wp-login.php page would end up on the WordPress Dashboard and users logging in through the WooCommerce "My Account" page would end up on their account page.', 'hitobito-auth' ),
+				'title'       => __( 'Redirect Back to Origin Page', 'authflowsync-hitobito' ),
+				'description' => __( 'After a successful OpenID Connect authentication, this will redirect the user back to the page on which they clicked the OpenID Connect login button. This will cause the login process to proceed in a traditional WordPress fashion. For example, users logging in through the default wp-login.php page would end up on the WordPress Dashboard and users logging in through the WooCommerce "My Account" page would end up on their account page.', 'authflowsync-hitobito' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'HITOBITO_AUTH_REDIRECT_USER_BACK' ),
+				'disabled'    => defined( 'AUTHFLOWSYNC_REDIRECT_USER_BACK' ),
 				'section'     => 'user_settings',
 			),
 			'redirect_on_logout'   => array(
-				'title'       => __( 'Redirect to the login screen when session is expired', 'hitobito-auth' ),
-				'description' => __( 'When enabled, this will automatically redirect the user back to the WordPress login page if their access token has expired.', 'hitobito-auth' ),
+				'title'       => __( 'Redirect to the login screen when session is expired', 'authflowsync-hitobito' ),
+				'description' => __( 'When enabled, this will automatically redirect the user back to the WordPress login page if their access token has expired.', 'authflowsync-hitobito' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'HITOBITO_AUTH_REDIRECT_ON_LOGOUT' ),
+				'disabled'    => defined( 'AUTHFLOWSYNC_REDIRECT_ON_LOGOUT' ),
 				'section'     => 'user_settings',
 			),
 			'enable_logging'    => array(
-				'title'       => __( 'Enable Logging', 'hitobito-auth' ),
-				'description' => __( 'Very simple log messages for debugging purposes.', 'hitobito-auth' ),
+				'title'       => __( 'Enable Logging', 'authflowsync-hitobito' ),
+				'description' => __( 'Very simple log messages for debugging purposes.', 'authflowsync-hitobito' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'HITOBITO_AUTH_ENABLE_LOGGING' ),
+				'disabled'    => defined( 'AUTHFLOWSYNC_ENABLE_LOGGING' ),
 				'section'     => 'log_settings',
 			),
 			'log_limit'         => array(
-				'title'       => __( 'Log Limit', 'hitobito-auth' ),
-				'description' => __( 'Number of items to keep in the log. These logs are stored as an option in the database, so space is limited.', 'hitobito-auth' ),
+				'title'       => __( 'Log Limit', 'authflowsync-hitobito' ),
+				'description' => __( 'Number of items to keep in the log. These logs are stored as an option in the database, so space is limited.', 'authflowsync-hitobito' ),
 				'type'        => 'number',
-				'disabled'    => defined( 'HITOBITO_AUTH_LOG_LIMIT' ),
+				'disabled'    => defined( 'AUTHFLOWSYNC_LOG_LIMIT' ),
 				'section'     => 'log_settings',
 			),
 		);
 
-		return apply_filters( 'hitobito-auth-settings-fields', $fields );
+		return apply_filters( 'authflowsync-settings-fields', $fields );
 	}
 
 	/**
@@ -493,12 +493,12 @@ class Hitobito_Oidc_Settings_Page {
 		// Handle discovery form submission before any output.
 		$this->handle_discovery_import();
 
-		wp_enqueue_style( 'wordpress-hitobito-login-admin', plugin_dir_url( __DIR__ ) . 'css/styles-admin.css', array(), Hitobito_Oidc::VERSION, 'all' );
+		wp_enqueue_style( 'daggerhart-authflowsync-admin', plugin_dir_url( __DIR__ ) . 'css/styles-admin.css', array(), AuthFlowSync_Oidc::VERSION, 'all' );
 
-		$redirect_uri = admin_url( 'admin-ajax.php?action=hitobito-auth-authorize' );
+		$redirect_uri = admin_url( 'admin-ajax.php?action=authflowsync-authorize' );
 
 		if ( $this->settings->alternate_redirect_uri ) {
-			$redirect_uri = site_url( '/hitobito-auth-authorize' );
+			$redirect_uri = site_url( '/authflowsync-authorize' );
 		}
 		?>
 		<div class="wrap">
@@ -517,23 +517,23 @@ class Hitobito_Oidc_Settings_Page {
 				?>
 			</form>
 
-			<h4><?php esc_html_e( 'Notes', 'hitobito-auth' ); ?></h4>
+			<h4><?php esc_html_e( 'Notes', 'authflowsync-hitobito' ); ?></h4>
 
 			<p class="description">
-				<strong><?php esc_html_e( 'Redirect URI', 'hitobito-auth' ); ?></strong>
+				<strong><?php esc_html_e( 'Redirect URI', 'authflowsync-hitobito' ); ?></strong>
 				<code><?php print esc_url( $redirect_uri ); ?></code>
 			</p>
 			<p class="description">
-				<strong><?php esc_html_e( 'Login Button Shortcode', 'hitobito-auth' ); ?></strong>
-				<code>[hitobito_login_button]</code>
+				<strong><?php esc_html_e( 'Login Button Shortcode', 'authflowsync-hitobito' ); ?></strong>
+				<code>[authflowsync_login_button]</code>
 			</p>
 			<p class="description">
-				<strong><?php esc_html_e( 'Authentication URL Shortcode', 'hitobito-auth' ); ?></strong>
-				<code>[hitobito_auth_url]</code>
+				<strong><?php esc_html_e( 'Authentication URL Shortcode', 'authflowsync-hitobito' ); ?></strong>
+				<code>[authflowsync_auth_url]</code>
 			</p>
 
 			<?php if ( $this->settings->enable_logging ) { ?>
-				<h2><?php esc_html_e( 'Logs', 'hitobito-auth' ); ?></h2>
+				<h2><?php esc_html_e( 'Logs', 'authflowsync-hitobito' ); ?></h2>
 				<div id="logger-table-wrapper">
 					<?php print wp_kses_post( $this->logger->get_logs_table() ); ?>
 				</div>
@@ -622,7 +622,7 @@ class Hitobito_Oidc_Settings_Page {
 		<p class="description">
 			<?php print wp_kses_post( $field['description'] ); ?>
 			<?php if ( isset( $field['example'] ) ) : ?>
-				<br/><strong><?php esc_html_e( 'Example', 'hitobito-auth' ); ?>: </strong>
+				<br/><strong><?php esc_html_e( 'Example', 'authflowsync-hitobito' ); ?>: </strong>
 				<code><?php print esc_html( $field['example'] ); ?></code>
 			<?php endif; ?>
 		</p>
@@ -635,7 +635,7 @@ class Hitobito_Oidc_Settings_Page {
 	 * @return void
 	 */
 	public function client_settings_description() {
-		esc_html_e( 'Enter your OpenID Connect identity provider settings.', 'hitobito-auth' );
+		esc_html_e( 'Enter your OpenID Connect identity provider settings.', 'authflowsync-hitobito' );
 	}
 
 	/**
@@ -644,7 +644,7 @@ class Hitobito_Oidc_Settings_Page {
 	 * @return void
 	 */
 	public function user_settings_description() {
-		esc_html_e( 'Modify the interaction between OpenID Connect and WordPress users.', 'hitobito-auth' );
+		esc_html_e( 'Modify the interaction between OpenID Connect and WordPress users.', 'authflowsync-hitobito' );
 	}
 
 	/**
@@ -653,7 +653,7 @@ class Hitobito_Oidc_Settings_Page {
 	 * @return void
 	 */
 	public function authorization_settings_description() {
-		esc_html_e( 'Control the authorization mechanics of the site.', 'hitobito-auth' );
+		esc_html_e( 'Control the authorization mechanics of the site.', 'authflowsync-hitobito' );
 	}
 
 	/**
@@ -662,7 +662,7 @@ class Hitobito_Oidc_Settings_Page {
 	 * @return void
 	 */
 	public function log_settings_description() {
-		esc_html_e( 'Log information about login attempts through OpenID Connect Generic.', 'hitobito-auth' );
+		esc_html_e( 'Log information about login attempts through OpenID Connect Generic.', 'authflowsync-hitobito' );
 	}
 
 	/**
@@ -677,7 +677,7 @@ class Hitobito_Oidc_Settings_Page {
 		if ( empty( $discovery_url ) ) {
 			return new WP_Error(
 				'empty-discovery-url',
-				__( 'Please enter a discovery URL.', 'hitobito-auth' )
+				__( 'Please enter a discovery URL.', 'authflowsync-hitobito' )
 			);
 		}
 
@@ -686,7 +686,7 @@ class Hitobito_Oidc_Settings_Page {
 		if ( ! $parsed_url || ! isset( $parsed_url['scheme'] ) ) {
 			return new WP_Error(
 				'invalid-discovery-url',
-				__( 'Invalid discovery URL format.', 'hitobito-auth' )
+				__( 'Invalid discovery URL format.', 'authflowsync-hitobito' )
 			);
 		}
 
@@ -697,7 +697,7 @@ class Hitobito_Oidc_Settings_Page {
 		if ( 'https' !== $parsed_url['scheme'] && ! $is_local_dev ) {
 			return new WP_Error(
 				'discovery-url-not-https',
-				__( 'Discovery URL must use HTTPS in production environments.', 'hitobito-auth' )
+				__( 'Discovery URL must use HTTPS in production environments.', 'authflowsync-hitobito' )
 			);
 		}
 
@@ -717,7 +717,7 @@ class Hitobito_Oidc_Settings_Page {
 				'discovery-fetch-failed',
 				sprintf(
 					/* translators: %s: error message */
-					__( 'Failed to fetch discovery document: %s', 'hitobito-auth' ),
+					__( 'Failed to fetch discovery document: %s', 'authflowsync-hitobito' ),
 					$response->get_error_message()
 				)
 			);
@@ -729,7 +729,7 @@ class Hitobito_Oidc_Settings_Page {
 				'discovery-fetch-failed',
 				sprintf(
 					/* translators: %d: HTTP status code */
-					__( 'Discovery document request returned HTTP %d.', 'hitobito-auth' ),
+					__( 'Discovery document request returned HTTP %d.', 'authflowsync-hitobito' ),
 					$response_code
 				)
 			);
@@ -742,7 +742,7 @@ class Hitobito_Oidc_Settings_Page {
 		if ( null === $discovery || ! is_array( $discovery ) ) {
 			return new WP_Error(
 				'discovery-invalid-json',
-				__( 'Discovery document is not valid JSON.', 'hitobito-auth' )
+				__( 'Discovery document is not valid JSON.', 'authflowsync-hitobito' )
 			);
 		}
 
@@ -761,7 +761,7 @@ class Hitobito_Oidc_Settings_Page {
 				'discovery-missing-fields',
 				sprintf(
 					/* translators: %s: comma-separated list of missing fields */
-					__( 'Discovery document is missing required fields: %s', 'hitobito-auth' ),
+					__( 'Discovery document is missing required fields: %s', 'authflowsync-hitobito' ),
 					implode( ', ', $missing_fields )
 				)
 			);
@@ -824,9 +824,9 @@ class Hitobito_Oidc_Settings_Page {
 			! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['oidc_discovery_nonce'] ) ), 'oidc_discovery_import' )
 		) {
 			add_settings_error(
-				'hitobito-auth',
+				'authflowsync-hitobito',
 				'invalid-nonce',
-				__( 'Security check failed. Please try again.', 'hitobito-auth' ),
+				__( 'Security check failed. Please try again.', 'authflowsync-hitobito' ),
 				'error'
 			);
 			return;
@@ -842,7 +842,7 @@ class Hitobito_Oidc_Settings_Page {
 
 		if ( is_wp_error( $discovery ) ) {
 			add_settings_error(
-				'hitobito-auth',
+				'authflowsync-hitobito',
 				$discovery->get_error_code(),
 				$discovery->get_error_message(),
 				'error'
@@ -866,7 +866,7 @@ class Hitobito_Oidc_Settings_Page {
 		// Show success message.
 		$field_count = count( $populated_fields );
 		add_settings_error(
-			'hitobito-auth',
+			'authflowsync-hitobito',
 			'discovery-success',
 			sprintf(
 				/* translators: %d: number of fields populated */
@@ -874,7 +874,7 @@ class Hitobito_Oidc_Settings_Page {
 					'Configuration loaded successfully! %d field was populated. Review the settings below and click "Save Changes" to apply.',
 					'Configuration loaded successfully! %d fields were populated. Review the settings below and click "Save Changes" to apply.',
 					$field_count,
-					'hitobito-auth'
+					'authflowsync-hitobito'
 				),
 				$field_count
 			),
@@ -897,11 +897,11 @@ class Hitobito_Oidc_Settings_Page {
 		?>
 		<details<?php echo esc_attr( $open_attribute ); ?> class="oidc-discovery-section">
 			<summary class="oidc-discovery-summary">
-				⚡ <?php esc_html_e( 'Quick Setup: Import from Discovery Document', 'hitobito-auth' ); ?>
+				⚡ <?php esc_html_e( 'Quick Setup: Import from Discovery Document', 'authflowsync-hitobito' ); ?>
 			</summary>
 			<div class="notice notice-info inline oidc-discovery-content">
 				<p>
-					<?php esc_html_e( 'Auto-populate endpoint settings from your identity provider\'s OpenID Connect discovery document. After loading, review the populated fields below and click "Save Changes" to apply.', 'hitobito-auth' ); ?>
+					<?php esc_html_e( 'Auto-populate endpoint settings from your identity provider\'s OpenID Connect discovery document. After loading, review the populated fields below and click "Save Changes" to apply.', 'authflowsync-hitobito' ); ?>
 				</p>
 				<form method="post" action="">
 					<?php wp_nonce_field( 'oidc_discovery_import', 'oidc_discovery_nonce' ); ?>
@@ -909,7 +909,7 @@ class Hitobito_Oidc_Settings_Page {
 						<tr>
 							<th scope="row">
 								<label for="oidc_discovery_url">
-									<?php esc_html_e( 'Discovery URL', 'hitobito-auth' ); ?>
+									<?php esc_html_e( 'Discovery URL', 'authflowsync-hitobito' ); ?>
 								</label>
 							</th>
 							<td>
@@ -921,9 +921,9 @@ class Hitobito_Oidc_Settings_Page {
 									placeholder="https://your-idp.com/.well-known/openid-configuration"
 								/>
 								<p class="description">
-									<?php esc_html_e( 'Enter your identity provider\'s OpenID Connect discovery endpoint URL.', 'hitobito-auth' ); ?>
+									<?php esc_html_e( 'Enter your identity provider\'s OpenID Connect discovery endpoint URL.', 'authflowsync-hitobito' ); ?>
 									<br>
-									<strong><?php esc_html_e( 'Examples:', 'hitobito-auth' ); ?></strong>
+									<strong><?php esc_html_e( 'Examples:', 'authflowsync-hitobito' ); ?></strong>
 									<br>
 									• Auth0: <code>https://{tenant}.{region}.auth0.com/.well-known/openid-configuration</code>
 									<br>
@@ -934,7 +934,7 @@ class Hitobito_Oidc_Settings_Page {
 							</td>
 						</tr>
 					</table>
-					<?php submit_button( __( 'Load Configuration', 'hitobito-auth' ), 'secondary', 'oidc_discovery_submit', false ); ?>
+					<?php submit_button( __( 'Load Configuration', 'authflowsync-hitobito' ), 'secondary', 'oidc_discovery_submit', false ); ?>
 				</form>
 			</div>
 		</details>

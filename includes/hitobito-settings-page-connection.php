@@ -14,14 +14,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Trait Hitobito_Settings_Page_Connection
+ * Trait AuthFlowSync_Settings_Page_Connection
  *
  * All methods related to the Connection tab:
  *  - Hitobito URL dropdown (simple mode) with auto-derived endpoint fields
  *  - Endpoint URL helpers (base map, suffix map, URL normalisation)
  *  - do_select_custom() renderer
  */
-trait Hitobito_Settings_Page_Connection {
+trait AuthFlowSync_Settings_Page_Connection {
 
     /**
      * Provide select options for the Hitobito URL field.
@@ -30,13 +30,13 @@ trait Hitobito_Settings_Page_Connection {
      */
     protected function get_endpoint_url_field_choices() {
         $choices = array(
-            'pbs_prod'   => __( 'PRODUCTION MiData [db.scout.ch]',   'hitobito-auth' ),
-            'pbs_test'   => __( 'TEST MiData [pbs.puzzle.ch]',        'hitobito-auth' ),
-            'jubla_prod' => __( 'PRODUCTION jubla.db [db.jubla.ch]',  'hitobito-auth' ),
-            'jubla_test' => __( 'TEST jubla.db [jubla.puzzle.ch]',    'hitobito-auth' ),
-            'custom'     => __( 'Custom URL…',                        'hitobito-auth' ),
+            'pbs_prod'   => __( 'PRODUCTION MiData [db.scout.ch]',   'authflowsync-hitobito' ),
+            'pbs_test'   => __( 'TEST MiData [pbs.puzzle.ch]',        'authflowsync-hitobito' ),
+            'jubla_prod' => __( 'PRODUCTION jubla.db [db.jubla.ch]',  'authflowsync-hitobito' ),
+            'jubla_test' => __( 'TEST jubla.db [jubla.puzzle.ch]',    'authflowsync-hitobito' ),
+            'custom'     => __( 'Custom URL…',                        'authflowsync-hitobito' ),
         );
-        return apply_filters( 'hitobito_endpoint_url_field_choices', $choices );
+        return apply_filters( 'authflowsync_endpoint_url_field_choices', $choices );
     }
 
     /**
@@ -45,7 +45,7 @@ trait Hitobito_Settings_Page_Connection {
      * @return array<string,string>
      */
     protected function get_endpoint_url_base_map() {
-        return apply_filters( 'hitobito_endpoint_url_base_map', $this->endpoint_url_base_map );
+        return apply_filters( 'authflowsync_endpoint_url_base_map', $this->endpoint_url_base_map );
     }
 
     /**
@@ -113,7 +113,7 @@ trait Hitobito_Settings_Page_Connection {
         $select_id          = $field['key'];
         $custom_key         = ! empty( $field['custom_key'] )         ? $field['custom_key']         : $select_id . '_custom';
         $custom_value       = ! empty( $field['custom_value'] )       ? $field['custom_value']       : 'custom';
-        $custom_label       = ! empty( $field['custom_label'] )       ? $field['custom_label']       : __( 'Custom', 'hitobito-auth' );
+        $custom_label       = ! empty( $field['custom_label'] )       ? $field['custom_label']       : __( 'Custom', 'authflowsync-hitobito' );
         $custom_placeholder = isset( $field['custom_placeholder'] )   ? $field['custom_placeholder'] : '';
         $disabled           = ( ! empty( $field['disabled'] ) && boolval( $field['disabled'] ) === true );
 
@@ -177,8 +177,8 @@ trait Hitobito_Settings_Page_Connection {
             var suffixMap   = <?php print wp_json_encode( $suffix_map ); ?>;
             var hiddenIds   = {};
             
-            // Expose baseMap to window so HitobitoAutoConfig can access it
-            window.hitobitoEndpointBaseMap = baseMap;
+            // Expose baseMap to window so AuthFlowSyncAutoConfig can access it
+            window.authflowsyncEndpointBaseMap = baseMap;
             
             <?php foreach ( $suffix_map as $target_key => $suffix ) : ?>
             hiddenIds['<?php print esc_js( $target_key ); ?>'] = 'hitobito-hidden-<?php print esc_js( $target_key ); ?>';
@@ -194,7 +194,7 @@ trait Hitobito_Settings_Page_Connection {
                 return /^https?:\/\//i.test( v ) ? v : 'https://' + v;
             }
             // ← Old hidden field updating logic removed - endpoints are now auto-discovered via button
-            // The baseMap and suffixMap variables are still made available to window for HitobitoAutoConfig.js
+            // The baseMap and suffixMap variables are still made available to window for AuthFlowSyncAutoConfig.js
             if ( selectEl ) { selectEl.addEventListener( 'change', toggleCustomInput ); }
             if ( inputEl )  { inputEl.addEventListener( 'input', toggleCustomInput ); }
             toggleCustomInput();

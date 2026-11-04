@@ -1,33 +1,33 @@
 <?php
 /**
- * Test the Hitobito_Oidc_JWT_Validator class.
+ * Test the AuthFlowSync_Oidc_JWT_Validator class.
  *
- * @package Hitobito_Oidc
+ * @package AuthFlowSync_Oidc
  */
 
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 
 /**
- * Class Hitobito_Oidc_JWT_Validator_Test
+ * Class AuthFlowSync_Oidc_JWT_Validator_Test
  *
  * Tests for the JWT validation functionality, particularly for compatibility
  * with identity providers like Microsoft Entra ID that don't include "alg"
  * in their JWKS responses.
  */
-class Hitobito_Oidc_JWT_Validator_Test extends WP_UnitTestCase {
+class AuthFlowSync_Oidc_JWT_Validator_Test extends WP_UnitTestCase {
 
 	/**
 	 * The JWT validator instance.
 	 *
-	 * @var Hitobito_Oidc_JWT_Validator
+	 * @var AuthFlowSync_Oidc_JWT_Validator
 	 */
 	private $validator;
 
 	/**
 	 * Mock logger instance.
 	 *
-	 * @var Hitobito_Oidc_Option_Logger
+	 * @var AuthFlowSync_Oidc_Option_Logger
 	 */
 	private $logger;
 
@@ -65,7 +65,7 @@ class Hitobito_Oidc_JWT_Validator_Test extends WP_UnitTestCase {
 		$this->public_key = openssl_pkey_get_public( $public_key_details['key'] );
 
 		// Create a mock logger.
-		$this->logger = $this->getMockBuilder( Hitobito_Oidc_Option_Logger::class )
+		$this->logger = $this->getMockBuilder( AuthFlowSync_Oidc_Option_Logger::class )
 			->disableOriginalConstructor()
 			->getMock();
 	}
@@ -78,8 +78,8 @@ class Hitobito_Oidc_JWT_Validator_Test extends WP_UnitTestCase {
 
 		// Clean up transients that might have been set.
 		global $wpdb;
-		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_hitobito_auth_jwks_%'" );
-		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_timeout_hitobito_auth_jwks_%'" );
+		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_authflowsync_jwks_%'" );
+		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_timeout_authflowsync_jwks_%'" );
 	}
 
 	/**
@@ -129,14 +129,14 @@ class Hitobito_Oidc_JWT_Validator_Test extends WP_UnitTestCase {
 	 * @param array  $jwks The JWKS to return.
 	 * @param string $jwks_uri The JWKS URI.
 	 *
-	 * @return Hitobito_Oidc_JWT_Validator
+	 * @return AuthFlowSync_Oidc_JWT_Validator
 	 */
 	private function create_validator_with_mocked_jwks( $jwks, $jwks_uri = 'https://example.com/jwks' ) {
 		// Mock the JWKS fetch by setting a transient.
-		$cache_key = 'hitobito_auth_jwks_' . md5( $jwks_uri );
+		$cache_key = 'authflowsync_jwks_' . md5( $jwks_uri );
 		set_transient( $cache_key, $jwks, 3600 );
 
-		return new Hitobito_Oidc_JWT_Validator(
+		return new AuthFlowSync_Oidc_JWT_Validator(
 			$jwks_uri,
 			'test-client-id',
 			'https://example.com',

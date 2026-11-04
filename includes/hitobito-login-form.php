@@ -15,18 +15,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Hitobito_Login_Form class.
+ * AuthFlowSync_Login_Form class.
  */
-class Hitobito_Login_Form extends Hitobito_Oidc_Login_Form {
+class AuthFlowSync_Login_Form extends AuthFlowSync_Oidc_Login_Form {
 
 	/**
 	 * Register the login form with WordPress.
 	 *
 	 * Uses `new static()` so the subclass is instantiated, not the parent.
 	 *
-	 * @param Hitobito_Oidc_Option_Settings $settings       Plugin settings.
-	 * @param Hitobito_Oidc_Client_Wrapper  $client_wrapper Plugin client wrapper.
-	 * @param Hitobito_Oidc_Client          $client         Plugin client.
+	 * @param AuthFlowSync_Oidc_Option_Settings $settings       Plugin settings.
+	 * @param AuthFlowSync_Oidc_Client_Wrapper  $client_wrapper Plugin client wrapper.
+	 * @param AuthFlowSync_Oidc_Client          $client         Plugin client.
 	 *
 	 * @return void
 	 */
@@ -34,7 +34,7 @@ class Hitobito_Login_Form extends Hitobito_Oidc_Login_Form {
 		$login_form = new static( $settings, $client_wrapper, $client );
 
 		add_filter( 'login_message', array( $login_form, 'handle_login_page' ), 99 );
-		add_shortcode( 'hitobito_login_button', array( $login_form, 'make_login_button' ) );
+		add_shortcode( 'authflowsync_login_button', array( $login_form, 'make_login_button' ) );
 
 		$login_form->handle_redirect_login_type_auto();
 	}
@@ -57,7 +57,7 @@ class Hitobito_Login_Form extends Hitobito_Oidc_Login_Form {
 		if ( 'access-denied' === $error_code ) {
 			?>
 			<div id="login_error" class="notice notice-error" aria-live="polite" role="alert">
-				<p><?php esc_html_e( 'Login failed. Please try again, or contact your administrator if this keeps happening.', 'hitobito-auth' ); ?></p>
+				<p><?php esc_html_e( 'Login failed. Please try again, or contact your administrator if this keeps happening.', 'authflowsync-hitobito' ); ?></p>
 			</div>
 			<?php
 		} else {
@@ -68,7 +68,7 @@ class Hitobito_Login_Form extends Hitobito_Oidc_Login_Form {
 					<?php
 					printf(
 						/* translators: %1$s is the error code from the IDP. */
-						esc_html__( 'Error (%1$s)', 'hitobito-auth' ),
+						esc_html__( 'Error (%1$s)', 'authflowsync-hitobito' ),
 						esc_html( $error_code )
 					);
 					?>

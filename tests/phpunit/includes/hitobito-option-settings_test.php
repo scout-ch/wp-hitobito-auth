@@ -1,6 +1,6 @@
 <?php
 /**
- * Class Hitobito_Option_Settings_Test
+ * Class AuthFlowSync_Option_Settings_Test
  *
  * @package MiData Auth
  */
@@ -12,12 +12,12 @@
  * development (see git log) - this test exists so a future edit that
  * silently reverts one of them fails loudly instead of quietly shipping.
  */
-class Hitobito_Option_Settings_Test extends WP_UnitTestCase {
+class AuthFlowSync_Option_Settings_Test extends WP_UnitTestCase {
 
 	/**
 	 * The settings under test.
 	 *
-	 * @var Hitobito_Option_Settings
+	 * @var AuthFlowSync_Option_Settings
 	 */
 	private $settings;
 
@@ -28,7 +28,7 @@ class Hitobito_Option_Settings_Test extends WP_UnitTestCase {
 	 */
 	public function setUp(): void {
 		parent::setUp();
-		$this->settings = new Hitobito_Option_Settings();
+		$this->settings = new AuthFlowSync_Option_Settings();
 	}
 
 	/**
@@ -94,7 +94,7 @@ class Hitobito_Option_Settings_Test extends WP_UnitTestCase {
 	 * The default username format must be based on the Hitobito ID, which
 	 * is unique per person - not on something like a nickname, which is
 	 * not guaranteed unique and would otherwise rely entirely on the
-	 * increment-on-collision logic in Hitobito_Auth_Flow::filter_alter_user_data().
+	 * increment-on-collision logic in AuthFlowSync_Auth_Flow::filter_alter_user_data().
 	 *
 	 * @group SettingsDefaults
 	 *

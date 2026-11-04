@@ -2,7 +2,7 @@
 
 This plugin is a fork of [oidc-wp/openid-connect-generic](https://github.com/oidc-wp/openid-connect-generic).
 Upstream's files stay in place; the Hitobito behaviour is layered on top as
-subclasses (`Hitobito_Plugin`, `Hitobito_Client_Wrapper`, …), so an upstream
+subclasses (`AuthFlowSync_Plugin`, `AuthFlowSync_Client_Wrapper`, …), so an upstream
 release is a merge, not a rewrite. Everything runs through one script:
 
 ```bash
@@ -66,13 +66,13 @@ git add -A && git commit          # or: git merge --abort
 **After every merge**, by hand (no check covers these):
 
 - `composer phpstan` and `composer phpunit`, then **log in for real**.
-- **Constructor signatures.** `Hitobito_Plugin::init()` calls
+- **Constructor signatures.** `AuthFlowSync_Plugin::init()` calls
   `new OpenID_Connect_Generic_Client( … )` positionally; 3.11.3 grew it from
   10 to 14 arguments. Check every upstream constructor the Hitobito classes call.
 - **Hooks in upstream `register()` / `init()`.** The Hitobito subclasses mirror
   those bodies (marked `← upstream`); mirror any new hook.
 - **New defaults in upstream `bootstrap()`** go into
-  `Hitobito_Option_Settings::get_tab_defaults()`.
+  `AuthFlowSync_Option_Settings::get_tab_defaults()`.
 - **`composer.json` / `composer.lock` changed?** Refresh `vendor/`, see below.
 
 ## Checks
@@ -102,15 +102,15 @@ git add -A && git commit          # or: git merge --abort
 
 **What `verify` misses: call sites.** In 3.11.3,
 `OpenID_Connect_Generic_Login_Form::register()` gained a third argument; the
-declaration was fine, the call in `Hitobito_Plugin::init()` was not. Only
+declaration was fine, the call in `AuthFlowSync_Plugin::init()` was not. Only
 `composer phpstan` (config: `phpstan.neon.dist`) finds that.
 
 ## WordPress.org plugin check
 
-The plugin is published on WordPress.org as **`hitobito-auth`**, and its
+The plugin is published on WordPress.org as **`authflowsync-hitobito`**, and its
 automated scan rejects some things upstream does. Two rules affect merges:
 
-- **Text domain must be the slug, `hitobito-auth`.** It is set in the
+- **Text domain must be the slug, `authflowsync-hitobito`.** It is set in the
   `Text Domain:` header of `openid-connect-generic.php`, and `patch` rewrites
   upstream's domain to whatever the header says. `phpcs.xml.dist`
   (`WordPress.WP.I18n` → `text_domain`) must hold the same value; `doctor`
@@ -124,7 +124,7 @@ automated scan rejects some things upstream does. Two rules affect merges:
   brings one back, rewrite it by hand as `sprintf()` or plain strings.
 
 Before uploading a release, run the [Plugin Check](https://wordpress.org/plugins/plugin-check/)
-plugin (`wp plugin check hitobito-auth`). It covers rules `doctor` doesn't.
+plugin (`wp plugin check authflowsync-hitobito`). It covers rules `doctor` doesn't.
 
 ## Fork invariants
 
@@ -159,7 +159,7 @@ So every upstream name is renamed per `tools/upstream/fork-renames.tsv`,
 applied by `patch` to all upstream-derived files (`openid-connect-generic.php`,
 `includes/openid-connect-generic-*.php`, `includes/functions.php`, upstream's
 tests, `phpstan.neon.dist`, `HOWTO.md`). Filenames stay upstream's so merges
-line up; `Hitobito_Plugin::hitobito_autoload()` maps `Hitobito_Oidc_*` classes
+line up; `AuthFlowSync_Plugin::authflowsync_autoload()` maps `AuthFlowSync_Oidc_*` classes
 to them. The Composer autoloader is renamed via `config.autoloader-suffix` in
 `composer.json`.
 
@@ -168,7 +168,7 @@ to `fork-renames.tsv`, run `patch`.
 
 **No migration from 0.2.0** (no installs existed): old settings, user links and
 logs are not read, and the redirect URI must be re-registered with Hitobito
-(shown on the settings page). Settings now live in `hitobito_auth_settings`;
+(shown on the settings page). Settings now live in `authflowsync_settings`;
 0.2.0 actually used upstream's `openid_connect_generic_settings`, because
 upstream reads `self::OPTION_NAME`.
 

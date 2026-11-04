@@ -1,14 +1,14 @@
 <?php
 /**
- * Class Hitobito_Oidc_Settings_Page_Test
+ * Class AuthFlowSync_Oidc_Settings_Page_Test
  *
- * @package   Hitobito_Oidc
+ * @package   AuthFlowSync_Oidc
  */
 
 /**
  * Plugin admin settings page class test case.
  */
-class Hitobito_Oidc_Settings_Page_Test extends WP_UnitTestCase {
+class AuthFlowSync_Oidc_Settings_Page_Test extends WP_UnitTestCase {
 
 	/**
 	 * Test case setup method.
@@ -242,9 +242,9 @@ class Hitobito_Oidc_Settings_Page_Test extends WP_UnitTestCase {
 	 * @group DiscoveryTests
 	 */
 	public function test_populate_settings_from_discovery() {
-		$settings = new Hitobito_Oidc_Option_Settings( array() );
-		$logger = $this->createMock( Hitobito_Oidc_Option_Logger::class );
-		$settings_page = new Hitobito_Oidc_Settings_Page( $settings, $logger );
+		$settings = new AuthFlowSync_Oidc_Option_Settings( array() );
+		$logger = $this->createMock( AuthFlowSync_Oidc_Option_Logger::class );
+		$settings_page = new AuthFlowSync_Oidc_Settings_Page( $settings, $logger );
 
 		$discovery = array(
 			'authorization_endpoint' => 'https://example.com/auth',
@@ -282,9 +282,9 @@ class Hitobito_Oidc_Settings_Page_Test extends WP_UnitTestCase {
 	 * @group DiscoveryTests
 	 */
 	public function test_populate_settings_from_discovery_partial() {
-		$settings = new Hitobito_Oidc_Option_Settings( array() );
-		$logger = $this->createMock( Hitobito_Oidc_Option_Logger::class );
-		$settings_page = new Hitobito_Oidc_Settings_Page( $settings, $logger );
+		$settings = new AuthFlowSync_Oidc_Option_Settings( array() );
+		$logger = $this->createMock( AuthFlowSync_Oidc_Option_Logger::class );
+		$settings_page = new AuthFlowSync_Oidc_Settings_Page( $settings, $logger );
 
 		$discovery = array(
 			'authorization_endpoint' => 'https://example.com/auth',
@@ -331,12 +331,12 @@ class Hitobito_Oidc_Settings_Page_Test extends WP_UnitTestCase {
 	/**
 	 * Helper to create settings page instance.
 	 *
-	 * @return Hitobito_Oidc_Settings_Page
+	 * @return AuthFlowSync_Oidc_Settings_Page
 	 */
 	private function create_settings_page() {
-		$settings = new Hitobito_Oidc_Option_Settings( array() );
-		$logger = $this->createMock( Hitobito_Oidc_Option_Logger::class );
-		return new Hitobito_Oidc_Settings_Page( $settings, $logger );
+		$settings = new AuthFlowSync_Oidc_Option_Settings( array() );
+		$logger = $this->createMock( AuthFlowSync_Oidc_Option_Logger::class );
+		return new AuthFlowSync_Oidc_Settings_Page( $settings, $logger );
 	}
 
 }

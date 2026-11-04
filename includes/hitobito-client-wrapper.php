@@ -14,19 +14,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Hitobito_Client_Wrapper class.
+ * AuthFlowSync_Client_Wrapper class.
  *
  * authentication_request_callback() is inherited, not copied: when it calls
  * $this->login_user(), PHP dispatches to the override below. New users are
  * handled by filters inside upstream's create_new_user(), existing users by
  * that override.
  */
-class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
+class AuthFlowSync_Client_Wrapper extends AuthFlowSync_Oidc_Client_Wrapper {
 
 	/**
 	 * Hitobito auth-flow helper.
 	 *
-	 * @var Hitobito_Auth_Flow
+	 * @var AuthFlowSync_Auth_Flow
 	 */
 	protected $auth_flow;
 
@@ -41,17 +41,17 @@ class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
 	/**
 	 * Constructor.
 	 *
-	 * @param Hitobito_Oidc_Client          $client   Client instance.
-	 * @param Hitobito_Oidc_Option_Settings $settings Settings instance.
-	 * @param Hitobito_Oidc_Option_Logger   $logger   Logger instance.
+	 * @param AuthFlowSync_Oidc_Client          $client   Client instance.
+	 * @param AuthFlowSync_Oidc_Option_Settings $settings Settings instance.
+	 * @param AuthFlowSync_Oidc_Option_Logger   $logger   Logger instance.
 	 */
 	public function __construct(
-		Hitobito_Oidc_Client $client,
-		Hitobito_Oidc_Option_Settings $settings,
-		Hitobito_Oidc_Option_Logger $logger
+		AuthFlowSync_Oidc_Client $client,
+		AuthFlowSync_Oidc_Option_Settings $settings,
+		AuthFlowSync_Oidc_Option_Logger $logger
 	) {
 		parent::__construct( $client, $settings, $logger );
-		$this->auth_flow = new Hitobito_Auth_Flow( $settings, $logger );
+		$this->auth_flow = new AuthFlowSync_Auth_Flow( $settings, $logger );
 	}
 
 	/**
@@ -61,16 +61,16 @@ class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
 	 * so the same hooks are re-registered here with `new static()`. Kept
 	 * identical to upstream's register() except the Hitobito section at the end.
 	 *
-	 * @param Hitobito_Oidc_Client          $client   Client instance.
-	 * @param Hitobito_Oidc_Option_Settings $settings Settings instance.
-	 * @param Hitobito_Oidc_Option_Logger   $logger   Logger instance.
+	 * @param AuthFlowSync_Oidc_Client          $client   Client instance.
+	 * @param AuthFlowSync_Oidc_Option_Settings $settings Settings instance.
+	 * @param AuthFlowSync_Oidc_Option_Logger   $logger   Logger instance.
 	 *
-	 * @return Hitobito_Client_Wrapper
+	 * @return AuthFlowSync_Client_Wrapper
 	 */
 	public static function register(
-		Hitobito_Oidc_Client $client,
-		Hitobito_Oidc_Option_Settings $settings,
-		Hitobito_Oidc_Option_Logger $logger
+		AuthFlowSync_Oidc_Client $client,
+		AuthFlowSync_Oidc_Option_Settings $settings,
+		AuthFlowSync_Oidc_Option_Logger $logger
 	) {
 		$client_wrapper = new static( $client, $settings, $logger );
 
@@ -81,16 +81,16 @@ class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
 			add_filter( 'logout_redirect', array( $client_wrapper, 'get_end_session_logout_redirect_url' ), 99, 3 );
 		}
 
-		add_filter( 'hitobito-auth-alter-request', array( $client_wrapper, 'alter_request' ), 10, 2 );
+		add_filter( 'authflowsync-alter-request', array( $client_wrapper, 'alter_request' ), 10, 2 );
 
 		if ( is_admin() ) {
-			add_action( 'wp_ajax_hitobito-auth-authorize', array( $client_wrapper, 'authentication_request_callback' ) );
-			add_action( 'wp_ajax_nopriv_hitobito-auth-authorize', array( $client_wrapper, 'authentication_request_callback' ) );
+			add_action( 'wp_ajax_authflowsync-authorize', array( $client_wrapper, 'authentication_request_callback' ) );
+			add_action( 'wp_ajax_nopriv_authflowsync-authorize', array( $client_wrapper, 'authentication_request_callback' ) );
 		}
 
 		if ( $settings->alternate_redirect_uri ) {
-			add_rewrite_rule( '^hitobito-auth-authorize/?', 'index.php?hitobito-auth-authorize=1', 'top' );
-			add_rewrite_tag( '%hitobito-auth-authorize%', '1' );
+			add_rewrite_rule( '^authflowsync-authorize/?', 'index.php?authflowsync-authorize=1', 'top' );
+			add_rewrite_tag( '%authflowsync-authorize%', '1' );
 			add_action( 'parse_request', array( $client_wrapper, 'alternate_redirect_uri_parse_request' ) );
 		}
 
@@ -102,19 +102,19 @@ class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
 		// ── Hitobito-specific hooks: NEW-user creation ────────────────────────────
 		// Existing-user logic lives in login_user() below.
 		add_filter(
-			'hitobito-auth-user-creation-test',
+			'authflowsync-user-creation-test',
 			array( $client_wrapper->auth_flow, 'filter_user_creation_test' ),
 			10, 2
 		);
 
 		add_filter(
-			'hitobito-auth-alter-user-data',
+			'authflowsync-alter-user-data',
 			array( $client_wrapper->auth_flow, 'filter_alter_user_data' ),
 			10, 2
 		);
 
 		add_action(
-			'hitobito-auth-user-create',
+			'authflowsync-user-create',
 			array( $client_wrapper, 'on_user_create' ),
 			10, 2
 		);
@@ -122,14 +122,14 @@ class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
 		// Pre-computes formats into the claim before upstream reads nickname_key,
 		// so composite formats like "{first_name} v/o {nickname}" do not error.
 		add_filter(
-			'hitobito-auth-alter-user-claim',
+			'authflowsync-alter-user-claim',
 			array( $client_wrapper, 'filter_alter_user_claim' ),
 			10, 1
 		);
 
 		// Refreshes profile fields on every login, so local WP edits do not stick.
 		add_action(
-			'hitobito-auth-update-user-using-current-claim',
+			'authflowsync-update-user-using-current-claim',
 			array( $client_wrapper->auth_flow, 'action_update_user_fields' ),
 			10, 2
 		);
@@ -137,7 +137,7 @@ class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
 		// Test Connection: a real OAuth round-trip that stops once a token is
 		// obtained - never creates or logs in a user.
 		if ( is_admin() ) {
-			Hitobito_Connection_Test::register( $client_wrapper, $settings );
+			AuthFlowSync_Connection_Test::register( $client_wrapper, $settings );
 		}
 
 		return $client_wrapper;
@@ -198,7 +198,7 @@ class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
 			$this->logger->log(
 				array(
 					'username'               => $user->user_login,
-					'hitobito_id'            => get_user_meta( $user->ID, Hitobito_Auth_Flow::META_HITOBITO_ID, true ),
+					'hitobito_id'            => get_user_meta( $user->ID, AuthFlowSync_Auth_Flow::META_HITOBITO_ID, true ),
 					'roles_before'           => $roles_before,
 					'roles_after'            => $roles_after,
 					'roles_changed'          => ( $roles_before !== $roles_after ),
@@ -212,7 +212,7 @@ class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
 	}
 
 	/**
-	 * Filter callback: hitobito-auth-alter-user-claim.
+	 * Filter callback: authflowsync-alter-user-claim.
 	 *
 	 * Pre-populates the nickname before upstream's create_new_user() reads it,
 	 * which would otherwise fail composite formats with "no-nickname".
@@ -240,7 +240,7 @@ class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
 	}
 
 	/**
-	 * Fired by hitobito-auth-user-create after a new user is inserted.
+	 * Fired by authflowsync-user-create after a new user is inserted.
 	 *
 	 * Stores the subject ID as meta and marks the user so login_user() skips the
 	 * existing-user flow.
@@ -255,7 +255,7 @@ class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
 
 		$hitobito_id = $this->auth_flow->get_hitobito_id( $user_claim );
 		if ( $hitobito_id ) {
-			update_user_meta( $user->ID, Hitobito_Auth_Flow::META_HITOBITO_ID, $hitobito_id );
+			update_user_meta( $user->ID, AuthFlowSync_Auth_Flow::META_HITOBITO_ID, $hitobito_id );
 		}
 
 		// wp_insert_user() only accepts a single role — add any additional
@@ -301,8 +301,8 @@ class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only state lookup, not a form submission.
 		$state = isset( $_GET['state'] ) ? sanitize_text_field( wp_unslash( $_GET['state'] ) ) : '';
 
-		if ( Hitobito_Connection_Test::is_test_state( $state ) ) {
-			Hitobito_Connection_Test::report_failure( $error );
+		if ( AuthFlowSync_Connection_Test::is_test_state( $state ) ) {
+			AuthFlowSync_Connection_Test::report_failure( $error );
 			return; // report_failure() always exits; this satisfies static analysis.
 		}
 
@@ -311,7 +311,7 @@ class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
 		wp_safe_redirect(
 			wp_login_url() .
 			'?login-error=access-denied' .
-			'&message=' . urlencode( __( 'Access denied.', 'hitobito-auth' ) )
+			'&message=' . urlencode( __( 'Access denied.', 'authflowsync-hitobito' ) )
 		);
 		exit;
 	}
@@ -320,13 +320,13 @@ class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
 	 * Apply the decisions taken by the auth flow to the resolved user.
 	 *
 	 * @param WP_User                   $user   Target user object.
-	 * @param Hitobito_Auth_Flow_Result $result Flow decision result.
+	 * @param AuthFlowSync_Auth_Flow_Result $result Flow decision result.
 	 *
 	 * @return void
 	 */
-	protected function apply_flow_decisions( WP_User $user, Hitobito_Auth_Flow_Result $result ) {
+	protected function apply_flow_decisions( WP_User $user, AuthFlowSync_Auth_Flow_Result $result ) {
 		if ( $result->hitobito_id ) {
-			update_user_meta( $user->ID, Hitobito_Auth_Flow::META_HITOBITO_ID, $result->hitobito_id );
+			update_user_meta( $user->ID, AuthFlowSync_Auth_Flow::META_HITOBITO_ID, $result->hitobito_id );
 		}
 
 		if ( ! $result->should_update_role ) {
@@ -352,13 +352,13 @@ class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
 	/**
 	 * Convert a flow-denial result into a WP_Error.
 	 *
-	 * @param Hitobito_Auth_Flow_Result $result Flow result.
+	 * @param AuthFlowSync_Auth_Flow_Result $result Flow result.
 	 *
 	 * @return WP_Error
 	 */
-	protected function flow_result_to_error( Hitobito_Auth_Flow_Result $result ) {
+	protected function flow_result_to_error( AuthFlowSync_Auth_Flow_Result $result ) {
 		$code = $result->error_code    ? $result->error_code    : 'hitobito-flow-denied';
-		$msg  = $result->error_message ? $result->error_message : __( 'Login denied by Hitobito role mapping.', 'hitobito-auth' );
+		$msg  = $result->error_message ? $result->error_message : __( 'Login denied by Hitobito role mapping.', 'authflowsync-hitobito' );
 		return new WP_Error( $code, $msg );
 	}
 }

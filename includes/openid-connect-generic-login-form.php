@@ -2,7 +2,7 @@
 /**
  * Login form and login button handling class.
  *
- * @package   Hitobito_Oidc
+ * @package   AuthFlowSync_Oidc
  * @category  Login
  * @author    Jonathan Daggerhart <jonathan@daggerhart.com>
  * @copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
@@ -10,42 +10,42 @@
  */
 
 /**
- * Hitobito_Oidc_Login_Form class.
+ * AuthFlowSync_Oidc_Login_Form class.
  *
  * Login form and login button handling.
  *
- * @package Hitobito_Oidc
+ * @package AuthFlowSync_Oidc
  * @category  Login
  */
-class Hitobito_Oidc_Login_Form {
+class AuthFlowSync_Oidc_Login_Form {
 
 	/**
 	 * Plugin settings object.
 	 *
-	 * @var Hitobito_Oidc_Option_Settings
+	 * @var AuthFlowSync_Oidc_Option_Settings
 	 */
 	protected $settings;
 
 	/**
 	 * Plugin client wrapper instance.
 	 *
-	 * @var Hitobito_Oidc_Client_Wrapper
+	 * @var AuthFlowSync_Oidc_Client_Wrapper
 	 */
 	protected $client_wrapper;
 
 	/**
 	 * The client object instance.
 	 *
-	 * @var Hitobito_Oidc_Client
+	 * @var AuthFlowSync_Oidc_Client
 	 */
 	private $client;
 
 	/**
 	 * The class constructor.
 	 *
-	 * @param Hitobito_Oidc_Option_Settings $settings       A plugin settings object instance.
-	 * @param Hitobito_Oidc_Client_Wrapper  $client_wrapper A plugin client wrapper object instance.
-	 * @param Hitobito_Oidc_Client          $client         A plugin client object instance.
+	 * @param AuthFlowSync_Oidc_Option_Settings $settings       A plugin settings object instance.
+	 * @param AuthFlowSync_Oidc_Client_Wrapper  $client_wrapper A plugin client wrapper object instance.
+	 * @param AuthFlowSync_Oidc_Client          $client         A plugin client object instance.
 	 */
 	public function __construct( $settings, $client_wrapper, $client ) {
 		$this->settings = $settings;
@@ -54,11 +54,11 @@ class Hitobito_Oidc_Login_Form {
 	}
 
 	/**
-	 * Create an instance of the Hitobito_Oidc_Login_Form class.
+	 * Create an instance of the AuthFlowSync_Oidc_Login_Form class.
 	 *
-	 * @param Hitobito_Oidc_Option_Settings $settings       A plugin settings object instance.
-	 * @param Hitobito_Oidc_Client_Wrapper  $client_wrapper A plugin client wrapper object instance.
-	 * @param Hitobito_Oidc_Client          $client         A plugin client object instance.
+	 * @param AuthFlowSync_Oidc_Option_Settings $settings       A plugin settings object instance.
+	 * @param AuthFlowSync_Oidc_Client_Wrapper  $client_wrapper A plugin client wrapper object instance.
+	 * @param AuthFlowSync_Oidc_Client          $client         A plugin client object instance.
 	 *
 	 * @return void
 	 */
@@ -69,7 +69,7 @@ class Hitobito_Oidc_Login_Form {
 		add_filter( 'login_message', array( $login_form, 'handle_login_page' ), 99 );
 
 		// Add a shortcode for the login button.
-		add_shortcode( 'hitobito_login_button', array( $login_form, 'make_login_button' ) );
+		add_shortcode( 'authflowsync_login_button', array( $login_form, 'make_login_button' ) );
 
 		$login_form->handle_redirect_login_type_auto();
 	}
@@ -129,7 +129,7 @@ class Hitobito_Oidc_Login_Form {
 		ob_start();
 		?>
 		<div id="login_error"><?php // translators: %1$s is the error code from the IDP. ?>
-			<strong><?php printf( esc_html__( 'ERROR (%1$s)', 'hitobito-auth' ), esc_html( $error_code ) ); ?>: </strong>
+			<strong><?php printf( esc_html__( 'ERROR (%1$s)', 'authflowsync-hitobito' ), esc_html( $error_code ) ); ?>: </strong>
 			<?php print esc_html( $error_message ); ?>
 		</div>
 		<?php
@@ -149,7 +149,7 @@ class Hitobito_Oidc_Login_Form {
 		// Use admin-configured button text, or fall back to default.
 		$default_button_text = ! empty( trim( $this->settings->login_button_text ?? '' ) )
 			? $this->settings->login_button_text
-			: __( 'Login with OpenID Connect', 'hitobito-auth' );
+			: __( 'Login with OpenID Connect', 'authflowsync-hitobito' );
 
 		$atts = shortcode_atts(
 			array(
@@ -162,10 +162,10 @@ class Hitobito_Oidc_Login_Form {
 				'acr_values' => $this->settings->acr_values,
 			),
 			$atts,
-			'hitobito_login_button'
+			'authflowsync_login_button'
 		);
 
-		$text = apply_filters( 'hitobito-auth-login-button-text', $atts['button_text'] );
+		$text = apply_filters( 'authflowsync-login-button-text', $atts['button_text'] );
 		$text = esc_html( $text );
 
 		$href = $this->client_wrapper->get_authentication_url(
@@ -182,7 +182,7 @@ class Hitobito_Oidc_Login_Form {
 
 		// No heredoc: the WordPress.org plugin check rejects it (see UPGRADING.md).
 		$login_button = sprintf(
-			'<div class="hitobito-auth-login-button" style="margin: 1em 0; text-align: center;">' . "\n" .
+			'<div class="authflowsync-login-button" style="margin: 1em 0; text-align: center;">' . "\n" .
 			"\t" . '<a class="button button-large" href="%1$s">%2$s</a>' . "\n" .
 			'</div>',
 			$href,

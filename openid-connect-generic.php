@@ -8,7 +8,7 @@
  * (https://github.com/oidc-wp/openid-connect-generic), most of this file taken
  * unchanged. Modified for Hitobito auth and role mapping; see UPGRADING.md.
  *
- * @package   Hitobito Auth
+ * @package   AuthFlow Sync for Hitobito
  * @category  General
  * @author    Jonathan Daggerhart <jonathan@daggerhartlab.com>
  * @copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
@@ -16,7 +16,7 @@
  * @link      https://pfadilaupen.ch/code
  *
  * @wordpress-plugin
- * Plugin Name:       Hitobito Auth
+ * Plugin Name:       AuthFlow Sync for Hitobito
  * Plugin URI:        https://pfadilaupen.ch/code/wordpress-hitobito-login
  * Description:       Connect your Website to Hitobito (e.g. MiData, jubla.db) and use it for Authorization with Role Mapping.
  * Version:           0.2.3
@@ -24,7 +24,7 @@
  * Requires PHP:      7.4
  * Author:            Pfadi Laupen
  * Author URI:        https://pfadilaupen.ch/code
- * Text Domain:       hitobito-auth
+ * Text Domain:       authflowsync-hitobito
  * Domain Path:       /languages
  * License:           GPL-2.0+
  * License URI:       http://www.gnu.org/licenses/gpl-2.0.txt
@@ -35,58 +35,58 @@ Notes
   Spec Doc - http://openid.net/specs/openid-connect-basic-1_0-32.html
 
   Filters
-  - hitobito-auth-alter-request       - 3 args: request array, plugin settings, specific request op
-  - hitobito-auth-settings-fields     - modify the fields provided on the settings page
-  - hitobito-auth-settings            - modify settings values early in plugin bootstrap.
-  - hitobito-auth-login-button-text   - modify the login button text
-  - hitobito-auth-cookie-redirect-url - modify the redirect url stored as a cookie
-  - hitobito-auth-user-login-test     - (bool) should the user be logged in based on their claim
-  - hitobito-auth-user-creation-test  - (bool) should the user be created based on their claim
-  - hitobito-auth-auth-url            - modify the authentication url
-  - hitobito-auth-alter-user-claim    - modify the user_claim before a new user is created
-  - hitobito-auth-alter-user-data     - modify user data before a new user is created
-  - hitobito-auth-modify-token-response-before-validation - modify the token response before validation
-  - hitobito-auth-modify-id-token-claim-before-validation - modify the token claim before validation
-  - hitobito-auth-new-state-value     - modify the user's state value before it us saved.
+  - authflowsync-alter-request       - 3 args: request array, plugin settings, specific request op
+  - authflowsync-settings-fields     - modify the fields provided on the settings page
+  - authflowsync-settings            - modify settings values early in plugin bootstrap.
+  - authflowsync-login-button-text   - modify the login button text
+  - authflowsync-cookie-redirect-url - modify the redirect url stored as a cookie
+  - authflowsync-user-login-test     - (bool) should the user be logged in based on their claim
+  - authflowsync-user-creation-test  - (bool) should the user be created based on their claim
+  - authflowsync-auth-url            - modify the authentication url
+  - authflowsync-alter-user-claim    - modify the user_claim before a new user is created
+  - authflowsync-alter-user-data     - modify user data before a new user is created
+  - authflowsync-modify-token-response-before-validation - modify the token response before validation
+  - authflowsync-modify-id-token-claim-before-validation - modify the token claim before validation
+  - authflowsync-new-state-value     - modify the user's state value before it us saved.
 
   Actions
-  - hitobito-auth-user-create                     - 2 args: fires when a new user is created by this plugin
-  - hitobito-auth-user-update                     - 1 arg: user ID, fires when user is updated by this plugin
-  - hitobito-auth-update-user-using-current-claim - 2 args: fires every time an existing user logs in and the claims are updated.
-  - hitobito-auth-redirect-user-back              - 2 args: $redirect_url, $user. Allows interruption of redirect during login.
-  - hitobito-auth-user-logged-in                  - 1 arg: $user, fires when user is logged in.
-  - hitobito-auth-cron-daily                      - daily cron action
-  - hitobito-auth-state-not-found                 - the given state does not exist in the database, regardless of its expiration.
-  - hitobito-auth-state-expired                   - the given state exists, but expired before this login attempt.
+  - authflowsync-user-create                     - 2 args: fires when a new user is created by this plugin
+  - authflowsync-user-update                     - 1 arg: user ID, fires when user is updated by this plugin
+  - authflowsync-update-user-using-current-claim - 2 args: fires every time an existing user logs in and the claims are updated.
+  - authflowsync-redirect-user-back              - 2 args: $redirect_url, $user. Allows interruption of redirect during login.
+  - authflowsync-user-logged-in                  - 1 arg: $user, fires when user is logged in.
+  - authflowsync-cron-daily                      - daily cron action
+  - authflowsync-state-not-found                 - the given state does not exist in the database, regardless of its expiration.
+  - authflowsync-state-expired                   - the given state exists, but expired before this login attempt.
 
   Callable actions
 
-  User Meta (since v3.10.4 prefixed with the blog database prefix, for example wp_2_hitobito-auth-subject-identity)
-  - [[BLOG_DB_PREFIX]]hitobito-auth-subject-identity    - the identity of the user provided by the idp
-  - [[BLOG_DB_PREFIX]]hitobito-auth-last-id-token-claim - the user's most recent id_token claim, decoded
-  - [[BLOG_DB_PREFIX]]hitobito-auth-last-user-claim     - the user's most recent user_claim
-  - [[BLOG_DB_PREFIX]]hitobito-auth-last-token-response - the user's most recent token response
+  User Meta (since v3.10.4 prefixed with the blog database prefix, for example wp_2_authflowsync-subject-identity)
+  - [[BLOG_DB_PREFIX]]authflowsync-subject-identity    - the identity of the user provided by the idp
+  - [[BLOG_DB_PREFIX]]authflowsync-last-id-token-claim - the user's most recent id_token claim, decoded
+  - [[BLOG_DB_PREFIX]]authflowsync-last-user-claim     - the user's most recent user_claim
+  - [[BLOG_DB_PREFIX]]authflowsync-last-token-response - the user's most recent token response
 
   Options
-  - hitobito_auth_settings     - plugin settings
-  - hitobito-auth-valid-states - locally stored generated states
+  - authflowsync_settings     - plugin settings
+  - authflowsync-valid-states - locally stored generated states
 */
 
 
 /**
- * Hitobito_Oidc class.
+ * AuthFlowSync_Oidc class.
  *
  * Defines plugin initialization functionality.
  *
- * @package Hitobito_Oidc
+ * @package AuthFlowSync_Oidc
  * @category  General
  */
-class Hitobito_Oidc {
+class AuthFlowSync_Oidc {
 
 	/**
 	 * Singleton instance of self
 	 *
-	 * @var Hitobito_Oidc
+	 * @var AuthFlowSync_Oidc
 	 */
 	protected static $_instance = null;
 
@@ -100,40 +100,40 @@ class Hitobito_Oidc {
 	/**
 	 * Plugin settings.
 	 *
-	 * @var Hitobito_Oidc_Option_Settings
+	 * @var AuthFlowSync_Oidc_Option_Settings
 	 */
 	protected $settings;
 
 	/**
 	 * Plugin logs.
 	 *
-	 * @var Hitobito_Oidc_Option_Logger
+	 * @var AuthFlowSync_Oidc_Option_Logger
 	 */
 	protected $logger;
 
 	/**
 	 * Openid Connect Generic client
 	 *
-	 * @var Hitobito_Oidc_Client
+	 * @var AuthFlowSync_Oidc_Client
 	 */
 	protected $client;
 
 	/**
 	 * Client wrapper.
 	 *
-	 * @var Hitobito_Oidc_Client_Wrapper
+	 * @var AuthFlowSync_Oidc_Client_Wrapper
 	 */
 	public $client_wrapper;
 
 	/**
 	 * Setup the plugin
 	 *
-	 * @param Hitobito_Oidc_Option_Settings $settings The settings object.
-	 * @param Hitobito_Oidc_Option_Logger   $logger   The loggin object.
+	 * @param AuthFlowSync_Oidc_Option_Settings $settings The settings object.
+	 * @param AuthFlowSync_Oidc_Option_Logger   $logger   The loggin object.
 	 *
 	 * @return void
 	 */
-	public function __construct( Hitobito_Oidc_Option_Settings $settings, Hitobito_Oidc_Option_Logger $logger ) {
+	public function __construct( AuthFlowSync_Oidc_Option_Settings $settings, AuthFlowSync_Oidc_Option_Logger $logger ) {
 		$this->settings = $settings;
 		$this->logger = $logger;
 		self::$_instance = $this;
@@ -149,9 +149,9 @@ class Hitobito_Oidc {
 	public function init() {
 
 		// Allow altering the settings.
-		$this->settings = apply_filters( 'hitobito-auth-settings', $this->settings );
+		$this->settings = apply_filters( 'authflowsync-settings', $this->settings );
 
-		$this->client = new Hitobito_Oidc_Client(
+		$this->client = new AuthFlowSync_Oidc_Client(
 			$this->settings->client_id,
 			$this->settings->client_secret,
 			$this->settings->scope,
@@ -168,23 +168,23 @@ class Hitobito_Oidc {
 			$this->logger
 		);
 
-		$this->client_wrapper = Hitobito_Oidc_Client_Wrapper::register( $this->client, $this->settings, $this->logger );
+		$this->client_wrapper = AuthFlowSync_Oidc_Client_Wrapper::register( $this->client, $this->settings, $this->logger );
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			return;
 		}
 
-		Hitobito_Oidc_Login_Form::register( $this->settings, $this->client_wrapper, $this->client );
+		AuthFlowSync_Oidc_Login_Form::register( $this->settings, $this->client_wrapper, $this->client );
 
 		// Add a shortcode to get the auth URL.
-		add_shortcode( 'hitobito_auth_url', array( $this->client_wrapper, 'get_authentication_url' ) );
+		add_shortcode( 'authflowsync_auth_url', array( $this->client_wrapper, 'get_authentication_url' ) );
 
 		// Add actions to our scheduled cron jobs.
-		add_action( 'hitobito-auth-cron-daily', array( $this, 'cron_states_garbage_collection' ) );
+		add_action( 'authflowsync-cron-daily', array( $this, 'cron_states_garbage_collection' ) );
 
 		$this->upgrade();
 
 		if ( is_admin() ) {
-			Hitobito_Oidc_Settings_Page::register( $this->settings, $this->logger );
+			AuthFlowSync_Oidc_Settings_Page::register( $this->settings, $this->logger );
 			add_action( 'admin_notices', array( $this, 'admin_notice_jwks_required' ) );
 		}
 	}
@@ -192,15 +192,15 @@ class Hitobito_Oidc {
 	/**
 	 * Get the default redirect URI.
 	 *
-	 * @param Hitobito_Oidc_Option_Settings $settings The settings object.
+	 * @param AuthFlowSync_Oidc_Option_Settings $settings The settings object.
 	 *
 	 * @return string
 	 */
-	public function get_redirect_uri( Hitobito_Oidc_Option_Settings $settings ) {
-		$redirect_uri = admin_url( 'admin-ajax.php?action=hitobito-auth-authorize' );
+	public function get_redirect_uri( AuthFlowSync_Oidc_Option_Settings $settings ) {
+		$redirect_uri = admin_url( 'admin-ajax.php?action=authflowsync-authorize' );
 
 		if ( $settings->alternate_redirect_uri ) {
-			$redirect_uri = site_url( '/hitobito-auth-authorize' );
+			$redirect_uri = site_url( '/authflowsync-authorize' );
 		}
 
 		return $redirect_uri;
@@ -209,11 +209,11 @@ class Hitobito_Oidc {
 	/**
 	 * Get the default state time limit.
 	 *
-	 * @param Hitobito_Oidc_Option_Settings $settings The settings object.
+	 * @param AuthFlowSync_Oidc_Option_Settings $settings The settings object.
 	 *
 	 * @return int
 	 */
-	public function get_state_time_limit( Hitobito_Oidc_Option_Settings $settings ) {
+	public function get_state_time_limit( AuthFlowSync_Oidc_Option_Settings $settings ) {
 		$state_time_limit = 180;
 		// State time limit cannot be zero.
 		if ( $settings->state_time_limit ) {
@@ -236,7 +236,7 @@ class Hitobito_Oidc {
 				! defined( 'DOING_AJAX' ) ||
 				! boolval( constant( 'DOING_AJAX' ) ) ||
 				! isset( $_GET['action'] ) ||
-				'hitobito-auth-authorize' != $_GET['action'] ) {
+				'authflowsync-authorize' != $_GET['action'] ) {
 				auth_redirect();
 			}
 		}
@@ -251,7 +251,7 @@ class Hitobito_Oidc {
 	 */
 	public function enforce_privacy_feeds( $content ) {
 		if ( $this->settings->enforce_privacy && ! is_user_logged_in() ) {
-			$content = __( 'Private site', 'hitobito-auth' );
+			$content = __( 'Private site', 'authflowsync-hitobito' );
 		}
 		return $content;
 	}
@@ -277,28 +277,28 @@ class Hitobito_Oidc {
 			return;
 		}
 
-		$settings_url = admin_url( 'options-general.php?page=hitobito-auth-settings' );
+		$settings_url = admin_url( 'options-general.php?page=authflowsync-settings' );
 		?>
 		<div class="notice notice-error">
 			<p>
-				<strong><?php esc_html_e( 'OpenID Connect Generic - Security Configuration Required', 'hitobito-auth' ); ?></strong>
+				<strong><?php esc_html_e( 'OpenID Connect Generic - Security Configuration Required', 'authflowsync-hitobito' ); ?></strong>
 			</p>
 			<p>
 				<?php
 				echo wp_kses_post(
 					sprintf(
 						/* translators: %s is a link to the settings page */
-						__( 'Your OpenID Connect authentication is using an insecure fallback method. You must configure the <strong>JWKS endpoint</strong> in <a href="%s">plugin settings</a> as soon as possible.', 'hitobito-auth' ),
+						__( 'Your OpenID Connect authentication is using an insecure fallback method. You must configure the <strong>JWKS endpoint</strong> in <a href="%s">plugin settings</a> as soon as possible.', 'authflowsync-hitobito' ),
 						esc_url( $settings_url )
 					)
 				);
 				?>
 			</p>
 			<p>
-				<?php esc_html_e( 'The current insecure fallback will be removed in version 3.12.0. After that update, authentication will fail until the JWKS endpoint is configured.', 'hitobito-auth' ); ?>
+				<?php esc_html_e( 'The current insecure fallback will be removed in version 3.12.0. After that update, authentication will fail until the JWKS endpoint is configured.', 'authflowsync-hitobito' ); ?>
 			</p>
 			<p>
-				<strong><?php esc_html_e( 'Common JWKS endpoints:', 'hitobito-auth' ); ?></strong><br>
+				<strong><?php esc_html_e( 'Common JWKS endpoints:', 'authflowsync-hitobito' ); ?></strong><br>
 				• Keycloak: <code>https://your-domain/realms/your-realm/protocol/openid-connect/certs</code><br>
 				• Auth0: <code>https://your-domain.auth0.com/.well-known/jwks.json</code><br>
 				• Okta: <code>https://your-domain.okta.com/oauth2/default/v1/keys</code><br>
@@ -315,7 +315,7 @@ class Hitobito_Oidc {
 	 * @return void
 	 */
 	public function upgrade() {
-		$last_version = get_option( 'hitobito-auth-plugin-version', 0 );
+		$last_version = get_option( 'authflowsync-plugin-version', 0 );
 		$settings = $this->settings;
 
 		if ( version_compare( self::VERSION, $last_version, '>' ) ) {
@@ -333,7 +333,7 @@ class Hitobito_Oidc {
 			}
 
 			// Update the stored version number.
-			update_option( 'hitobito-auth-plugin-version', self::VERSION );
+			update_option( 'authflowsync-plugin-version', self::VERSION );
 		}
 	}
 
@@ -345,7 +345,7 @@ class Hitobito_Oidc {
 	 */
 	public function cron_states_garbage_collection() {
 		global $wpdb;
-		$states = $wpdb->get_col( "SELECT `option_name` FROM {$wpdb->options} WHERE `option_name` LIKE '_transient_hitobito-auth-state--%'" );
+		$states = $wpdb->get_col( "SELECT `option_name` FROM {$wpdb->options} WHERE `option_name` LIKE '_transient_authflowsync-state--%'" );
 
 		if ( ! empty( $states ) ) {
 			foreach ( $states as $state ) {
@@ -361,8 +361,8 @@ class Hitobito_Oidc {
 	 * @return void
 	 */
 	public static function setup_cron_jobs() {
-		if ( ! wp_next_scheduled( 'hitobito-auth-cron-daily' ) ) {
-			wp_schedule_event( time(), 'daily', 'hitobito-auth-cron-daily' );
+		if ( ! wp_next_scheduled( 'authflowsync-cron-daily' ) ) {
+			wp_schedule_event( time(), 'daily', 'authflowsync-cron-daily' );
 		}
 	}
 
@@ -381,7 +381,7 @@ class Hitobito_Oidc {
 	 * @return void
 	 */
 	public static function deactivation() {
-		wp_clear_scheduled_hook( 'hitobito-auth-cron-daily' );
+		wp_clear_scheduled_hook( 'authflowsync-cron-daily' );
 	}
 
 	/**
@@ -392,7 +392,7 @@ class Hitobito_Oidc {
 	 * @return void
 	 */
 	public static function autoload( $class ) {
-		$prefix = 'Hitobito_Oidc_';
+		$prefix = 'AuthFlowSync_Oidc_';
 
 		if ( strncmp( $class, $prefix, strlen( $prefix ) ) !== 0 ) {
 			return;
@@ -422,22 +422,22 @@ class Hitobito_Oidc {
 	public static function bootstrap() {
 		require_once __DIR__ . '/vendor/autoload.php';
 
-		$settings = new Hitobito_Oidc_Option_Settings(
+		$settings = new AuthFlowSync_Oidc_Option_Settings(
 			// Default settings values.
 			array(
 				// OAuth client settings.
-				'login_type'           => defined( 'HITOBITO_AUTH_LOGIN_TYPE' ) ? HITOBITO_AUTH_LOGIN_TYPE : 'button',
+				'login_type'           => defined( 'AUTHFLOWSYNC_LOGIN_TYPE' ) ? AUTHFLOWSYNC_LOGIN_TYPE : 'button',
 				'login_button_text'    => '',
-				'client_id'            => defined( 'HITOBITO_AUTH_CLIENT_ID' ) ? HITOBITO_AUTH_CLIENT_ID : '',
-				'client_secret'        => defined( 'HITOBITO_AUTH_CLIENT_SECRET' ) ? HITOBITO_AUTH_CLIENT_SECRET : '',
-				'scope'                => defined( 'HITOBITO_AUTH_CLIENT_SCOPE' ) ? HITOBITO_AUTH_CLIENT_SCOPE : 'openid email name with_roles',
-				'endpoint_login'       => defined( 'HITOBITO_AUTH_ENDPOINT_LOGIN_URL' ) ? HITOBITO_AUTH_ENDPOINT_LOGIN_URL : '',
-				'endpoint_userinfo'    => defined( 'HITOBITO_AUTH_ENDPOINT_USERINFO_URL' ) ? HITOBITO_AUTH_ENDPOINT_USERINFO_URL : '',
-				'endpoint_token'       => defined( 'HITOBITO_AUTH_ENDPOINT_TOKEN_URL' ) ? HITOBITO_AUTH_ENDPOINT_TOKEN_URL : '',
-				'endpoint_end_session' => defined( 'HITOBITO_AUTH_ENDPOINT_LOGOUT_URL' ) ? HITOBITO_AUTH_ENDPOINT_LOGOUT_URL : '',
-				'endpoint_jwks'        => defined( 'HITOBITO_AUTH_ENDPOINT_JWKS_URL' ) ? HITOBITO_AUTH_ENDPOINT_JWKS_URL : '',
+				'client_id'            => defined( 'AUTHFLOWSYNC_CLIENT_ID' ) ? AUTHFLOWSYNC_CLIENT_ID : '',
+				'client_secret'        => defined( 'AUTHFLOWSYNC_CLIENT_SECRET' ) ? AUTHFLOWSYNC_CLIENT_SECRET : '',
+				'scope'                => defined( 'AUTHFLOWSYNC_CLIENT_SCOPE' ) ? AUTHFLOWSYNC_CLIENT_SCOPE : 'openid email name with_roles',
+				'endpoint_login'       => defined( 'AUTHFLOWSYNC_ENDPOINT_LOGIN_URL' ) ? AUTHFLOWSYNC_ENDPOINT_LOGIN_URL : '',
+				'endpoint_userinfo'    => defined( 'AUTHFLOWSYNC_ENDPOINT_USERINFO_URL' ) ? AUTHFLOWSYNC_ENDPOINT_USERINFO_URL : '',
+				'endpoint_token'       => defined( 'AUTHFLOWSYNC_ENDPOINT_TOKEN_URL' ) ? AUTHFLOWSYNC_ENDPOINT_TOKEN_URL : '',
+				'endpoint_end_session' => defined( 'AUTHFLOWSYNC_ENDPOINT_LOGOUT_URL' ) ? AUTHFLOWSYNC_ENDPOINT_LOGOUT_URL : '',
+				'endpoint_jwks'        => defined( 'AUTHFLOWSYNC_ENDPOINT_JWKS_URL' ) ? AUTHFLOWSYNC_ENDPOINT_JWKS_URL : '',
 				'jwks_cache_ttl'       => 3600,
-				'acr_values'           => defined( 'HITOBITO_AUTH_ACR_VALUES' ) ? HITOBITO_AUTH_ACR_VALUES : '',
+				'acr_values'           => defined( 'AUTHFLOWSYNC_ACR_VALUES' ) ? AUTHFLOWSYNC_ACR_VALUES : '',
 
 				// Non-standard settings.
 				'no_sslverify'           => 0,
@@ -451,19 +451,19 @@ class Hitobito_Oidc {
 				'state_time_limit'       => 180,
 
 				// Plugin settings.
-				'enforce_privacy'          => defined( 'HITOBITO_AUTH_ENFORCE_PRIVACY' ) ? intval( HITOBITO_AUTH_ENFORCE_PRIVACY ) : 0,
+				'enforce_privacy'          => defined( 'AUTHFLOWSYNC_ENFORCE_PRIVACY' ) ? intval( AUTHFLOWSYNC_ENFORCE_PRIVACY ) : 0,
 				'alternate_redirect_uri'   => 0,
 				'token_refresh_enable'     => 1,
-				'link_existing_users'      => defined( 'HITOBITO_AUTH_LINK_EXISTING_USERS' ) ? intval( HITOBITO_AUTH_LINK_EXISTING_USERS ) : 0,
-				'create_if_does_not_exist' => defined( 'HITOBITO_AUTH_CREATE_IF_DOES_NOT_EXIST' ) ? intval( HITOBITO_AUTH_CREATE_IF_DOES_NOT_EXIST ) : 1,
-				'redirect_user_back'       => defined( 'HITOBITO_AUTH_REDIRECT_USER_BACK' ) ? intval( HITOBITO_AUTH_REDIRECT_USER_BACK ) : 0,
-				'redirect_on_logout'       => defined( 'HITOBITO_AUTH_REDIRECT_ON_LOGOUT' ) ? intval( HITOBITO_AUTH_REDIRECT_ON_LOGOUT ) : 1,
-				'enable_logging'           => defined( 'HITOBITO_AUTH_ENABLE_LOGGING' ) ? intval( HITOBITO_AUTH_ENABLE_LOGGING ) : 0,
-				'log_limit'                => defined( 'HITOBITO_AUTH_LOG_LIMIT' ) ? intval( HITOBITO_AUTH_LOG_LIMIT ) : 1000,
+				'link_existing_users'      => defined( 'AUTHFLOWSYNC_LINK_EXISTING_USERS' ) ? intval( AUTHFLOWSYNC_LINK_EXISTING_USERS ) : 0,
+				'create_if_does_not_exist' => defined( 'AUTHFLOWSYNC_CREATE_IF_DOES_NOT_EXIST' ) ? intval( AUTHFLOWSYNC_CREATE_IF_DOES_NOT_EXIST ) : 1,
+				'redirect_user_back'       => defined( 'AUTHFLOWSYNC_REDIRECT_USER_BACK' ) ? intval( AUTHFLOWSYNC_REDIRECT_USER_BACK ) : 0,
+				'redirect_on_logout'       => defined( 'AUTHFLOWSYNC_REDIRECT_ON_LOGOUT' ) ? intval( AUTHFLOWSYNC_REDIRECT_ON_LOGOUT ) : 1,
+				'enable_logging'           => defined( 'AUTHFLOWSYNC_ENABLE_LOGGING' ) ? intval( AUTHFLOWSYNC_ENABLE_LOGGING ) : 0,
+				'log_limit'                => defined( 'AUTHFLOWSYNC_LOG_LIMIT' ) ? intval( AUTHFLOWSYNC_LOG_LIMIT ) : 1000,
 			)
 		);
 
-		$logger = new Hitobito_Oidc_Option_Logger( 'error', $settings->enable_logging, $settings->log_limit );
+		$logger = new AuthFlowSync_Oidc_Option_Logger( 'error', $settings->enable_logging, $settings->log_limit );
 
 		$plugin = new self( $settings, $logger );
 
@@ -479,7 +479,7 @@ class Hitobito_Oidc {
 	/**
 	 * Create (if needed) and return a singleton of self.
 	 *
-	 * @return Hitobito_Oidc
+	 * @return AuthFlowSync_Oidc
 	 */
 	public static function instance() {
 		if ( null === self::$_instance ) {
@@ -493,9 +493,9 @@ class Hitobito_Oidc {
 // On upgrade, replace everything above with the new upstream and restore
 // these. Deferred to plugins_loaded so core functions are available.
 require_once __DIR__ . '/includes/hitobito-plugin.php';
-add_action( 'plugins_loaded', array( 'Hitobito_Plugin', 'instance' ) );
-register_activation_hook( __FILE__, array( 'Hitobito_Plugin', 'activation' ) );
-register_deactivation_hook( __FILE__, array( 'Hitobito_Plugin', 'deactivation' ) );
+add_action( 'plugins_loaded', array( 'AuthFlowSync_Plugin', 'instance' ) );
+register_activation_hook( __FILE__, array( 'AuthFlowSync_Plugin', 'activation' ) );
+register_deactivation_hook( __FILE__, array( 'AuthFlowSync_Plugin', 'deactivation' ) );
 // ────────────────────────────────────────────────────────────────────────────
 
 // Provide publicly accessible plugin helper functions.
