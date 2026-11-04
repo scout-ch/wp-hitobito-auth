@@ -117,6 +117,7 @@ contacted when this feature is used.
 * **Redirect URI changed** to `…/admin-ajax.php?action=authflowsync-authorize` (or `/authflowsync-authorize`). Register the new URL in your Hitobito OAuth application.
 * "Requires at least" now names the major WordPress version (6.8).
 * Every PHP file now refuses direct access.
+* Shortcode output (`[authflowsync_auth_url]`, `[authflowsync_login_button]`) is escaped with `esc_url()`.
 
 = 0.2.3 =
 * Text domain changed to `hitobito-auth` and heredoc removed so the plugin passes the WordPress.org upload check.

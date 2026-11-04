@@ -180,7 +180,7 @@ class AuthFlowSync_Oidc_Login_Form {
 				'acr_values' => $atts['acr_values'],
 			)
 		);
-		$href = esc_url_raw( $href );
+		$href = esc_url( $href );
 
 		// No heredoc: the WordPress.org plugin check rejects it (see UPGRADING.md).
 		$login_button = sprintf(

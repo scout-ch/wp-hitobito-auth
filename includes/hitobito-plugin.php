@@ -150,7 +150,8 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 		// error reasons on the public login screen.
 		AuthFlowSync_Login_Form::register( $this->settings, $this->client_wrapper, $this->client );
 
-		add_shortcode( 'authflowsync_auth_url', array( $this->client_wrapper, 'get_authentication_url' ) );
+		// ← fork: escaped for HTML output (WordPress.org review); the method stays raw for wp_redirect().
+		add_shortcode( 'authflowsync_auth_url', function ( $atts ) { return esc_url( $this->client_wrapper->get_authentication_url( $atts ) ); } );
 
 		add_action( 'authflowsync-cron-daily', array( $this, 'cron_states_garbage_collection' ) );
 

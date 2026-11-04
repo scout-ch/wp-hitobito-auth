@@ -71,3 +71,9 @@ includes/openid-connect-generic-login-form.php	@copyright 2015-2020 daggerhart	@
 includes/openid-connect-generic-option-logger.php	@copyright 2015-2023 daggerhart	@copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
 includes/openid-connect-generic-option-settings.php	@copyright 2015-2023 daggerhart	@copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
 includes/openid-connect-generic-settings-page.php	@copyright 2015-2023 daggerhart	@copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
+
+# WordPress.org review: shortcode output must be escaped for HTML, i.e.
+# esc_url() rather than esc_url_raw(). get_authentication_url() itself must
+# stay raw: wp_redirect() uses it too, and esc_url() would turn & into &#038;.
+openid-connect-generic.php	add_shortcode( 'openid_connect_generic_auth_url', array( $this->client_wrapper, 'get_authentication_url' ) );	add_shortcode( 'authflowsync_auth_url', function ( $atts ) { return esc_url( $this->client_wrapper->get_authentication_url( $atts ) ); } );
+includes/openid-connect-generic-login-form.php	$href = esc_url_raw( $href );	$href = esc_url( $href );

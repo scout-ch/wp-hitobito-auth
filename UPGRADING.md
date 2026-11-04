@@ -124,6 +124,10 @@ scan reject some things upstream does. These rules affect merges:
   `sprintf()`. A multi-line construct can't be a `fork-invariants.tsv` row, so
   `doctor` greps for it instead and `patch` does **not** fix it — if a merge
   brings one back, rewrite it by hand as `sprintf()` or plain strings.
+- **Shortcode output is escaped with `esc_url()`**, not `esc_url_raw()`
+  (`[authflowsync_auth_url]`, and the login button's `href`). Both are
+  `fork-invariants.tsv` rows. `get_authentication_url()` itself stays raw:
+  `wp_redirect()` uses it too, and `esc_url()` would turn `&` into `&#038;`.
 - **Every shipped PHP file refuses direct access** (`defined( 'ABSPATH' ) ||
   exit;`). Upstream's files have no guard, and an inserted line can't be a
   `fork-invariants.tsv` row, so `patch` inserts it after the file's first
@@ -135,6 +139,10 @@ Before uploading a release, run the [Plugin Check](https://wordpress.org/plugins
 plugin (`wp plugin check authflowsync-hitobito`). It covers rules `doctor` doesn't.
 
 ## Fork invariants
+
+Rows quote upstream's raw text. `doctor` and `patch` also match the renamed
+form of that text (`fork-renames.tsv` applied), because once `patch` has run,
+an upstream line sits in the file renamed and a raw match would miss it.
 
 `tools/upstream/fork-invariants.tsv` lists the upstream members widened from
 `private` to `protected`, and two factory calls changed from `self` to

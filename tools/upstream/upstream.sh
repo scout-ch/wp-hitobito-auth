@@ -427,6 +427,30 @@ read_renames() {
 	grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$RENAMES_FILE" | tr -d '\r'
 }
 
+# Print $1 with every fork-renames.tsv row applied, the way `patch` would
+# rename it. Invariant rows quote upstream's raw text, but once `patch` has
+# run, upstream's line sits in the file renamed, and a raw-text match would
+# miss it. doctor/patch use this to match a row in either form.
+rename_text() {
+	RULES="$(read_renames)" TEXT="$1" perl -e '
+		my $t = $ENV{TEXT};
+		for my $line (grep { length } split /\n/, $ENV{RULES}) {
+			my ($f, $r) = split /\t/, $line, 2;
+			$t =~ s/\Q$f\E/$r/g;
+		}
+		print $t;
+	'
+}
+
+# The renamed form of an invariant row's upstream text, or nothing if that
+# adds no second pattern: renaming changed nothing, or renaming alone already
+# produces the fork text.
+renamed_find() {
+	local find="$1" repl="$2" renamed
+	renamed="$(rename_text "$find")"
+	[ "$renamed" = "$find" ] || [ "$renamed" = "$repl" ] || printf '%s' "$renamed"
+}
+
 # Every upstream-derived file the renames apply to. Globs rather than a fixed
 # list, so a file a future upstream release adds (or one `merge` restores
 # after this fork deleted it) is covered without editing this script.
@@ -739,16 +763,23 @@ cmd_doctor() {
 			violations=$((violations + 1))
 			continue
 		fi
+		local hit="" alt
+		alt="$(renamed_find "$find" "$repl")"
 		if grep -qF -- "$find" "${REPO_ROOT}/${path}"; then
+			hit="$find"
+		elif [ -n "$alt" ] && grep -qF -- "$alt" "${REPO_ROOT}/${path}"; then
+			hit="$alt"
+		fi
+		if [ -n "$hit" ]; then
 			if [ "$violations" -eq 0 ]; then
 				echo
 				echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
 				echo
 			fi
 			printf '  %s\n' "${C_BOLD}${path}${C_RESET}"
-			printf '    found upstream: %s\n' "${C_RED}${find}${C_RESET}"
+			printf '    found upstream: %s\n' "${C_RED}${hit}${C_RESET}"
 			printf '    expected fork:  %s\n' "${C_GREEN}${repl}${C_RESET}"
-			grep -nF -- "$find" "${REPO_ROOT}/${path}" | sed 's/^/    line /'
+			grep -nF -- "$hit" "${REPO_ROOT}/${path}" | sed 's/^/    line /'
 			echo
 			violations=$((violations + 1))
 		fi
@@ -900,12 +931,17 @@ cmd_patch() {
 	while IFS=$'\t' read -r path find repl; do
 		[ -n "${path:-}" ] || continue
 		[ -f "${REPO_ROOT}/${path}" ] || { warn "skipping missing ${path}"; continue; }
-		if grep -qF -- "$find" "${REPO_ROOT}/${path}"; then
-			FIND="$find" REPL="$repl" perl -pi -e 's/\Q$ENV{FIND}\E/$ENV{REPL}/g' "${REPO_ROOT}/${path}"
-			info "${path}: ${C_YELLOW}${find}${C_RESET} -> ${C_GREEN}${repl}${C_RESET}"
-			PATCHED_FILES+=("$path")
-			applied=$((applied + 1))
-		fi
+		local pattern alt
+		alt="$(renamed_find "$find" "$repl")"
+		for pattern in "$find" "$alt"; do
+			[ -n "$pattern" ] || continue
+			if grep -qF -- "$pattern" "${REPO_ROOT}/${path}"; then
+				FIND="$pattern" REPL="$repl" perl -pi -e 's/\Q$ENV{FIND}\E/$ENV{REPL}/g' "${REPO_ROOT}/${path}"
+				info "${path}: ${C_YELLOW}${pattern}${C_RESET} -> ${C_GREEN}${repl}${C_RESET}"
+				PATCHED_FILES+=("$path")
+				applied=$((applied + 1))
+			fi
+		done
 	done <<< "$(read_invariants)"
 
 	if [ "$applied" -eq 0 ]; then
