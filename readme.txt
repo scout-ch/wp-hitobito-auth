@@ -4,7 +4,7 @@ Tags: hitobito, sso, openidconnect, login, roles
 Requires at least: 6.8
 Tested up to: 7.1
 Stable tag: 0.2.3
-Requires PHP: 7.4
+Requires PHP: 8.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -119,6 +119,7 @@ contacted when this feature is used.
 * Every PHP file now refuses direct access.
 * Admin scripts and styles are enqueued instead of printed inline.
 * Admin notices only appear on the Plugins screen and the plugin's own settings page.
+* Bundled firebase/php-jwt updated to 7.2.1. **Requires PHP 8.0** (the bundled libraries already needed it).
 * Shortcode output (`[authflowsync_auth_url]`, `[authflowsync_login_button]`) is escaped with `esc_url()`.
 
 = 0.2.3 =

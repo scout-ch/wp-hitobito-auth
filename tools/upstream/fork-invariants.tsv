@@ -81,3 +81,9 @@ includes/openid-connect-generic-login-form.php	$href = esc_url_raw( $href );	$hr
 # WordPress.org review: no global PHP setting changes. Xdebug output depth is
 # a developer preference, not something the log table needs.
 includes/openid-connect-generic-option-logger.php	ini_set( 'xdebug.var_display_max_depth', '-1' );	// ← fork: no ini_set() here (WordPress.org review: PHP settings must not be changed globally).
+
+# WordPress.org review: bundled libraries must be current. php-jwt 7.x needs
+# PHP 8.0 (the bundled vendor/ already required 8.0 via platform_check.php).
+# After `patch` rewrites these, refresh vendor/ - see UPGRADING.md.
+composer.json	"firebase/php-jwt": "^6.10"	"firebase/php-jwt": "^7.2"
+composer.json	"php": ">=7.4",	"php": ">=8.0",

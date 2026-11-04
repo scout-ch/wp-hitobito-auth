@@ -134,6 +134,11 @@ scan reject some things upstream does. These rules affect merges:
   `wp_print_inline_script_tag()`. A multi-line edit, so `doctor` greps for the
   tags and `patch` does **not** fix it. The scan is textual: don't write the
   tags out in comments either.
+- **Bundled libraries must be current.** `firebase/php-jwt` is `^7.2`, which
+  needs PHP 8.0 (`Requires PHP: 8.0`). Upstream pins `^6.10` and `>=7.4`; both
+  are `fork-invariants.tsv` rows on `composer.json`. When `patch` rewrites them,
+  refresh `vendor/` (see below). php-jwt 7 rejects RSA keys under 2048 bits;
+  the Hitobito instances (MiData, jubla.db, production and test) use 2048.
 - **No `ini_set()`** in shipped code: PHP settings may not be changed
   globally. Upstream's `xdebug.var_display_max_depth` call in the log table is
   a `fork-invariants.tsv` row.
