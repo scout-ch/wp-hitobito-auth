@@ -30,6 +30,8 @@
  * License URI:       http://www.gnu.org/licenses/gpl-2.0.txt
  */
 
+defined( 'ABSPATH' ) || exit;
+
 /*
 Notes
   Spec Doc - http://openid.net/specs/openid-connect-basic-1_0-32.html

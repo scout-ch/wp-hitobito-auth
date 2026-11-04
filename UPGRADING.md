@@ -79,8 +79,8 @@ git add -A && git commit          # or: git merge --abort
 
 | command | what it does |
 | --- | --- |
-| `doctor` | Text check: fails if upstream's version of an invariant, an upstream name, or upstream's text domain is back, if a `fork-renames.tsv` row would make `patch` rewrite its own output, if shipped PHP uses heredoc syntax, or if `phpcs.xml.dist`'s text domain differs from the plugin header. Runs in CI and in `merge`. |
-| `patch` | Re-applies invariants, then renames, re-prunes tooling, rewrites upstream's text domain to the one from the plugin header. Idempotent. |
+| `doctor` | Text check: fails if upstream's version of an invariant, an upstream name, or upstream's text domain is back, if a `fork-renames.tsv` row would make `patch` rewrite its own output, if shipped PHP uses heredoc syntax, if an upstream PHP file lacks the `ABSPATH` guard, or if `phpcs.xml.dist`'s text domain differs from the plugin header. Runs in CI and in `merge`. |
+| `patch` | Re-applies invariants, then renames, re-prunes tooling, rewrites upstream's text domain to the one from the plugin header, inserts missing `ABSPATH` guards. Idempotent. |
 | `learn` | Re-derives `fork-invariants.tsv` from the current delta (after refactors). |
 | `verify` | Loads the PHP with WordPress stubbed (local `php`, else a throwaway Docker container; no DB, no dev deps). |
 
@@ -107,8 +107,10 @@ declaration was fine, the call in `AuthFlowSync_Plugin::init()` was not. Only
 
 ## WordPress.org plugin check
 
-The plugin is published on WordPress.org as **`authflowsync-hitobito`**, and its
-automated scan rejects some things upstream does. Two rules affect merges:
+The plugin is published on WordPress.org as **`authflowsync-hitobito`** ("AuthFlow
+Sync for Hitobito"; the first submission as `hitobito-auth` was refused because a
+third-party project name may not lead the plugin name). The review and its automated
+scan reject some things upstream does. These rules affect merges:
 
 - **Text domain must be the slug, `authflowsync-hitobito`.** It is set in the
   `Text Domain:` header of `openid-connect-generic.php`, and `patch` rewrites
@@ -122,6 +124,12 @@ automated scan rejects some things upstream does. Two rules affect merges:
   `sprintf()`. A multi-line construct can't be a `fork-invariants.tsv` row, so
   `doctor` greps for it instead and `patch` does **not** fix it — if a merge
   brings one back, rewrite it by hand as `sprintf()` or plain strings.
+- **Every shipped PHP file refuses direct access** (`defined( 'ABSPATH' ) ||
+  exit;`). Upstream's files have no guard, and an inserted line can't be a
+  `fork-invariants.tsv` row, so `patch` inserts it after the file's first
+  docblock in `openid-connect-generic.php`, `includes/openid-connect-generic-*.php`
+  and `includes/functions.php` (new upstream files included), and `doctor`
+  fails if one is missing. The Hitobito layer's own files carry it by hand.
 
 Before uploading a release, run the [Plugin Check](https://wordpress.org/plugins/plugin-check/)
 plugin (`wp plugin check authflowsync-hitobito`). It covers rules `doctor` doesn't.

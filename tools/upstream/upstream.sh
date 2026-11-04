@@ -606,6 +606,49 @@ prune_unwanted_tooling() {
 	[ "$pruned" -eq 0 ] || info "pruned ${pruned} unwanted upstream file(s)"
 }
 
+# WordPress.org requires every PHP file that runs code to refuse direct
+# access ("Allowing direct file access to plugin files"). Upstream's files
+# don't, and a guard is an inserted line rather than a substitution, so it
+# can't be a fork-invariants.tsv row. `patch` inserts it, `doctor` checks it.
+ABSPATH_GUARD="defined( 'ABSPATH' ) || exit;"
+
+# Shipped upstream-derived PHP. Globs, so a file a future release adds is
+# covered too. Tests are export-ignored and never shipped.
+abspath_scope_files() {
+	git -C "$REPO_ROOT" ls-files -- \
+		'openid-connect-generic.php' \
+		'includes/openid-connect-generic-*.php' \
+		'includes/functions.php'
+}
+
+# Print each scope file without any ABSPATH check. Any spelling counts
+# (functions.php uses the multi-line `if ( ! defined( 'ABSPATH' ) )` form).
+missing_abspath_guards() {
+	local f
+	while IFS= read -r f; do
+		[ -n "${f:-}" ] || continue
+		grep -qE "defined\([[:space:]]*['\"]ABSPATH['\"][[:space:]]*\)" "${REPO_ROOT}/${f}" || printf '%s\n' "$f"
+	done <<< "$(abspath_scope_files)"
+}
+
+# Insert ABSPATH_GUARD after the file's first docblock (the file comment, or
+# the plugin header in openid-connect-generic.php), or right after `<?php` if
+# there is none. Merges rarely touch that spot, so the line stays put; if a
+# merge does drop it, this puts it back.
+add_abspath_guards() {
+	local f added=0
+	while IFS= read -r f; do
+		[ -n "${f:-}" ] || continue
+		GUARD="$ABSPATH_GUARD" perl -0pi -e '
+			s{\A(<\?php[^\n]*\n(?:[ \t]*/\*\*.*?\*/[ \t]*\n)?)}{$1\n$ENV{GUARD}\n}s
+		' "${REPO_ROOT}/${f}"
+		info "${f}: added ${C_GREEN}${ABSPATH_GUARD}${C_RESET}"
+		PATCHED_FILES+=("$f")
+		added=$((added + 1))
+	done <<< "$(missing_abspath_guards)"
+	[ "$added" -eq 0 ] || info "added the ABSPATH guard to ${added} file(s)"
+}
+
 # The fork's own text domain, read from the plugin header itself rather than
 # hardcoded here a second time - if this fork is ever renamed, that one edit
 # is all fix_text_domain() and check_text_domain() need to pick it up.
@@ -780,6 +823,22 @@ cmd_doctor() {
 		violations=$((violations + 1))
 	fi
 
+	# Direct-access guard, see ABSPATH_GUARD.
+	local unguarded
+	unguarded="$(missing_abspath_guards)"
+	checked=$((checked + 1))
+	if [ -n "$unguarded" ]; then
+		if [ "$violations" -eq 0 ]; then
+			echo
+			echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
+			echo
+		fi
+		printf '  %s\n' "${C_BOLD}no ABSPATH guard${C_RESET} (required by the WordPress.org review)"
+		echo "$unguarded" | sed 's/^/    /'
+		echo
+		violations=$((violations + 1))
+	fi
+
 	# phpcs.xml.dist's WordPress.WP.I18n text_domain must equal the plugin
 	# header, or check_text_domain() flags every correct call as a mismatch.
 	local header_domain phpcs_domain
@@ -861,6 +920,7 @@ cmd_patch() {
 	apply_renames
 	prune_unwanted_tooling
 	fix_text_domain
+	add_abspath_guards
 }
 
 # Load a pristine copy of the upstream release we are based on next to this

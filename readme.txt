@@ -116,6 +116,7 @@ contacted when this feature is used.
 * All internal names now use the `authflowsync` prefix: hooks (`authflowsync-…`), options, user meta, `AUTHFLOWSYNC_*` constants, AJAX actions and the shortcodes `[authflowsync_login_button]` and `[authflowsync_auth_url]`. Settings and user links from 0.2.x are not migrated.
 * **Redirect URI changed** to `…/admin-ajax.php?action=authflowsync-authorize` (or `/authflowsync-authorize`). Register the new URL in your Hitobito OAuth application.
 * "Requires at least" now names the major WordPress version (6.8).
+* Every PHP file now refuses direct access.
 
 = 0.2.3 =
 * Text domain changed to `hitobito-auth` and heredoc removed so the plugin passes the WordPress.org upload check.
