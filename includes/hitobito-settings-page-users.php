@@ -267,7 +267,7 @@ trait AuthFlowSync_Settings_Page_Users {
             $choices[ $slug ] = isset( $details['name'] ) ? $details['name'] : $slug;
         }
 
-        return apply_filters( 'hitobito_role_mappings_wp_choices', $choices );
+        return apply_filters( 'authflowsync_role_mappings_wp_choices', $choices );
     }
 
     /**
