@@ -145,10 +145,24 @@ that WordPress account at their next login.
 
 = What happens if multiple role mappings apply? =
 
-The user gets all of the resulting roles. To see those roles in the user profile you can
-use the [Multiple Roles](https://wordpress.org/plugins/multiple-roles/) plugin by
-Christian Neumann. As a side note: if any one of the matching mappings resolves to the
-"None" role, the login is rejected — even when other mappings would have granted a role.
+The user gets all of the resulting roles; the topmost matching mapping sets the primary
+role. If your mappings can give someone more than one role, we recommend also installing
+the [Multiple Roles](https://wordpress.org/plugins/multiple-roles/) plugin by Christian
+Neumann. WordPress itself only handles one role per user in its admin screens:
+
+* The user list and profile page show only one of the roles, so you can't see what the
+  person actually has.
+* Saving the profile page sets the single role selected there and **removes all other
+  roles**. This happens even if you only changed something unrelated, such as the email
+  address.
+
+The removed roles come back at the person's next Hitobito login, because roles are
+re-evaluated every time. Until then they are missing, and that can lock someone out of
+what they need. Multiple Roles shows all roles as checkboxes and keeps them when a profile
+is saved.
+
+If any one of the matching mappings resolves to the "None" role, the login is rejected,
+even when other mappings would have granted a role.
 
 = Does it send data anywhere else? =
 
@@ -178,6 +192,7 @@ contacted when this feature is used. See "External services" for what is sent an
 * Bundled firebase/php-jwt updated to 7.2.1. **Requires PHP 8.0** (the bundled libraries already needed it).
 * readme: new "External services" section (Hitobito instance, GitHub for the Group Explorer) and a note that the plugin is not affiliated with Hitobito.
 * Group Explorer updated to 1.0.3 (now GPL-2.0-or-later).
+* Role mappings: the settings page now says correctly that every matching row grants its role, and recommends the Multiple Roles plugin when users can get several roles.
 * Shortcode output (`[authflowsync_auth_url]`, `[authflowsync_login_button]`) is escaped with `esc_url()`.
 
 = 0.2.3 =

@@ -387,7 +387,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
             // Users tab
             'hitobito_role_mappings' => array(
                 'title'       => __( 'Role mappings', 'authflowsync-hitobito' ),
-                'description' => __( 'Each row is a rule: if a Hitobito user\'s group and role class both match, they get the selected WordPress role. Enter one or more Group IDs (e.g. <code>1558, 1559</code>) and one or more Role classes (e.g. <code>Group::Pfadi::Einheitsleitung, Group::Pfadi::Mitleitung</code>) separated by commas, or use <code>*</code> to match anything. Rules are checked top to bottom, and the first matching row wins – so put more specific rules above general ones.', 'authflowsync-hitobito' ),
+                'description' => __( 'Each row is a rule: if a Hitobito user\'s group and role class both match, they get the selected WordPress role. Enter one or more Group IDs (e.g. <code>1558, 1559</code>) and one or more Role classes (e.g. <code>Group::Pfadi::Einheitsleitung, Group::Pfadi::Mitleitung</code>) separated by commas, or use <code>*</code> to match anything. Every matching row grants its role; the topmost matching row sets the primary role – so put more specific rules above general ones. If users can match several rows, also install the <a href="https://wordpress.org/plugins/multiple-roles/" target="_blank" rel="noopener noreferrer">Multiple Roles</a> plugin: without it, WordPress shows only one role per user and replaces all of them with that one when a profile is saved.', 'authflowsync-hitobito' ),
                 'type'        => 'role_mappings',
                 'section'     => 'user_settings',
             ),
