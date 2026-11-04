@@ -509,7 +509,9 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
         // The form submits bypass_user_ids_submitted=1 always, and
         // bypass_user_ids[] only for checked rows.  We compare against every
         // Hitobito-linked user and set/delete the meta accordingly.
-        if ( ! empty( $input['bypass_user_ids_submitted'] ) ) {
+        // Writes user meta, so check the capability here as well: options.php
+        // already did, but this callback also runs on any update_option() call.
+        if ( ! empty( $input['bypass_user_ids_submitted'] ) && current_user_can( 'manage_options' ) ) {
             $checked_ids = isset( $input['bypass_user_ids'] ) && is_array( $input['bypass_user_ids'] )
                 ? array_map( 'intval', $input['bypass_user_ids'] )
                 : array();
@@ -591,7 +593,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
             wp_send_json_error( __( 'Permission denied.', 'authflowsync-hitobito' ) );
         }
 
-        $user_id     = intval( isset( $_POST['user_id'] )     ? $_POST['user_id']     : 0 );
+        $user_id     = isset( $_POST['user_id'] ) ? absint( wp_unslash( $_POST['user_id'] ) ) : 0;
         $hitobito_id = isset( $_POST['hitobito_id'] ) ? sanitize_text_field( wp_unslash( $_POST['hitobito_id'] ) ) : '';
         $hitobito_id = trim( $hitobito_id );
 
