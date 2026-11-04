@@ -854,6 +854,29 @@ cmd_doctor() {
 		violations=$((violations + 1))
 	fi
 
+	# The WordPress.org review rejects literal <script>/<style> tags in PHP:
+	# scripts and styles must be enqueued (wp_enqueue_*, wp_add_inline_*, or
+	# wp_print_inline_script_tag() where enqueueing is too late). Upstream's
+	# remove_login_form() printed one; like the heredoc, a multi-line construct
+	# is caught here and rewritten by hand. Comments count too - the scan is
+	# textual, so don't write the tags out in comments either.
+	local inline_tags
+	inline_tags="$(git -C "$REPO_ROOT" grep -n -E -- '<(script|style)\b' -- \
+		'openid-connect-generic.php' 'includes/*.php' 2>/dev/null || true)"
+	checked=$((checked + 1))
+	if [ -n "$inline_tags" ]; then
+		if [ "$violations" -eq 0 ]; then
+			echo
+			echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
+			echo
+		fi
+		printf '  %s\n' "${C_BOLD}inline script/style tag${C_RESET} (rejected by the WordPress.org review)"
+		echo "$inline_tags" | sed 's/^/    /'
+		echo "    ${C_YELLOW}patch will NOT fix this - enqueue it, or use wp_print_inline_script_tag()${C_RESET}"
+		echo
+		violations=$((violations + 1))
+	fi
+
 	# Direct-access guard, see ABSPATH_GUARD.
 	local unguarded
 	unguarded="$(missing_abspath_guards)"

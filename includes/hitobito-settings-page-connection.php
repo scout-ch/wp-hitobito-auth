@@ -138,6 +138,9 @@ trait AuthFlowSync_Settings_Page_Connection {
             <select id="<?php print esc_attr( $select_id ); ?>"
                     name="<?php print esc_attr( $field['name'] ); ?>"
                     class="hitobito-endpoint-select"
+                    data-custom-input="<?php print esc_attr( $custom_input_id ); ?>"
+                    data-custom-value="<?php print esc_attr( $custom_value ); ?>"
+                    data-base-map="<?php print esc_attr( (string) wp_json_encode( $this->get_endpoint_url_base_map() ) ); ?>"
                     <?php echo $disabled ? ' disabled' : ''; ?>>
                 <?php foreach ( $display_options as $value => $text ) : ?>
                     <option value="<?php print esc_attr( $value ); ?>" <?php selected( $value, $select_value ); ?>><?php print esc_html( $text ); ?></option>
@@ -168,38 +171,6 @@ trait AuthFlowSync_Settings_Page_Connection {
             }
         }
         ?>
-        <script>
-        (function(){
-            var selectEl    = document.getElementById('<?php print esc_js( $select_id ); ?>');
-            var inputEl     = document.getElementById('<?php print esc_js( $custom_input_id ); ?>');
-            var customValue = '<?php print esc_js( $custom_value ); ?>';
-            var baseMap     = <?php print wp_json_encode( $this->get_endpoint_url_base_map() ); ?>;
-            var suffixMap   = <?php print wp_json_encode( $suffix_map ); ?>;
-            var hiddenIds   = {};
-            
-            // Expose baseMap to window so AuthFlowSyncAutoConfig can access it
-            window.authflowsyncEndpointBaseMap = baseMap;
-            
-            <?php foreach ( $suffix_map as $target_key => $suffix ) : ?>
-            hiddenIds['<?php print esc_js( $target_key ); ?>'] = 'hitobito-hidden-<?php print esc_js( $target_key ); ?>';
-            <?php endforeach; ?>
-
-            function toggleCustomInput() {
-                if ( inputEl ) {
-                    inputEl.style.display = ( selectEl && selectEl.value === customValue ) ? '' : 'none';
-                }
-            }
-            function addScheme( v ) {
-                if ( ! v ) { return ''; }
-                return /^https?:\/\//i.test( v ) ? v : 'https://' + v;
-            }
-            // ← Old hidden field updating logic removed - endpoints are now auto-discovered via button
-            // The baseMap and suffixMap variables are still made available to window for AuthFlowSyncAutoConfig.js
-            if ( selectEl ) { selectEl.addEventListener( 'change', toggleCustomInput ); }
-            if ( inputEl )  { inputEl.addEventListener( 'input', toggleCustomInput ); }
-            toggleCustomInput();
-        })();
-        </script>
         <?php
         $this->do_field_description( $field );
     }

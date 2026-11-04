@@ -200,14 +200,13 @@ class AuthFlowSync_Oidc_Login_Form {
 	 * @return void
 	 */
 	public function remove_login_form() {
-		?>
-		<script type="text/javascript">
-			(function() {
+		// ← fork: core API instead of a literal script tag (WordPress.org review).
+		wp_print_inline_script_tag(
+			'(function() {
 				var loginForm = document.getElementById("user_login").form;
 				var parent = loginForm.parentNode;
 				parent.removeChild(loginForm);
-			})();
-		</script>
-		<?php
+			})();'
+		);
 	}
 }

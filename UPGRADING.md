@@ -79,7 +79,7 @@ git add -A && git commit          # or: git merge --abort
 
 | command | what it does |
 | --- | --- |
-| `doctor` | Text check: fails if upstream's version of an invariant, an upstream name, or upstream's text domain is back, if a `fork-renames.tsv` row would make `patch` rewrite its own output, if shipped PHP uses heredoc syntax, if an upstream PHP file lacks the `ABSPATH` guard, or if `phpcs.xml.dist`'s text domain differs from the plugin header. Runs in CI and in `merge`. |
+| `doctor` | Text check: fails if upstream's version of an invariant, an upstream name, or upstream's text domain is back, if a `fork-renames.tsv` row would make `patch` rewrite its own output, if shipped PHP uses heredoc syntax or literal script/style tags, if an upstream PHP file lacks the `ABSPATH` guard, or if `phpcs.xml.dist`'s text domain differs from the plugin header. Runs in CI and in `merge`. |
 | `patch` | Re-applies invariants, then renames, re-prunes tooling, rewrites upstream's text domain to the one from the plugin header, inserts missing `ABSPATH` guards. Idempotent. |
 | `learn` | Re-derives `fork-invariants.tsv` from the current delta (after refactors). |
 | `verify` | Loads the PHP with WordPress stubbed (local `php`, else a throwaway Docker container; no DB, no dev deps). |
@@ -128,6 +128,12 @@ scan reject some things upstream does. These rules affect merges:
   (`[authflowsync_auth_url]`, and the login button's `href`). Both are
   `fork-invariants.tsv` rows. `get_authentication_url()` itself stays raw:
   `wp_redirect()` uses it too, and `esc_url()` would turn `&` into `&#038;`.
+- **No literal script or style tags in PHP**: scripts and styles are
+  enqueued. Upstream's `remove_login_form()` printed one on `login_footer`
+  (priority 99, after footer scripts are printed), so it now calls
+  `wp_print_inline_script_tag()`. A multi-line edit, so `doctor` greps for the
+  tags and `patch` does **not** fix it. The scan is textual: don't write the
+  tags out in comments either.
 - **No `ini_set()`** in shipped code: PHP settings may not be changed
   globally. Upstream's `xdebug.var_display_max_depth` call in the log table is
   a `fork-invariants.tsv` row.

@@ -189,35 +189,47 @@ class AuthFlowSync_Connection_Test {
 	 * @return void
 	 */
 	private static function render_result( $success, $message ) {
-		$color = $success ? '#00a32a' : '#d63638';
 		$label = $success ? __( 'Success', 'authflowsync-hitobito' ) : __( 'Failed', 'authflowsync-hitobito' );
+
+		// A standalone page, not wp-admin: register the assets and print them
+		// here (no inline style or script tags, per the WordPress.org review).
+		wp_register_style(
+			'authflowsync-connection-test',
+			plugins_url( 'css/hitobito-connection-test.css', dirname( __FILE__ ) ),
+			array(),
+			AuthFlowSync_Oidc::VERSION
+		);
+		wp_register_script(
+			'authflowsync-connection-test',
+			plugins_url( 'includes/js/hitobito-connection-test.js', dirname( __FILE__ ) ),
+			array(),
+			AuthFlowSync_Oidc::VERSION,
+			false
+		);
+		wp_add_inline_script(
+			'authflowsync-connection-test',
+			'window.authflowsyncConnectionTestResult = ' . wp_json_encode(
+				array(
+					'success' => (bool) $success,
+					'message' => (string) $message,
+				)
+			) . ';',
+			'before'
+		);
 		?>
 		<!DOCTYPE html>
 		<html>
 		<head>
 		<meta charset="utf-8">
 		<title><?php echo esc_html( $label ); ?></title>
-		<style>
-			body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 20px; color: #1d2327; background: #f0f0f1; }
-			.result { border-left: 4px solid <?php echo esc_attr( $color ); ?>; background: #fff; padding: 12px 16px; border-radius: 2px; }
-			.result strong { color: <?php echo esc_attr( $color ); ?>; }
-		</style>
+		<?php wp_print_styles( 'authflowsync-connection-test' ); ?>
 		</head>
 		<body>
-			<div class="result">
+			<div class="result<?php echo $success ? ' is-success' : ''; ?>">
 				<strong><?php echo esc_html( $label ); ?>:</strong>
 				<span><?php echo esc_html( $message ); ?></span>
 			</div>
-			<script>
-				if ( window.opener ) {
-					try {
-						window.opener.postMessage(
-							{ authflowsyncConnectionTest: true, success: <?php echo $success ? 'true' : 'false'; ?>, message: <?php echo wp_json_encode( $message ); ?> },
-							window.location.origin
-						);
-					} catch ( e ) {}
-				}
-			</script>
+			<?php wp_print_scripts( 'authflowsync-connection-test' ); ?>
 		</body>
 		</html>
 		<?php

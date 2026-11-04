@@ -179,11 +179,43 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
             );
         }
 
+        // Page behaviour that used to be inline script blocks (tabs, Test
+        // Connection, role mapping rows and warnings, Group Explorer, user
+        // tables). Enqueued instead, as the WordPress.org review requires.
+        $ui_files = array(
+            'authflowsync-settings-ui'    => 'includes/js/hitobito-settings-ui.js',
+            'authflowsync-settings-users' => 'includes/js/hitobito-settings-users.js',
+        );
+        foreach ( $ui_files as $handle => $rel ) {
+            wp_enqueue_script(
+                $handle,
+                plugins_url( $rel, dirname( __FILE__ ) ),
+                array(),
+                filemtime( dirname( __DIR__ ) . '/' . $rel ),
+                true
+            );
+        }
+        wp_localize_script(
+            'authflowsync-settings-ui',
+            'authflowsyncSettingsUi',
+            array(
+                'i18n' => array(
+                    'testing'              => __( 'Testing…', 'authflowsync-hitobito' ),
+                    'popupBlocked'         => __( 'Could not open the test window — check your popup blocker.', 'authflowsync-hitobito' ),
+                    'explorerOpen'         => __( 'Explore Groups', 'authflowsync-hitobito' ),
+                    'explorerClose'        => __( 'Hide Group Explorer', 'authflowsync-hitobito' ),
+                    'explorerNoIssuer'     => __( 'Set an Issuer URL on the Connection tab first — the Group Explorer needs it to know which Hitobito wagon to load.', 'authflowsync-hitobito' ),
+                    'explorerNotAvailable' => __( 'The Group Explorer app is not available in this install.', 'authflowsync-hitobito' ),
+                ),
+            )
+        );
+
         if ( file_exists( $js_file ) ) {
             wp_enqueue_script(
                 'authflowsync-settings-page',
                 plugins_url( 'includes/js/hitobito-settings-page.js', dirname( __FILE__ ) ),
-                array(),
+                // Uses window.authflowsyncActivateTab from the tabs code.
+                array( 'authflowsync-settings-ui' ),
                 filemtime( $js_file ),
                 true
             );
@@ -631,13 +663,6 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
         );
         ?>
         <div class="wrap">
-            <style>
-                #hitobito-settings-form .form-table th { padding-left: 16px; padding-right: 16px; }
-                #hitobito-settings-form .form-table td { padding-right: 16px; }
-                .hitobito-tab-panel > h2                    { padding-left: 16px; }
-                .hitobito-tab-panel .hitobito-format-group  { padding-left: 16px; }
-                #hitobito-settings-footer                   { padding-left: 16px; padding-right: 16px; }
-            </style>
             <h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
 
             <div id="hitobito-warning-banner"
@@ -719,67 +744,6 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
                                     </td>
                                 </tr>
                             </table>
-                            <script>
-                            (function(){
-                                var btn    = document.getElementById('hitobito-test-connection-btn');
-                                var result = document.getElementById('hitobito-test-connection-result');
-                                if ( ! btn || ! result ) { return; }
-
-                                var testingLabel = <?php echo wp_json_encode( __( 'Testing…', 'authflowsync-hitobito' ) ); ?>;
-                                var blockedLabel = <?php echo wp_json_encode( __( 'Could not open the test window — check your popup blocker.', 'authflowsync-hitobito' ) ); ?>;
-
-                                var popup = null;
-                                var pollTimer = null;
-
-                                function setResult( color, message ) {
-                                    result.textContent = message;
-                                    result.style.color = color;
-                                }
-
-                                function stopPolling() {
-                                    if ( pollTimer ) {
-                                        clearInterval( pollTimer );
-                                        pollTimer = null;
-                                    }
-                                }
-
-                                window.addEventListener( 'message', function( event ) {
-                                    if ( event.origin !== window.location.origin || ! event.data || ! event.data.authflowsyncConnectionTest ) {
-                                        return;
-                                    }
-                                    setResult( event.data.success ? '#00a32a' : '#d63638', event.data.message );
-                                    stopPolling();
-                                    if ( popup && ! popup.closed ) {
-                                        popup.close();
-                                    }
-                                    btn.disabled = false;
-                                } );
-
-                                btn.addEventListener( 'click', function(){
-                                    var nonce = btn.getAttribute( 'data-nonce' );
-                                    var url = ( window.ajaxurl || 'admin-ajax.php' ) + '?action=authflowsync_test_connection&nonce=' + encodeURIComponent( nonce );
-
-                                    btn.disabled = true;
-                                    setResult( '#646970', testingLabel );
-
-                                    popup = window.open( url, 'hitobito_connection_test', 'width=500,height=650' );
-
-                                    if ( ! popup ) {
-                                        setResult( '#d63638', blockedLabel );
-                                        btn.disabled = false;
-                                        return;
-                                    }
-
-                                    stopPolling();
-                                    pollTimer = setInterval( function(){
-                                        if ( popup.closed ) {
-                                            stopPolling();
-                                            btn.disabled = false;
-                                        }
-                                    }, 500 );
-                                } );
-                            })();
-                            </script>
                         <?php endif; ?>
 
                         <?php if ( isset( $section_map[ $id ] ) && null !== $section_map[ $id ] ) : ?>
@@ -815,231 +779,6 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
             </form>
         </div>
 
-        <script>
-        (function () {
-            var panels      = document.querySelectorAll( '.hitobito-tab-panel' );
-            var links       = document.querySelectorAll( '.hitobito-tab-link' );
-            var STORAGE_KEY = 'hitobito_active_tab';
-
-            function activate( tabId ) {
-                panels.forEach( function ( p ) { p.style.display = 'none'; } );
-                links.forEach(  function ( l ) { l.classList.remove( 'nav-tab-active' ); } );
-
-                var panel = document.getElementById( 'hitobito-tab-' + tabId );
-                if ( panel ) { panel.style.display = ''; }
-
-                links.forEach( function ( l ) {
-                    if ( l.getAttribute( 'data-tab' ) === tabId ) { l.classList.add( 'nav-tab-active' ); }
-                } );
-
-
-                try { sessionStorage.setItem( STORAGE_KEY, tabId ); } catch ( e ) {}
-            }
-
-            // Exposed so hitobito-settings-page.js can switch away from a tab
-            // that Simple Mode just hid (e.g. Logging) without duplicating
-            // this activation logic.
-            window.authflowsyncActivateTab = activate;
-
-            links.forEach( function ( link ) {
-                link.addEventListener( 'click', function ( e ) {
-                    e.preventDefault();
-                    activate( link.getAttribute( 'data-tab' ) );
-                } );
-            } );
-
-            var saved = '';
-            try { saved = sessionStorage.getItem( STORAGE_KEY ) || ''; } catch ( e ) {}
-            activate( saved || ( links.length ? links[0].getAttribute( 'data-tab' ) : '' ) );
-        } )();
-        </script>
-        <script>
-        (function () {
-            /* ── Role mapping field warnings ─────────────────────────────────── */
-            var banner     = document.getElementById( 'hitobito-warning-banner' );
-            var bannerList = document.getElementById( 'hitobito-warning-list' );
-            var closeBtn   = document.getElementById( 'hitobito-warning-close' );
-            var dismissed  = false;
-
-            if ( ! banner || ! bannerList ) { return; }
-
-            if ( closeBtn ) {
-                closeBtn.addEventListener( 'click', function () {
-                    dismissed = true;
-                    banner.style.display = 'none';
-                } );
-            }
-
-            /** Split a comma-separated field value into trimmed, non-empty tokens. */
-            function tokenize( value ) {
-                return value.split( ',' )
-                    .map( function ( t ) { return t.trim(); } )
-                    .filter( function ( t ) { return t !== ''; } );
-            }
-
-            /* ── Per-field classifiers ───────────────────────────────────────── */
-            function classifyGroup( input ) {
-                var hasStar = tokenize( input.value ).some( function ( t ) { return t === '*'; } );
-                input.classList.toggle( 'hitobito-field-danger',  hasStar );
-                input.classList.toggle( 'hitobito-field-warning', false );
-            }
-
-            function classifyRoleClass( input ) {
-                var tokens       = tokenize( input.value );
-                var hasPureStar  = tokens.some( function ( t ) { return t === '*'; } );
-                var hasWildPart  = ! hasPureStar && tokens.some( function ( t ) { return t.indexOf( '*' ) !== -1; } );
-                input.classList.toggle( 'hitobito-field-danger',  hasPureStar );
-                input.classList.toggle( 'hitobito-field-warning', hasWildPart );
-            }
-
-            function classifyWpRole( select ) {
-                // Checks the slug (option value), not the translated display name —
-                // so this is language-independent regardless of WordPress locale.
-                var isAdmin = select.value === 'administrator';
-                select.classList.toggle( 'hitobito-field-danger',  isAdmin );
-                select.classList.toggle( 'hitobito-field-warning', false );
-            }
-
-            /**
-             * Classify all three fields in a mapping row. Uses cells() by DOM
-             * index rather than td:nth-child(), which misbehaves on detached rows.
-             */
-            function classifyRow( row ) {
-                var cells = row.cells; // HTMLCollection of <td> elements in this row
-                if ( ! cells ) { return; }
-
-                // col 0 → Group ID
-                if ( cells[0] ) {
-                    var g = cells[0].querySelector( 'input[type="text"]' );
-                    if ( g ) { classifyGroup( g ); }
-                }
-                // col 1 → Role class
-                if ( cells[1] ) {
-                    var r = cells[1].querySelector( 'input[type="text"]' );
-                    if ( r ) { classifyRoleClass( r ); }
-                }
-                // col 2 → WP role dropdown
-                if ( cells[2] ) {
-                    var s = cells[2].querySelector( 'select' );
-                    if ( s ) { classifyWpRole( s ); }
-                }
-            }
-
-            /* ── Banner content builder ──────────────────────────────────────── */
-            function collectWarnings() {
-                var warnings = [];
-                var mappingBody = document.getElementById( 'hitobito-role-mappings-body' );
-                if ( ! mappingBody ) { return warnings; }
-
-                var rows = mappingBody.rows; // HTMLCollection — live, no querySelectorAll needed
-                for ( var n = 0; n < rows.length; n++ ) {
-                    var row   = rows[ n ];
-                    var cells = row.cells;
-                    var num   = n + 1;
-
-                    if ( cells[0] ) {
-                        var g  = cells[0].querySelector( 'input[type="text"]' );
-                        if ( g ) {
-                            var gt = tokenize( g.value );
-                            if ( gt.some( function ( t ) { return t === '*'; } ) ) {
-                                warnings.push( 'Mapping #' + num + ': Group ID is <strong>*</strong> &mdash; applies to <strong>all Hitobito groups</strong>.' );
-                            }
-                        }
-                    }
-
-                    if ( cells[1] ) {
-                        var r  = cells[1].querySelector( 'input[type="text"]' );
-                        if ( r ) {
-                            var rt = tokenize( r.value );
-                            if ( rt.some( function ( t ) { return t === '*'; } ) ) {
-                                warnings.push( 'Mapping #' + num + ': Role class is <strong>*</strong> &mdash; matches <strong>any Hitobito role</strong>.' );
-                            } else if ( rt.some( function ( t ) { return t.indexOf( '*' ) !== -1; } ) ) {
-                                warnings.push( 'Mapping #' + num + ': Role class contains a wildcard &mdash; matches <strong>multiple role types</strong>.' );
-                            }
-                        }
-                    }
-
-                    if ( cells[2] ) {
-                        var s  = cells[2].querySelector( 'select' );
-                        if ( s && s.value === 'administrator' ) {
-                            warnings.push( 'Mapping #' + num + ': WordPress role is <strong>Administrator</strong> &mdash; grants <strong>full site control</strong> to matching users.' );
-                        }
-                    }
-                }
-                return warnings;
-            }
-
-            function updateBanner() {
-                var warnings = collectWarnings();
-                if ( warnings.length === 0 ) {
-                    banner.style.display = 'none';
-                    bannerList.innerHTML = '';
-                    dismissed = false;
-                    return;
-                }
-                bannerList.innerHTML = warnings
-                    .map( function ( w ) { return '<li>' + w + '</li>'; } )
-                    .join( '' );
-                if ( ! dismissed ) {
-                    banner.style.display = '';
-                }
-            }
-
-            /* ── Attach listeners to the mapping table body ──────────────────── */
-            function initMappingBody( mappingBody ) {
-                // Classify all rows present at load time.
-                var rows = mappingBody.rows;
-                for ( var i = 0; i < rows.length; i++ ) { classifyRow( rows[i] ); }
-                updateBanner();
-
-                // Live updates as the user types or changes a dropdown.
-                mappingBody.addEventListener( 'input', function ( e ) {
-                    var row = e.target.closest ? e.target.closest( 'tr' ) : null;
-                    if ( ! row ) {
-                        // Fallback for very old browsers — walk up manually.
-                        var el = e.target;
-                        while ( el && el.nodeName !== 'TR' ) { el = el.parentNode; }
-                        row = el;
-                    }
-                    if ( row ) { classifyRow( row ); }
-                    dismissed = false;
-                    updateBanner();
-                } );
-                mappingBody.addEventListener( 'change', function ( e ) {
-                    var row = e.target.closest ? e.target.closest( 'tr' ) : null;
-                    if ( ! row ) {
-                        var el = e.target;
-                        while ( el && el.nodeName !== 'TR' ) { el = el.parentNode; }
-                        row = el;
-                    }
-                    if ( row ) { classifyRow( row ); }
-                    dismissed = false;
-                    updateBanner();
-                } );
-
-                // Watch for dynamically added rows (via "Add mapping" button).
-                var observer = new MutationObserver( function ( mutations ) {
-                    mutations.forEach( function ( m ) {
-                        m.addedNodes.forEach( function ( node ) {
-                            if ( node.nodeName === 'TR' ) { classifyRow( node ); }
-                        } );
-                    } );
-                    dismissed = false;
-                    updateBanner();
-                } );
-                observer.observe( mappingBody, { childList: true } );
-            }
-
-            // The Users tab may be hidden on load — run init immediately since
-            // querySelector/classList work on hidden elements, but also re-run
-            // once when the Users tab is first activated (in case the tab
-            // switcher rebuilds the DOM in the future).
-            var mappingBody = document.getElementById( 'hitobito-role-mappings-body' );
-            if ( mappingBody ) {
-                initMappingBody( mappingBody );
-            }
-        } )();
-        </script>
         <?php
     }
 
