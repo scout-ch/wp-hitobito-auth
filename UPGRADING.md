@@ -128,6 +128,9 @@ scan reject some things upstream does. These rules affect merges:
   (`[authflowsync_auth_url]`, and the login button's `href`). Both are
   `fork-invariants.tsv` rows. `get_authentication_url()` itself stays raw:
   `wp_redirect()` uses it too, and `esc_url()` would turn `&` into `&#038;`.
+- **No `ini_set()`** in shipped code: PHP settings may not be changed
+  globally. Upstream's `xdebug.var_display_max_depth` call in the log table is
+  a `fork-invariants.tsv` row.
 - **Every shipped PHP file refuses direct access** (`defined( 'ABSPATH' ) ||
   exit;`). Upstream's files have no guard, and an inserted line can't be a
   `fork-invariants.tsv` row, so `patch` inserts it after the file's first

@@ -77,3 +77,7 @@ includes/openid-connect-generic-settings-page.php	@copyright 2015-2023 daggerhar
 # stay raw: wp_redirect() uses it too, and esc_url() would turn & into &#038;.
 openid-connect-generic.php	add_shortcode( 'openid_connect_generic_auth_url', array( $this->client_wrapper, 'get_authentication_url' ) );	add_shortcode( 'authflowsync_auth_url', function ( $atts ) { return esc_url( $this->client_wrapper->get_authentication_url( $atts ) ); } );
 includes/openid-connect-generic-login-form.php	$href = esc_url_raw( $href );	$href = esc_url( $href );
+
+# WordPress.org review: no global PHP setting changes. Xdebug output depth is
+# a developer preference, not something the log table needs.
+includes/openid-connect-generic-option-logger.php	ini_set( 'xdebug.var_display_max_depth', '-1' );	// ← fork: no ini_set() here (WordPress.org review: PHP settings must not be changed globally).

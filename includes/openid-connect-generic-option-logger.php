@@ -223,7 +223,7 @@ class AuthFlowSync_Oidc_Option_Logger {
 		}
 		$logs = array_reverse( $logs );
 
-		ini_set( 'xdebug.var_display_max_depth', '-1' );
+		// ← fork: no ini_set() here (WordPress.org review: PHP settings must not be changed globally).
 
 		ob_start();
 		?>
