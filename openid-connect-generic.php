@@ -13,22 +13,21 @@
  * @author    Jonathan Daggerhart <jonathan@daggerhartlab.com>
  * @copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
  * @license   http://www.gnu.org/licenses/gpl-2.0.txt GPL-2.0+
- * @link      https://codeberg.org/pfadilaupen/
+ * @link      https://pfadilaupen.ch/code
  *
  * @wordpress-plugin
  * Plugin Name:       Hitobito Auth
- * Plugin URI:        https://codeberg.org/pfadilaupen/wordpress-hitobito-login
+ * Plugin URI:        https://pfadilaupen.ch/code/wordpress-hitobito-login
  * Description:       Connect your Website to Hitobito (e.g. MiData, jubla.db) and use it for Authorization with Role Mapping.
  * Version:           0.2.3
  * Requires at least: 6.8.3
  * Requires PHP:      7.4
  * Author:            Pfadi Laupen
- * Author URI:        https://codeberg.org/pfadilaupen/
+ * Author URI:        https://pfadilaupen.ch/code
  * Text Domain:       hitobito-auth
  * Domain Path:       /languages
  * License:           GPL-2.0+
  * License URI:       http://www.gnu.org/licenses/gpl-2.0.txt
- * GitHub Plugin URI: https://codeberg.org/pfadilaupen/wordpress-hitobito-login
  */
 
 /*
