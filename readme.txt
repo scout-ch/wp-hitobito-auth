@@ -41,6 +41,12 @@ login.
 * **Levelled logging** — off, one structured entry per login, or verbose for debugging
   OAuth traffic.
 
+= Not affiliated with Hitobito =
+
+AuthFlow Sync for Hitobito is an independent plugin by Pfadi Laupen. It is not made,
+endorsed or supported by the Hitobito project, Puzzle ITC, or the organisations that
+run Hitobito instances. "Hitobito" is used only to say which software it connects to.
+
 = Relationship to OpenID Connect Generic =
 
 This plugin is a fork of
@@ -49,9 +55,59 @@ and contributors, and **this release is built on upstream version 3.11.3**.
 
 = Status =
 
-Version 0.2.x is a pre-release. It works, but the version number is deliberately below
+Version 0.x is a pre-release. It works, but the version number is deliberately below
 1.0.0 while configuration, defaults and the settings UI are still being finished. Expect
 settings to move before 1.0.0. Pin a specific version if you deploy it to production.
+
+== External services ==
+
+This plugin talks to two kinds of external services. Nothing is sent anywhere until an
+administrator configures it, and it never contacts the plugin authors.
+
+= Your Hitobito instance (required) =
+
+Hitobito is membership software that associations run on their own servers. The plugin
+connects to the one instance whose URL the site administrator enters, for example MiData
+(db.scout.ch, run by Pfadibewegung Schweiz) or jubla.db (db.jubla.ch, run by Jungwacht
+Blauring Schweiz). Their test instances (pbs.puzzle.ch, jubla.puzzle.ch) are run by
+Puzzle ITC. It is used to sign people in with their Hitobito account and to read the
+groups and roles that decide their WordPress role.
+
+What is sent, and when:
+
+* **Auto-configure** (an administrator clicks it on the settings page): the site requests
+  the instance's public `/.well-known/openid-configuration` document. No user data is sent.
+* **Test Connection** (an administrator clicks it): the client ID, client secret and
+  redirect URI are sent to the instance's authorization and token endpoints.
+* **Each Hitobito login**: the visitor's browser is sent to the instance's login page with
+  the client ID, requested scopes, redirect URI and a random state value. The site then
+  sends the returned authorization code, the client ID and client secret to the token
+  endpoint, and the access token to the userinfo endpoint. In return it receives the
+  person's Hitobito ID, name, nickname, email address, groups and roles, which are stored
+  in the WordPress user account.
+* **Token verification**: the instance's public signing keys (JWKS) are downloaded and
+  cached. No user data is sent.
+
+Terms and privacy are those of the organisation running your instance, for example:
+
+* MiData (Pfadibewegung Schweiz): [privacy policy](https://pfadi.swiss/de/verband/datenschutz/),
+  [MiData data use](https://pfadi.swiss/media/files/36/datennutzung-midata-pbs_v10_de.pdf)
+* jubla.db (Jungwacht Blauring Schweiz): [privacy policy](https://www.jubla.ch/footer/datenschutz)
+* Test instances (Puzzle ITC): [privacy policy](https://www.puzzle.ch/datenschutz)
+* Hitobito software: [hitobito.com privacy policy](https://hitobito.com/de/datenschutz)
+
+= GitHub (optional, Group Explorer) =
+
+The Group Explorer on the Users tab shows which groups and role classes a Hitobito
+instance offers, to help write role mappings. It only runs when an administrator clicks
+"Explore Groups". The administrator's browser then loads the list of group model files
+from the GitHub API (`api.github.com`) and the files themselves from
+`raw.githubusercontent.com`, from the public `hitobito` repository that matches the
+instance (for example `hitobito/hitobito_pbs`). Only these public repository paths are
+requested; no site, user or Hitobito data is sent. GitHub sees the request like any page
+the browser loads (IP address, browser type).
+GitHub: [terms of service](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service),
+[privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 == Frequently Asked Questions ==
 
@@ -99,7 +155,7 @@ Christian Neumann. As a side note: if any one of the matching mappings resolves 
 The plugin communicates with the Hitobito instance you configure and with your own site.
 If you use the integrated Role Explorer by selecting "Explore Groups", the plugin also
 retrieves files from GitHub that are required for the Role Explorer. GitHub is only
-contacted when this feature is used.
+contacted when this feature is used. See "External services" for what is sent and when.
 
 == Screenshots ==
 
@@ -120,6 +176,8 @@ contacted when this feature is used.
 * Admin scripts and styles are enqueued instead of printed inline.
 * Admin notices only appear on the Plugins screen and the plugin's own settings page.
 * Bundled firebase/php-jwt updated to 7.2.1. **Requires PHP 8.0** (the bundled libraries already needed it).
+* readme: new "External services" section (Hitobito instance, GitHub for the Group Explorer) and a note that the plugin is not affiliated with Hitobito.
+* Group Explorer updated to 1.0.3 (now GPL-2.0-or-later).
 * Shortcode output (`[authflowsync_auth_url]`, `[authflowsync_login_button]`) is escaped with `esc_url()`.
 
 = 0.2.3 =
