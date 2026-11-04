@@ -20,7 +20,7 @@
  * Plugin URI:        https://pfadilaupen.ch/code/wordpress-hitobito-login
  * Description:       Connect your Website to Hitobito (e.g. MiData, jubla.db) and use it for Authorization with Role Mapping.
  * Version:           0.2.3
- * Requires at least: 6.8.3
+ * Requires at least: 6.8
  * Requires PHP:      7.4
  * Author:            Pfadi Laupen
  * Author URI:        https://pfadilaupen.ch/code

@@ -1,7 +1,7 @@
 === AuthFlow Sync for Hitobito ===
 Contributors: pfadilaupen
 Tags: hitobito, sso, openidconnect, login, roles
-Requires at least: 6.8.3
+Requires at least: 6.8
 Tested up to: 7.1
 Stable tag: 0.2.3
 Requires PHP: 7.4
@@ -115,6 +115,7 @@ contacted when this feature is used.
 * Renamed to **AuthFlow Sync for Hitobito** (slug and text domain `authflowsync-hitobito`), as requested by the WordPress.org plugin review. The plugin is not affiliated with the Hitobito project.
 * All internal names now use the `authflowsync` prefix: hooks (`authflowsync-…`), options, user meta, `AUTHFLOWSYNC_*` constants, AJAX actions and the shortcodes `[authflowsync_login_button]` and `[authflowsync_auth_url]`. Settings and user links from 0.2.x are not migrated.
 * **Redirect URI changed** to `…/admin-ajax.php?action=authflowsync-authorize` (or `/authflowsync-authorize`). Register the new URL in your Hitobito OAuth application.
+* "Requires at least" now names the major WordPress version (6.8).
 
 = 0.2.3 =
 * Text domain changed to `hitobito-auth` and heredoc removed so the plugin passes the WordPress.org upload check.
