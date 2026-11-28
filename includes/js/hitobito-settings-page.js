@@ -128,6 +128,7 @@
 
 				// Connection tab: token management
 				'token_refresh_enable',
+				'enable_pkce',
 
 				// Users tab
 				'role_mapping_bypass_users',

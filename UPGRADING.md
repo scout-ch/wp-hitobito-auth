@@ -71,6 +71,11 @@ git add -A && git commit          # or: git merge --abort
   10 to 14 arguments. Check every upstream constructor the Hitobito classes call.
 - **Hooks in upstream `register()` / `init()`.** The Hitobito subclasses mirror
   those bodies (marked `← upstream`); mirror any new hook.
+- **Upgrade steps in upstream `upgrade()`.** `AuthFlowSync_Plugin::upgrade()`
+  replaces it: upstream compares the stored version with its own release
+  numbers (`3.11.4`), and this plugin stores its 0.x version there, so every
+  upstream step would run on every update. Decide per step whether it applies
+  and port it against this plugin's version.
 - **New defaults in upstream `bootstrap()`** go into
   `AuthFlowSync_Option_Settings::get_tab_defaults()`.
 - **`composer.json` / `composer.lock` changed?** Refresh `vendor/`, see below.

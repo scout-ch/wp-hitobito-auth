@@ -100,6 +100,13 @@ class AuthFlowSync_Oidc {
 	const VERSION = '0.3.0';
 
 	/**
+	 * Option flagging the admin notice about linking users without a verified email.
+	 *
+	 * @var string
+	 */
+	const NOTICE_LINK_UNVERIFIED_OPTION = 'authflowsync-notice-link-unverified';
+
+	/**
 	 * Plugin settings.
 	 *
 	 * @var AuthFlowSync_Oidc_Option_Settings
@@ -188,6 +195,8 @@ class AuthFlowSync_Oidc {
 		if ( is_admin() ) {
 			AuthFlowSync_Oidc_Settings_Page::register( $this->settings, $this->logger );
 			add_action( 'admin_notices', array( $this, 'admin_notice_jwks_required' ) );
+			add_action( 'admin_notices', array( $this, 'admin_notice_link_unverified_users' ) );
+			add_action( 'admin_init', array( $this, 'dismiss_admin_notice_link_unverified_users' ) );
 		}
 	}
 
@@ -312,6 +321,68 @@ class AuthFlowSync_Oidc {
 	}
 
 	/**
+	 * Display admin notice after an upgrade enabled linking users without a verified email.
+	 *
+	 * @return void
+	 */
+	public function admin_notice_link_unverified_users() {
+		if ( ! current_user_can( 'manage_options' ) || ! get_option( self::NOTICE_LINK_UNVERIFIED_OPTION ) ) {
+			return;
+		}
+
+		// Nothing to review once the setting is off.
+		if ( empty( $this->settings->link_unverified_users ) ) {
+			delete_option( self::NOTICE_LINK_UNVERIFIED_OPTION );
+			return;
+		}
+
+		$settings_url = admin_url( 'options-general.php?page=authflowsync-settings' );
+		$dismiss_url = wp_nonce_url( add_query_arg( 'authflowsync-dismiss', 'link-unverified' ), 'authflowsync-dismiss-link-unverified' );
+		?>
+		<div class="notice notice-warning">
+			<p>
+				<strong><?php esc_html_e( 'OpenID Connect Generic - Please review a new security setting', 'authflowsync-hitobito' ); ?></strong>
+			</p>
+			<p>
+				<?php
+				echo wp_kses_post(
+					sprintf(
+						/* translators: %s is a link to the settings page */
+						__( 'This update added the <strong>Link Users Without Verified Email</strong> setting. It was turned on so existing users can keep logging in as before. Leave it on only if your identity provider stops people from using an email address or user name that belongs to someone else. Otherwise, turn it off in the <a href="%s">plugin settings</a>.', 'authflowsync-hitobito' ),
+						esc_url( $settings_url )
+					)
+				);
+				?>
+			</p>
+			<p>
+				<a href="<?php echo esc_url( $dismiss_url ); ?>"><?php esc_html_e( 'I have reviewed this setting', 'authflowsync-hitobito' ); ?></a>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Dismiss the notice about linking users without a verified email.
+	 *
+	 * @return void
+	 */
+	public function dismiss_admin_notice_link_unverified_users() {
+		if ( ! isset( $_GET['authflowsync-dismiss'] ) || 'link-unverified' !== sanitize_key( wp_unslash( $_GET['authflowsync-dismiss'] ) ) ) {
+			return;
+		}
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		check_admin_referer( 'authflowsync-dismiss-link-unverified' );
+		delete_option( self::NOTICE_LINK_UNVERIFIED_OPTION );
+
+		wp_safe_redirect( remove_query_arg( array( 'authflowsync-dismiss', '_wpnonce' ) ) );
+		exit;
+	}
+
+	/**
 	 * Handle plugin upgrades
 	 *
 	 * @return void
@@ -331,6 +402,21 @@ class AuthFlowSync_Oidc {
 				$settings->endpoint_userinfo = $settings->ep_userinfo;
 
 				unset( $settings->ep_login, $settings->ep_token, $settings->ep_userinfo );
+				$settings->save();
+			}
+
+			if ( ! empty( $last_version ) && version_compare( $last_version, '3.11.4', '<' ) ) {
+				// Existing sites keep their current authorization request; PKCE is opt-in for them.
+				if ( ! defined( 'AUTHFLOWSYNC_ENABLE_PKCE' ) ) {
+					$settings->enable_pkce = false;
+				}
+
+				// Keep existing sites that link users working, and ask the admin to review the new setting.
+				if ( ! empty( $settings->link_existing_users ) ) {
+					$settings->link_unverified_users = true;
+					update_option( self::NOTICE_LINK_UNVERIFIED_OPTION, 1 );
+				}
+
 				$settings->save();
 			}
 
@@ -451,12 +537,14 @@ class AuthFlowSync_Oidc {
 				'displayname_format'     => '{given_name} {family_name}',
 				'identify_with_username' => false,
 				'state_time_limit'       => 180,
+				'enable_pkce'            => defined( 'AUTHFLOWSYNC_ENABLE_PKCE' ) ? intval( AUTHFLOWSYNC_ENABLE_PKCE ) : 1,
 
 				// Plugin settings.
 				'enforce_privacy'          => defined( 'AUTHFLOWSYNC_ENFORCE_PRIVACY' ) ? intval( AUTHFLOWSYNC_ENFORCE_PRIVACY ) : 0,
 				'alternate_redirect_uri'   => 0,
 				'token_refresh_enable'     => 1,
 				'link_existing_users'      => defined( 'AUTHFLOWSYNC_LINK_EXISTING_USERS' ) ? intval( AUTHFLOWSYNC_LINK_EXISTING_USERS ) : 0,
+				'link_unverified_users'    => defined( 'AUTHFLOWSYNC_LINK_UNVERIFIED_USERS' ) ? intval( AUTHFLOWSYNC_LINK_UNVERIFIED_USERS ) : 0,
 				'create_if_does_not_exist' => defined( 'AUTHFLOWSYNC_CREATE_IF_DOES_NOT_EXIST' ) ? intval( AUTHFLOWSYNC_CREATE_IF_DOES_NOT_EXIST ) : 1,
 				'redirect_user_back'       => defined( 'AUTHFLOWSYNC_REDIRECT_USER_BACK' ) ? intval( AUTHFLOWSYNC_REDIRECT_USER_BACK ) : 0,
 				'redirect_on_logout'       => defined( 'AUTHFLOWSYNC_REDIRECT_ON_LOGOUT' ) ? intval( AUTHFLOWSYNC_REDIRECT_ON_LOGOUT ) : 1,

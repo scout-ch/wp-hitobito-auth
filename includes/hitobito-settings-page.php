@@ -71,6 +71,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 
         // Connection tab: token management
         'token_refresh_enable',
+        'enable_pkce',
 
         // Users tab
         'role_mapping_bypass_users',
@@ -342,7 +343,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
         // This allows immediate UI response without requiring a save
 
         // Always-hidden upstream fields replaced by our own equivalents.
-        foreach ( array( 'nickname_key', 'identify_with_username', 'email_format', 'displayname_format', 'enable_logging', 'link_existing_users' ) as $key ) {
+        foreach ( array( 'nickname_key', 'identify_with_username', 'email_format', 'displayname_format', 'enable_logging', 'link_existing_users', 'link_unverified_users' ) as $key ) {
             if ( isset( $original_fields[ $key ] ) ) {
                 $original_fields[ $key ]['hidden'] = true;
             }

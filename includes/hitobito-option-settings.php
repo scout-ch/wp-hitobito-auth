@@ -86,12 +86,16 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 			'alternate_redirect_uri' => 0,                                                       // (advanced)
 			'state_time_limit'       => 180,                                                     // (advanced)
 			'token_refresh_enable'   => 1,                                                       // (advanced)
+			'enable_pkce'            => defined( 'AUTHFLOWSYNC_ENABLE_PKCE' )           ? intval( AUTHFLOWSYNC_ENABLE_PKCE ) : 1, // Upstream 3.11.4 // (advanced)
 			'identity_key'           => 'sub',      // Hitobito userinfo returns "sub"           // (advanced)
 			'nickname_key'           => 'nickname', // Upstream fallback; never shown in UI      // (hidden always)
 			'identify_with_username' => false,      // Superseded by username_format             // (hidden always)
 
 			// ── Users tab ─────────────────────────────────────────────────────
 			'link_existing_users'      => defined( 'AUTHFLOWSYNC_LINK_EXISTING_USERS' )      ? intval( AUTHFLOWSYNC_LINK_EXISTING_USERS )      : 0,
+			// Upstream 3.11.4. Hitobito sends no email_verified claim, and accounts are
+			// linked by Hitobito ID (Users tab), so this stays off and hidden.
+			'link_unverified_users'    => defined( 'AUTHFLOWSYNC_LINK_UNVERIFIED_USERS' )    ? intval( AUTHFLOWSYNC_LINK_UNVERIFIED_USERS )    : 0,
 			'create_if_does_not_exist' => defined( 'AUTHFLOWSYNC_CREATE_IF_DOES_NOT_EXIST' ) ? intval( AUTHFLOWSYNC_CREATE_IF_DOES_NOT_EXIST ) : 0,
 			'redirect_user_back'       => defined( 'AUTHFLOWSYNC_REDIRECT_USER_BACK' )       ? intval( AUTHFLOWSYNC_REDIRECT_USER_BACK )       : 0,
 			'redirect_on_logout'       => defined( 'AUTHFLOWSYNC_REDIRECT_ON_LOGOUT' )       ? intval( AUTHFLOWSYNC_REDIRECT_ON_LOGOUT )       : 1,

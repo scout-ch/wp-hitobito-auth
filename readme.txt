@@ -181,6 +181,11 @@ contacted when this feature is used. See "External services" for what is sent an
 
 == Changelog ==
 
+= Unreleased =
+* Based on OpenID Connect Generic 3.11.5 (was 3.11.3). Security: the login state is bound to the browser that started the login and can be used once; authorization requests carry a nonce that is checked against the ID token; PKCE (S256) is sent with every login (new "Use PKCE" setting under advanced Connection settings, on by default).
+* Logins started from a page rendered after headers were sent now go through the login page once, to set the browser cookie.
+* Linking existing WordPress users by email (only possible with the `AUTHFLOWSYNC_LINK_EXISTING_USERS` constant) now requires a verified email, which Hitobito does not confirm: such logins are refused. Link accounts by Hitobito ID on the Users tab instead.
+
 = 0.3.0 =
 * Renamed to **AuthFlow Sync for Hitobito** (slug and text domain `authflowsync-hitobito`), as requested by the WordPress.org plugin review. The plugin is not affiliated with the Hitobito project.
 * All internal names now use the `authflowsync` prefix: hooks (`authflowsync-…`), options, user meta, `AUTHFLOWSYNC_*` constants, AJAX actions and the shortcodes `[authflowsync_login_button]` and `[authflowsync_auth_url]`. Settings and user links from 0.2.x are not migrated.
