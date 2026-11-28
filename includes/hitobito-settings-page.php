@@ -375,7 +375,7 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
             ),
             'role_mapping_bypass_users' => array(
                 'title'       => __( 'Role Mapping Bypass', 'hitobito-auth' ),
-                'description' => __( 'Users selected here are <strong>excluded from automatic role mapping</strong> on every login. Their WordPress roles are left exactly as-is and must be managed manually by an administrator. This is intended for site admins and other privileged accounts that should not be overwritten by Hitobito group/role mappings.<br>Profile fields (name, email, …) are still updated normally from Hitobito data.', 'hitobito-auth' ),
+                'description' => __( 'Users selected here are <strong>excluded from automatic role mapping</strong> on every login. Their WordPress roles are left exactly as-is and must be managed manually by an administrator. Site administrators are always protected automatically and do not need to be selected here. Use this for other accounts whose roles should not be overwritten by Hitobito group/role mappings.<br>Profile fields (name, email, …) are still updated normally from Hitobito data.', 'hitobito-auth' ),
                 'type'        => 'bypass_users',
                 'section'     => 'user_settings',
             ),
@@ -893,10 +893,9 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
             }
 
             function classifyWpRole( select ) {
-                // Checks the slug (option value), not the translated display name —
-                // so this is language-independent regardless of WordPress locale.
-                var isAdmin = select.value === 'administrator';
-                select.classList.toggle( 'hitobito-field-danger',  isAdmin );
+                // Admin roles are not offered in the dropdown any more, so there
+                // is nothing to flag here.
+                select.classList.toggle( 'hitobito-field-danger',  false );
                 select.classList.toggle( 'hitobito-field-warning', false );
             }
 
@@ -956,13 +955,6 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
                             } else if ( rt.some( function ( t ) { return t.indexOf( '*' ) !== -1; } ) ) {
                                 warnings.push( 'Mapping #' + num + ': Role class contains a wildcard &mdash; matches <strong>multiple role types</strong>.' );
                             }
-                        }
-                    }
-
-                    if ( cells[2] ) {
-                        var s  = cells[2].querySelector( 'select' );
-                        if ( s && s.value === 'administrator' ) {
-                            warnings.push( 'Mapping #' + num + ': WordPress role is <strong>Administrator</strong> &mdash; grants <strong>full site control</strong> to matching users.' );
                         }
                     }
                 }

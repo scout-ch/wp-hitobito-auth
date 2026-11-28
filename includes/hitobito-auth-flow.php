@@ -132,6 +132,13 @@ class Hitobito_Auth_Flow {
 	const ROLE_NONE = 'none';
 
 	/**
+	 * Capabilities that make a role an admin role. A role holding any of them
+	 * can never be assigned by a mapping: with them a user could manage the
+	 * site or raise their own role.
+	 */
+	const ADMIN_CAPABILITIES = array( 'manage_options', 'promote_users', 'edit_users' );
+
+	/**
 	 * @var Hitobito_Oidc_Option_Settings
 	 */
 	protected $settings;
@@ -154,6 +161,47 @@ class Hitobito_Auth_Flow {
 	public function __construct( Hitobito_Oidc_Option_Settings $settings, Hitobito_Oidc_Option_Logger $logger ) {
 		$this->settings = $settings;
 		$this->logger   = $logger;
+	}
+
+	/**
+	 * Whether a user is a site admin. The role mapping never changes the roles
+	 * of such a user and never denies their login.
+	 *
+	 * @param WP_User $user The user.
+	 *
+	 * @return bool
+	 */
+	public static function is_protected_user( WP_User $user ) {
+		return user_can( $user, 'manage_options' ) || is_super_admin( $user->ID );
+	}
+
+	/**
+	 * Whether a WordPress role may be assigned by a role mapping.
+	 *
+	 * Roles holding any of ADMIN_CAPABILITIES are never assignable, so no
+	 * mapping can grant admin rights. ROLE_NONE is always allowed.
+	 *
+	 * @param string $slug Role slug.
+	 *
+	 * @return bool
+	 */
+	public static function is_assignable_role( $slug ) {
+		if ( self::ROLE_NONE === $slug ) {
+			return true;
+		}
+
+		$role = get_role( $slug );
+		if ( ! $role ) {
+			return false;
+		}
+
+		foreach ( self::ADMIN_CAPABILITIES as $cap ) {
+			if ( $role->has_cap( $cap ) ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**
@@ -392,6 +440,13 @@ class Hitobito_Auth_Flow {
 
 		foreach ( $raw as $mapping ) {
 			if ( empty( $mapping['mapped_group'] ) && empty( $mapping['wp_role'] ) ) {
+				continue;
+			}
+
+			// Mappings to admin roles (e.g. saved before this check existed)
+			// are ignored, as if the row did not exist.
+			$wp_role = isset( $mapping['wp_role'] ) ? sanitize_key( $mapping['wp_role'] ) : '';
+			if ( '' !== $wp_role && ! self::is_assignable_role( $wp_role ) ) {
 				continue;
 			}
 
@@ -817,6 +872,14 @@ class Hitobito_Auth_Flow {
 		$result->existing_user         = $user;
 		$result->hitobito_id           = $this->extract_hitobito_id( $user_claim );
 		$result->context['token_scope'] = isset( $token_response['scope'] ) ? $token_response['scope'] : '';
+
+		// Site admins: never change their roles and never deny their login,
+		// whatever the mappings say. Profile fields are still updated normally.
+		if ( self::is_protected_user( $user ) ) {
+			$result->set_target_roles( $user->roles, false );
+			$result->context['admin_protected'] = true;
+			return $result->allow();
+		}
 
 		// Bypass: keep WordPress roles exactly as they are. Profile fields are
 		// still updated normally.

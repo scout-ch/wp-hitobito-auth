@@ -203,6 +203,7 @@ class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
 					'roles_after'            => $roles_after,
 					'roles_changed'          => ( $roles_before !== $roles_after ),
 					'role_mapping_bypassed'  => ! empty( $result->context['role_mapping_bypassed'] ),
+					'admin_protected'        => ! empty( $result->context['admin_protected'] ),
 				),
 				'hitobito-login'
 			);
@@ -333,7 +334,19 @@ class Hitobito_Client_Wrapper extends Hitobito_Oidc_Client_Wrapper {
 			return;
 		}
 
-		$roles = array_values( array_filter( $result->target_roles ) );
+		// Second line of defence besides the auth flow: never touch an admin.
+		if ( Hitobito_Auth_Flow::is_protected_user( $user ) ) {
+			return;
+		}
+
+		$roles = array_values(
+			array_filter(
+				$result->target_roles,
+				function ( $role ) {
+					return '' !== $role && Hitobito_Auth_Flow::ROLE_NONE !== $role && Hitobito_Auth_Flow::is_assignable_role( $role );
+				}
+			)
+		);
 
 		if ( empty( $roles ) ) {
 			// No mappings matched — explicitly strip all roles from this user.

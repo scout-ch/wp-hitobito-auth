@@ -300,11 +300,17 @@ trait Hitobito_Settings_Page_Users {
         $priority      = isset( $mapping['priority'] ) ? intval( $mapping['priority'] ) : 0;
 
         if ( $wp_role_value && ! isset( $role_choices[ $wp_role_value ] ) ) {
-            $role_choices[ $wp_role_value ] = sprintf(
-                /* translators: %s: role slug */
-                __( '%s (missing)', 'hitobito-auth' ),
-                $wp_role_value
-            );
+            $role_choices[ $wp_role_value ] = get_role( $wp_role_value )
+                ? sprintf(
+                    /* translators: %s: role slug */
+                    __( '%s (admin role, not allowed, rule is ignored)', 'hitobito-auth' ),
+                    $wp_role_value
+                )
+                : sprintf(
+                    /* translators: %s: role slug */
+                    __( '%s (missing)', 'hitobito-auth' ),
+                    $wp_role_value
+                );
         }
 
         ob_start();
@@ -367,10 +373,23 @@ trait Hitobito_Settings_Page_Users {
         );
 
         foreach ( $roles as $slug => $details ) {
+            // Admin roles are never offered: no mapping may grant admin rights.
+            if ( ! Hitobito_Auth_Flow::is_assignable_role( $slug ) ) {
+                continue;
+            }
             $choices[ $slug ] = isset( $details['name'] ) ? $details['name'] : $slug;
         }
 
-        return apply_filters( 'hitobito_role_mappings_wp_choices', $choices );
+        $choices = apply_filters( 'hitobito_role_mappings_wp_choices', $choices );
+
+        // Re-check after the filter, so it cannot add an admin role back.
+        return array_filter(
+            $choices,
+            function ( $slug ) {
+                return '' === $slug || Hitobito_Auth_Flow::is_assignable_role( $slug );
+            },
+            ARRAY_FILTER_USE_KEY
+        );
     }
 
     /**
@@ -401,6 +420,18 @@ trait Hitobito_Settings_Page_Users {
             }
             $wp_role = isset( $entry['wp_role'] ) ? sanitize_key( $entry['wp_role'] ) : '';
             if ( '' === $wp_role ) {
+                continue;
+            }
+            if ( ! Hitobito_Auth_Flow::is_assignable_role( $wp_role ) ) {
+                add_settings_error(
+                    $this->settings->get_option_name(),
+                    'hitobito-admin-role-mapping',
+                    sprintf(
+                        /* translators: %s: role slug */
+                        __( 'A role mapping to "%s" was removed: mappings must not grant admin rights.', 'hitobito-auth' ),
+                        $wp_role
+                    )
+                );
                 continue;
             }
             $group = isset( $entry['group'] ) ? sanitize_text_field( trim( $entry['group'] ) ) : '';
