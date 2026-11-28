@@ -117,6 +117,22 @@ Any of them. Endpoints are discovered from the instance you point the plugin at,
 MiData, jubla.db, a Puzzle test instance or a self-hosted deployment all work the same
 way.
 
+= Do I have to click "Auto-configure"? =
+
+No. Choosing an instance and saving reads its endpoints. If the instance can't be reached
+then, or the endpoints were never configured, Hitobito's standard endpoints of the selected
+instance are used, so a fresh install only needs the Client ID and Client Secret. Endpoints
+you configured yourself (advanced settings) are never replaced, except when you choose
+another instance.
+
+The instance can also be set in `wp-config.php`, with a key (`pbs_prod`, `pbs_test`,
+`jubla_prod`, `jubla_test`) or a URL:
+
+`define( 'AUTHFLOWSYNC_ENDPOINT_URL', 'pbs_prod' );`
+
+More instances can be added with the `authflowsync_endpoint_url_base_map` and
+`authflowsync_endpoint_url_field_choices` filters.
+
 = Which redirect URI do I register with Hitobito? =
 
 You do not have to work it out by hand: the exact URL for your site is shown at the
@@ -185,6 +201,7 @@ contacted when this feature is used. See "External services" for what is sent an
 * Based on OpenID Connect Generic 3.11.5 (was 3.11.3). Security: the login state is bound to the browser that started the login and can be used once; authorization requests carry a nonce that is checked against the ID token; PKCE (S256) is sent with every login (new "Use PKCE" setting under advanced Connection settings, on by default).
 * Logins started from a page rendered after headers were sent now go through the login page once, to set the browser cookie.
 * New **Login button** settings tab (from wp-hitobito-auth): text, normal and hover colours (text, background, border, icon) and an optional icon from the media library, with a live preview. Default text is now "Login with Hitobito". The button also carries the `wp-element-button` class, so block themes such as Twenty Twenty-Five style it like their own buttons.
+* Choosing a Hitobito instance now configures it on save, without "Auto-configure", and a selected instance without configured endpoints uses Hitobito's standard endpoints (ported from wp-hitobito-auth). New constant `AUTHFLOWSYNC_ENDPOINT_URL` preselects the instance.
 * `[authflowsync_login_button]` and `[authflowsync_auth_url]` ignore the `endpoint_login`, `client_id`, `redirect_uri` and `scope` attributes: anyone allowed to write shortcodes could otherwise publish a login link to another identity provider. `button_text`, `redirect_to` and `acr_values` still work.
 * Linking existing WordPress users by email (only possible with the `AUTHFLOWSYNC_LINK_EXISTING_USERS` constant) now requires a verified email, which Hitobito does not confirm: such logins are refused. Link accounts by Hitobito ID on the Users tab instead.
 

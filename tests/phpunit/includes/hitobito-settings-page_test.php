@@ -90,6 +90,84 @@ class AuthFlowSync_Settings_Page_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Saving a fresh install does not store the endpoints derived from the
+	 * preselected instance (they would no longer follow the instance).
+	 *
+	 * @group Preselection
+	 *
+	 * @return void
+	 */
+	public function test_save_does_not_store_derived_endpoints() {
+		$page = $this->make_page( array( 'endpoint_url' => 'pbs_prod', 'simple_settings' => 1 ) );
+
+		// The form shows the derived endpoints and submits them back.
+		$options = $page->sanitize_settings(
+			array(
+				'simple_settings' => 1,
+				'endpoint_url'    => 'pbs_prod',
+				'client_id'       => 'abc',
+				'endpoint_login'  => 'https://db.scout.ch/oauth/authorize',
+			)
+		);
+
+		$this->assertSame( 'abc', $options['client_id'] );
+		$this->assertSame( '', $options['endpoint_login'] );
+		$this->assertSame( '', $options['endpoint_token'] ?? '' );
+		$this->assertSame( array(), $this->requests, 'same instance: no discovery' );
+	}
+
+	/**
+	 * Choosing another instance in simple mode reads its discovery document.
+	 *
+	 * @group Preselection
+	 *
+	 * @return void
+	 */
+	public function test_instance_change_runs_discovery() {
+		$page = $this->make_page(
+			array(
+				'endpoint_url'    => 'pbs_prod',
+				'simple_settings' => 1,
+				'endpoint_login'  => 'https://db.scout.ch/oauth/authorize',
+				'issuer'          => 'https://db.scout.ch',
+			)
+		);
+
+		$options = $page->sanitize_settings( array( 'simple_settings' => 1, 'endpoint_url' => 'pbs_test' ) );
+
+		$this->assertSame( array( 'https://pbs.puzzle.ch/.well-known/openid-configuration' ), $this->requests );
+		$this->assertSame( 'https://pbs.puzzle.ch/oauth/authorize', $options['endpoint_login'] );
+		$this->assertSame( 'https://pbs.puzzle.ch/oauth/discovery/keys', $options['endpoint_jwks'] );
+		$this->assertSame( 'https://pbs.puzzle.ch', $options['issuer'] );
+	}
+
+	/**
+	 * If the new instance can't be read, the old instance's endpoints are
+	 * cleared (the standard paths of the new one apply) and a warning is shown.
+	 *
+	 * @group Preselection
+	 *
+	 * @return void
+	 */
+	public function test_instance_change_without_discovery_clears_old_endpoints() {
+		$page = $this->make_page(
+			array(
+				'endpoint_url'    => 'pbs_prod',
+				'simple_settings' => 1,
+				'endpoint_login'  => 'https://db.scout.ch/oauth/authorize',
+				'issuer'          => 'https://db.scout.ch',
+			)
+		);
+
+		$options = $page->sanitize_settings( array( 'simple_settings' => 1, 'endpoint_url' => 'jubla_prod' ) );
+
+		$this->assertSame( '', $options['endpoint_login'] );
+		$this->assertSame( '', $options['issuer'] );
+		$errors = wp_list_pluck( get_settings_errors( AuthFlowSync_Oidc_Option_Settings::OPTION_NAME ), 'code' );
+		$this->assertContains( 'endpoint_url', $errors );
+	}
+
+	/**
 	 * Login button colours and icon are validated on save.
 	 *
 	 * @group LoginButton

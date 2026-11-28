@@ -46,7 +46,152 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 
 		add_filter( 'pre_update_option_' . static::OPTION_NAME, array( $this, 'preserve_hidden_fields' ), 10, 2 );
 
+		// ← Hitobito: the instance can be preselected in wp-config.php.
+		$this->environment_settings['endpoint_url'] = 'AUTHFLOWSYNC_ENDPOINT_URL';
+
 		parent::__construct( $defaults, $granular_defaults );
+
+		$this->apply_instance_endpoints();
+	}
+
+	/**
+	 * Hitobito instances selectable on the settings page: key => base URL.
+	 *
+	 * Filter `authflowsync_endpoint_url_base_map` adds or changes instances
+	 * (pair it with `authflowsync_endpoint_url_field_choices` for the label).
+	 *
+	 * @return array<string,string>
+	 */
+	public static function get_instance_base_urls() {
+		$map = apply_filters(
+			'authflowsync_endpoint_url_base_map',
+			array(
+				'pbs_prod'   => 'https://db.scout.ch/',
+				'pbs_test'   => 'https://pbs.puzzle.ch/',
+				'jubla_prod' => 'https://db.jubla.ch/',
+				'jubla_test' => 'https://jubla.puzzle.ch/',
+			)
+		);
+
+		return is_array( $map ) ? $map : array();
+	}
+
+	/**
+	 * Base URL of a Hitobito instance selection: a key of
+	 * get_instance_base_urls(), or a custom URL.
+	 *
+	 * @param mixed $selection Stored `endpoint_url` value.
+	 *
+	 * @return string Base URL with a trailing slash, or '' if it does not resolve.
+	 */
+	public static function resolve_instance_base_url( $selection ) {
+		if ( ! is_string( $selection ) || '' === trim( $selection ) ) {
+			return '';
+		}
+
+		$map = self::get_instance_base_urls();
+		$url = isset( $map[ $selection ] ) ? $map[ $selection ] : trim( $selection );
+		if ( ! preg_match( '#^[a-z][a-z0-9+.-]*://#i', $url ) ) {
+			// Custom values are stored as entered; https is the default scheme.
+			$url = 'https://' . ltrim( $url, '/' );
+		}
+
+		// Syntax only: the requests themselves go through wp_safe_remote_*().
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) || ! preg_match( '/^[a-z0-9.-]+$/i', $parts['host'] )
+			|| ! in_array( strtolower( $parts['scheme'] ?? '' ), array( 'http', 'https' ), true )
+			|| isset( $parts['user'] ) || isset( $parts['query'] ) || isset( $parts['fragment'] ) ) {
+			return '';
+		}
+
+		return trailingslashit( $url );
+	}
+
+	/**
+	 * Hitobito's standard OpenID Connect endpoints below an instance's base URL
+	 * (the paths its discovery document lists).
+	 *
+	 * @param string $base_url Base URL with a trailing slash.
+	 *
+	 * @return array<string,string>
+	 */
+	public static function get_instance_endpoints( $base_url ) {
+		return array(
+			'endpoint_login'       => $base_url . 'oauth/authorize',
+			'endpoint_token'       => $base_url . 'oauth/token',
+			'endpoint_userinfo'    => $base_url . 'oauth/userinfo',
+			'endpoint_end_session' => $base_url . 'oidc/logout',
+			'endpoint_jwks'        => $base_url . 'oauth/discovery/keys',
+		);
+	}
+
+	/**
+	 * Keys filled in by apply_instance_endpoints(); never saved.
+	 *
+	 * @var array<string>
+	 */
+	protected $derived_keys = array();
+
+	/**
+	 * Preselection (ported from wp-hitobito-auth): when a Hitobito instance is
+	 * selected but its endpoints were never configured (fresh install, or the
+	 * instance set with AUTHFLOWSYNC_ENDPOINT_URL), use Hitobito's standard
+	 * endpoints of that instance, so only the client ID and secret are needed.
+	 *
+	 * Fills empty endpoints only: endpoints saved by "Auto-configure", entered
+	 * in advanced mode or set by constants always win. The issuer is left to
+	 * the discovery (or its default, the login endpoint's origin), since some
+	 * instances announce a different one. Values are kept in memory only, so a
+	 * later change of the instance is followed.
+	 *
+	 * @return void
+	 */
+	protected function apply_instance_endpoints() {
+		$this->derived_keys = array();
+		$base_url           = self::resolve_instance_base_url( $this->__get( 'endpoint_url' ) );
+		if ( '' === $base_url ) {
+			return;
+		}
+
+		foreach ( self::get_instance_endpoints( $base_url ) as $key => $url ) {
+			if ( '' === trim( (string) $this->__get( $key ) ) ) {
+				$this->__set( $key, $url );
+				$this->derived_keys[] = $key;
+			}
+		}
+	}
+
+	/**
+	 * Endpoints currently derived from the instance (not stored settings).
+	 *
+	 * @return array<string,string>
+	 */
+	public function get_derived_values() {
+		$values = array();
+		foreach ( $this->derived_keys as $key ) {
+			$values[ $key ] = (string) $this->__get( $key );
+		}
+
+		return $values;
+	}
+
+	/**
+	 * Save the settings, without the endpoints derived from the instance.
+	 *
+	 * @return void
+	 */
+	public function save() {
+		$derived = array();
+		foreach ( $this->derived_keys as $key ) {
+			$derived[ $key ] = $this->__get( $key );
+			$this->__set( $key, '' );
+		}
+
+		parent::save();
+
+		foreach ( $derived as $key => $value ) {
+			$this->__set( $key, $value );
+		}
 	}
 
 	/**
@@ -62,7 +207,7 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 			// shows only Hitobito URL, credentials and scope; the rest comes
 			// from Auto-configure and does not need hand-editing.
 			'simple_settings'        => 1,                                                       // iOS-style toggle for simple/advanced view
-			'endpoint_url'           => 'pbs_prod',                                              // Hitobito URL dropdown (simple mode)
+			'endpoint_url'           => defined( 'AUTHFLOWSYNC_ENDPOINT_URL' )          ? AUTHFLOWSYNC_ENDPOINT_URL          : 'pbs_prod',  // Hitobito instance (key or URL); preselects the endpoints
 			'login_type'             => defined( 'AUTHFLOWSYNC_LOGIN_TYPE' )            ? AUTHFLOWSYNC_LOGIN_TYPE            : 'button',
 			'client_id'              => defined( 'AUTHFLOWSYNC_CLIENT_ID' )             ? AUTHFLOWSYNC_CLIENT_ID             : '',
 			'client_secret'          => defined( 'AUTHFLOWSYNC_CLIENT_SECRET' )         ? AUTHFLOWSYNC_CLIENT_SECRET         : '',

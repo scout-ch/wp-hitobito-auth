@@ -92,22 +92,6 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
      */
     protected $advanced_tabs = array( 'logging', 'authorization' );
 
-    /**
-     * Map of selectable endpoint URL identifiers to their base URLs.
-     * Used by AuthFlowSync_Settings_Page_Connection trait.
-     * 
-     * ← Note: Endpoint paths (oauth/authorize, oauth/token, etc.) are no longer 
-     *   hardcoded here. They are auto-discovered via .well-known/openid-configuration
-     *   when admin clicks "Auto-configure" button.
-     *
-     * @var array<string,string>
-     */
-    protected $endpoint_url_base_map = array(
-        'pbs_prod'   => 'https://db.scout.ch/',
-        'pbs_test'   => 'https://pbs.puzzle.ch/',
-        'jubla_prod' => 'https://db.jubla.ch/',
-        'jubla_test' => 'https://jubla.puzzle.ch/',
-    );
 
     /**
      * Settings page tabs definition.
@@ -480,6 +464,48 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
         return apply_filters( 'authflowsync-settings-fields', array_merge( $new_fields, $original_fields ) );
     }
 
+    /**
+     * Configure the endpoints of a newly selected Hitobito instance.
+     *
+     * Reads the instance's discovery document (same request and SSRF guard as
+     * "Auto-configure"). If that fails, the endpoints are cleared, so
+     * AuthFlowSync_Option_Settings::apply_instance_endpoints() uses Hitobito's
+     * standard paths of the new instance; never the previous instance's.
+     *
+     * @param array<string,mixed> $options Sanitized settings about to be saved.
+     *
+     * @return array<string,mixed>
+     */
+    protected function apply_instance_selection( array $options ) {
+        $base_url = AuthFlowSync_Option_Settings::resolve_instance_base_url( $options['endpoint_url'] );
+        if ( '' === $base_url ) {
+            return $options;
+        }
+
+        $discovered = AuthFlowSync_OpenID_Discovery::discover( $base_url );
+        $keys       = array( 'endpoint_login', 'endpoint_token', 'endpoint_userinfo', 'endpoint_end_session', 'endpoint_jwks', 'issuer' );
+
+        foreach ( $keys as $key ) {
+            $value           = is_array( $discovered ) && isset( $discovered[ $key ] ) ? (string) $discovered[ $key ] : '';
+            $options[ $key ] = 'issuer' === $key ? sanitize_text_field( $value ) : esc_url_raw( $value );
+        }
+
+        if ( is_wp_error( $discovered ) ) {
+            add_settings_error(
+                $this->settings->get_option_name(),
+                'endpoint_url',
+                sprintf(
+                    /* translators: %s: error message of the discovery request. */
+                    __( 'The Hitobito instance could not be read (%s). Its standard endpoints are used; check them with "Test Connection".', 'authflowsync-hitobito' ),
+                    $discovered->get_error_message()
+                ),
+                'warning'
+            );
+        }
+
+        return $options;
+    }
+
     // ── Login button tab ──────────────────────────────────────────────────────
 
     /**
@@ -618,6 +644,18 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 
         $options        = parent::sanitize_settings( $input );
         $current_values = $this->settings->get_values();
+
+        // ← Hitobito: endpoints derived from the selected instance are shown in
+        // the form but are not settings. Storing them would pin them, and a
+        // later change of the instance (constant, filter) would be ignored.
+        if ( $this->settings instanceof AuthFlowSync_Option_Settings ) {
+            foreach ( $this->settings->get_derived_values() as $derived_key => $derived_value ) {
+                $current_values[ $derived_key ] = '';
+                if ( isset( $options[ $derived_key ] ) && $options[ $derived_key ] === $derived_value ) {
+                    $options[ $derived_key ] = '';
+                }
+            }
+        }
         $simple_after   = ! empty( $options['simple_settings'] );
 
         // ── Preserve user-format fields ───────────────────────────────────────
@@ -727,6 +765,12 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
             if ( ! isset( $input['endpoint_url'] ) && isset( $current_values['endpoint_url'] ) ) {
                 $options['endpoint_url'] = $current_values['endpoint_url'];
             }
+        }
+
+        // ← Hitobito: preselection. Another instance was chosen in simple mode:
+        // its endpoints replace the previous instance's, without "Auto-configure".
+        if ( $simple_after && isset( $options['endpoint_url'] ) && ( $current_values['endpoint_url'] ?? '' ) !== $options['endpoint_url'] ) {
+            $options = $this->apply_instance_selection( $options );
         }
 
         return $options;
