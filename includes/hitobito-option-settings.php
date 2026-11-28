@@ -16,15 +16,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * AuthFlowSync_Option_Settings class.
  *
- * Stores settings in its own option row ('authflowsync_hitobito_settings'). Defaults are
- * grouped by settings tab in get_tab_defaults().
+ * Settings live in upstream's option row (AuthFlowSync_Oidc_Option_Settings::OPTION_NAME,
+ * `authflowsync_settings` after the fork renames). Defaults are grouped by settings tab
+ * in get_tab_defaults().
  */
 class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
-
-	/**
-	 * Override the option name so Hitobito stores data separately from upstream.
-	 */
-	const OPTION_NAME = 'authflowsync_hitobito_settings';
 
 	/**
 	 * The full merged defaults, kept for get_defaults().
@@ -43,8 +39,6 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 		$defaults = array_merge( self::get_tab_defaults(), $extra_defaults );
 
 		$this->hitobito_defaults = $defaults;
-
-		add_filter( 'pre_update_option_' . static::OPTION_NAME, array( $this, 'preserve_hidden_fields' ), 10, 2 );
 
 		// ← Hitobito: the instance can be preselected in wp-config.php.
 		$this->environment_settings['endpoint_url'] = 'AUTHFLOWSYNC_ENDPOINT_URL';
@@ -290,30 +284,5 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 	 */
 	public function get_defaults() {
 		return $this->hitobito_defaults;
-	}
-
-	/**
-	 * Keep advanced settings hidden by simple mode from being wiped on save.
-	 *
-	 * @param array<mixed> $new_value Incoming values being saved.
-	 * @param array<mixed> $old_value Previously stored option values.
-	 *
-	 * @return array<mixed>
-	 */
-	public function preserve_hidden_fields( $new_value, $old_value ) {
-		if ( ! is_array( $new_value ) ) {
-			$new_value = array();
-		}
-		if ( ! is_array( $old_value ) ) {
-			return $new_value;
-		}
-
-		foreach ( $old_value as $key => $value ) {
-			if ( ! array_key_exists( $key, $new_value ) ) {
-				$new_value[ $key ] = $value;
-			}
-		}
-
-		return $new_value;
 	}
 }
