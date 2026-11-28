@@ -1,0 +1,234 @@
+<?php
+/**
+ * Hitobito Plugin subclass.
+ *
+ * @package   MiData Auth
+ * @category  General
+ * @author    Pfadi Laupen
+ * @copyright 2025 Pfadi Laupen
+ * @license   http://www.gnu.org/licenses/gpl-2.0.txt GPL-2.0+
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Hitobito_Plugin class.
+ *
+ * Extends Hitobito_Oidc to wire in the Hitobito settings, client
+ * wrapper, role mapper and settings page in place of the upstream defaults.
+ *
+ * Upgrading: see UPGRADING.md. This file only needs changing if upstream
+ * changes bootstrap() or init() itself.
+ */
+class Hitobito_Plugin extends Hitobito_Oidc {
+
+	/**
+	 * Autoloader for Hitobito_ prefixed classes.
+	 *
+	 * Registered by bootstrap() alongside the upstream autoloader.
+	 * Looks in the same includes/ directory as the upstream autoloader.
+	 *
+	 * @param string $class Class name to resolve.
+	 *
+	 * @return void
+	 */
+	public static function hitobito_autoload( $class ) {
+		if ( strncmp( $class, 'Hitobito_', 9 ) !== 0 ) {
+			return;
+		}
+
+		// The bundled upstream classes were renamed (tools/upstream/fork-renames.tsv)
+		// but keep upstream's filenames, so merges still line up file for file.
+		if ( strncmp( $class, 'Hitobito_Oidc_', 14 ) === 0 ) {
+			$filename = 'openid-connect-generic-' . strtolower( str_replace( '_', '-', substr( $class, 14 ) ) ) . '.php';
+		} else {
+			$filename = strtolower( str_replace( '_', '-', $class ) ) . '.php';
+		}
+		$filepath = __DIR__ . '/' . $filename;
+
+		if ( file_exists( $filepath ) ) {
+			require_once $filepath;
+		}
+	}
+
+	/**
+	 * Bootstrap the Hitobito plugin.
+	 *
+	 * Mirrors upstream bootstrap(); Hitobito additions are marked ← Hitobito
+	 * so diffs against future upstream versions stay trivial.
+	 *
+	 * @return void
+	 */
+	public static function bootstrap() {
+		// ← upstream: firebase/php-jwt is a runtime dependency, so this is
+		// required. Guarded because upstream's bare require_once white-screens
+		// the site when it is missing; an admin notice keeps the site up.
+		$autoloader = dirname( __DIR__ ) . '/vendor/autoload.php';
+
+		if ( ! file_exists( $autoloader ) ) {
+			add_action( 'admin_notices', array( __CLASS__, 'admin_notice_missing_dependencies' ) );
+			return;
+		}
+
+		require_once $autoloader;
+
+		// Upstream autoloader (handles Hitobito_Oidc_ prefix).
+		spl_autoload_register( array( 'Hitobito_Oidc', 'autoload' ) );
+
+		// ← Hitobito
+		spl_autoload_register( array( 'Hitobito_Plugin', 'hitobito_autoload' ) );
+
+		// ← Hitobito
+		Hitobito_OpenID_Discovery::register();
+
+		// ← Hitobito: defaults live in hitobito-option-settings.php.
+		$settings = new Hitobito_Option_Settings();
+
+		// ← Hitobito: levelled logger.
+		$log_level = isset( $settings->log_level ) ? intval( $settings->log_level ) : Hitobito_Option_Logger::LEVEL_OFF;
+		$logger = new Hitobito_Option_Logger( $log_level, $settings->log_limit );
+
+		$plugin = new self( $settings, $logger );
+
+		add_action( 'init', array( $plugin, 'init' ) );
+
+		// ← Hitobito
+		add_action( 'admin_enqueue_scripts', array( $plugin, 'enqueue_admin_scripts' ) );
+
+		// ← upstream: JWKS-missing security notice.
+		if ( is_admin() ) {
+			add_action( 'admin_notices', array( $plugin, 'admin_notice_jwks_required' ) );
+		}
+
+		add_action( 'template_redirect', array( $plugin, 'enforce_privacy_redirect' ), 0 );
+		add_filter( 'the_content_feed', array( $plugin, 'enforce_privacy_feeds' ), 999 );
+		add_filter( 'the_excerpt_rss', array( $plugin, 'enforce_privacy_feeds' ), 999 );
+		add_filter( 'comment_text_rss', array( $plugin, 'enforce_privacy_feeds' ), 999 );
+	}
+
+	/**
+	 * WordPress Hook 'init'.
+	 *
+	 * Mirrors upstream init(); Hitobito substitutions are marked inline.
+	 *
+	 * @return void
+	 */
+	public function init() {
+		// ← upstream
+		$this->settings = apply_filters( 'hitobito-auth-settings', $this->settings );
+
+		// ← upstream (identical)
+		$this->client = new Hitobito_Oidc_Client(
+			$this->settings->client_id,
+			$this->settings->client_secret,
+			$this->settings->scope,
+			$this->settings->endpoint_login,
+			$this->settings->endpoint_userinfo,
+			$this->settings->endpoint_token,
+			$this->get_redirect_uri( $this->settings ),
+			$this->settings->acr_values,
+			$this->settings->endpoint_jwks,
+			$this->settings->issuer ?? '',
+			$this->settings->jwks_cache_ttl,
+			$this->get_state_time_limit( $this->settings ),
+			$this->settings->allow_internal_idp,
+			$this->logger
+		);
+
+		// ← Hitobito: use our wrapper (inherits the full upstream callback).
+		$this->client_wrapper = Hitobito_Client_Wrapper::register( $this->client, $this->settings, $this->logger );
+
+		// ← upstream (identical)
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			return;
+		}
+
+		// ← Hitobito: use our subclass so make_error_output() shows a generic,
+		// nicely-styled "Login failed" message instead of leaking internal
+		// error reasons on the public login screen.
+		Hitobito_Login_Form::register( $this->settings, $this->client_wrapper, $this->client );
+
+		add_shortcode( 'hitobito_auth_url', array( $this->client_wrapper, 'get_authentication_url' ) );
+
+		add_action( 'hitobito-auth-cron-daily', array( $this, 'cron_states_garbage_collection' ) );
+
+		$this->upgrade();
+
+		if ( is_admin() ) {
+			// ← Hitobito: use our tabbed settings page.
+			Hitobito_Settings_Page::register( $this->settings, $this->logger );
+		}
+	}
+
+	/**
+	 * Admin notice shown when the Composer dependencies are missing.
+	 *
+	 * ← Hitobito. Reached only when vendor/autoload.php is absent, which means
+	 * the plugin was installed from a source tree rather than a release build.
+	 *
+	 * @return void
+	 */
+	public static function admin_notice_missing_dependencies() {
+		if ( ! current_user_can( 'activate_plugins' ) ) {
+			return;
+		}
+		?>
+		<div class="notice notice-error">
+			<p>
+				<strong><?php esc_html_e( 'Hitobito Auth is inactive: dependencies are missing.', 'hitobito-auth' ); ?></strong>
+			</p>
+			<p>
+				<?php esc_html_e( 'The plugin needs its bundled libraries to verify Hitobito login tokens, and vendor/autoload.php was not found. Login via Hitobito is unavailable until this is resolved; the rest of the site is unaffected.', 'hitobito-auth' ); ?>
+			</p>
+			<p>
+				<?php esc_html_e( 'Install the official release archive, or from a source checkout run:', 'hitobito-auth' ); ?>
+				<code>composer install --no-dev --optimize-autoloader</code>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Enqueue admin scripts and styles.
+	 *
+	 * ← Hitobito: Enqueue auto-configuration JS on settings pages.
+	 *
+	 * @param string $hook The current page hook.
+	 *
+	 * @return void
+	 */
+	public function enqueue_admin_scripts( $hook ) {
+		// Only enqueue on OpenID Connect settings pages.
+		if ( false === strpos( $hook, 'openid' ) && false === strpos( $hook, 'hitobito' ) ) {
+			return;
+		}
+
+		$auto_config_js = __DIR__ . '/js/hitobito-auto-config.js';
+
+		if ( file_exists( $auto_config_js ) ) {
+			wp_enqueue_script(
+				'hitobito-auto-config',
+				plugins_url( 'includes/js/hitobito-auto-config.js', dirname( __FILE__ ) ),
+				array(),
+				filemtime( $auto_config_js ),
+				true
+			);
+
+			// Pass nonce for AJAX security.
+			wp_localize_script(
+				'hitobito-auto-config',
+				'hitobitoConfig',
+				array(
+					'nonce' => wp_create_nonce( 'hitobito-discovery' ),
+					'ajax_url' => admin_url( 'admin-ajax.php' ),
+				)
+			);
+		}
+	}
+}
+
+
+
+

@@ -1,0 +1,96 @@
+# Forgejo Actions — hosted by Codeberg.
+#
+# Setup, once:
+#   1. Repository -> Settings -> Units -> Overview -> tick "Actions".
+#      Off by default. No application to Codeberg e.V. is needed, despite
+#      older blog posts saying otherwise.
+#   2. Repository -> Settings -> Actions -> Runners lists the labels below as
+#      "Global", and "Idle" means online and waiting. Note this list confirms
+#      that the labels EXIST, not that this repo may use them.
+#
+# runs-on is the single biggest trap here. Codeberg's hosted runners answer
+# only to codeberg-tiny / -small / -medium (plus a -lazy variant of each).
+# The Forgejo quick start's "docker" and GitHub's "ubuntu-latest" match
+# nothing. A wrong label does not fail the run — it hangs forever on
+# "Waiting for a runner with the following label: ...". Only use "docker" if
+# you have swapped in a self-hosted Forgejo Runner.
+#
+# No secret is referenced anywhere below, on purpose. An unset secret expands
+# to an empty string rather than erroring, so passing
+# `token: ${{ secrets.SOMETHING }}` to actions/checkout silently hands it an
+# empty token and the step dies with "Input required and not supplied: token".
+# Omitting the input entirely lets checkout use the token Forgejo injects per
+# job, which is what we want.
+#
+# Codeberg asks that pipelines stay as small as they can be: CI costs real
+# money and energy. So this workflow is deliberately frugal —
+#
+#   * both jobs run on codeberg-tiny (1 CPU / 2G / 2 min), the linter-class
+#     runner, because both are just greps over a handful of files
+#   * push/pull_request runs are path-filtered, so editing Hitobito code or
+#     docs does not trigger CI at all
+#   * the weekly release check uses the "-lazy" runner: it can be scheduled
+#     whenever there is spare load or solar energy, up to 24h later. Nothing
+#     here is time-critical.
+#
+# The default runner image is ghcr.io/catthehacker/ubuntu:act-latest, which
+# already has bash, git, grep and coreutils — nothing to install.
+#
+# See UPGRADING.md.
+
+name: upstream
+
+on:
+  push:
+    # Branches only: without this, pushing a release tag fires a second run
+    # on the same commit, and release.yml already runs `doctor` for tags.
+    branches: [main]
+    # Kept literal rather than a YAML anchor: GitHub Actions rejects anchors
+    # outright, and Forgejo tracks that behaviour closely enough not to risk it.
+    paths:
+      - 'openid-connect-generic.php'
+      - 'includes/openid-connect-generic-*.php'
+      - 'includes/functions.php'
+      - 'tests/phpunit/**/openid-connect-generic*'
+      - 'phpstan.neon.dist'
+      - 'HOWTO.md'
+      - 'tools/upstream/**'
+      - '.forgejo/workflows/upstream.yml'
+  pull_request:
+    paths:
+      - 'openid-connect-generic.php'
+      - 'includes/openid-connect-generic-*.php'
+      - 'includes/functions.php'
+      - 'tests/phpunit/**/openid-connect-generic*'
+      - 'phpstan.neon.dist'
+      - 'HOWTO.md'
+      - 'tools/upstream/**'
+      - '.forgejo/workflows/upstream.yml'
+  schedule:
+    # Monday 06:00 UTC. Picked up by the lazy runner some time after that.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: upstream-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Guards the private->protected / self->static edits that the Hitobito
+  # subclasses depend on. Pure text check, no network.
+  fork-invariants:
+    runs-on: codeberg-tiny
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check fork invariants
+        run: bash tools/upstream/upstream.sh doctor
+
+  # Fails when upstream has published a release we have not merged yet.
+  # A red build is the notification. Only ever runs on the schedule or by hand.
+  upstream-release-check:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: codeberg-tiny-lazy
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check for new upstream releases
+        run: bash tools/upstream/upstream.sh check

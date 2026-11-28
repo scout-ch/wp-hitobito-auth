@@ -1,0 +1,248 @@
+# Upgrading from upstream
+
+This plugin is a fork of [oidc-wp/openid-connect-generic](https://github.com/oidc-wp/openid-connect-generic).
+Upstream's files stay in place; the Hitobito behaviour is layered on top as
+subclasses (`Hitobito_Plugin`, `Hitobito_Client_Wrapper`, …), so an upstream
+release is a merge, not a rewrite. Everything runs through one script:
+
+```bash
+bash tools/upstream/upstream.sh help
+```
+
+## How it works
+
+The orphan branch `upstream-vendor` holds only pristine upstream releases, one
+commit each, tagged `vendor/<version>`. It is recorded as an ancestor of `main`,
+so `git merge` is a real 3-way merge: it applies upstream's delta between two
+releases and conflicts only where we touched the same lines. Without that merge
+base every file would conflict.
+
+```
+main            A───B───C───────M          M = merge of upstream 3.11.3
+                       /       /
+upstream-vendor  3.10.0──────3.11.3        pristine upstream, no Hitobito code
+```
+
+The current base is recorded in `tools/upstream/UPSTREAM_VERSION` (seeded at
+3.10.0 with `init <version>`, a merge with strategy `ours` that changes no files).
+
+## Routine upgrade
+
+```bash
+bash tools/upstream/upstream.sh status          # where we are, what's next
+bash tools/upstream/upstream.sh preview 3.12.0  # what upstream changes
+bash tools/upstream/upstream.sh merge 3.12.0    # defaults to latest
+bash tools/upstream/upstream.sh push            # share vendor branch + tags
+```
+
+`push` matters: every clone must compute the same merge base.
+
+`merge` does on its own:
+
+- **Restores files the fork had deleted but upstream changed**, instead of
+  conflicting. `patch` then re-removes anything listed in
+  `tools/upstream/pruned-upstream-tooling.txt` (upstream's npm/Grunt and GitHub
+  workflow tooling; all `export-ignore`d, so never shipped anyway).
+- **Auto-resolves rename-only conflicts** (upstream edited a line we only
+  renamed) by re-merging with upstream's side normalized. Only real conflicts
+  remain.
+- Runs `patch` + `doctor`, writes `UPSTREAM_VERSION`, commits, then runs
+  `verify`. A `verify` failure after commit means follow-up work (e.g.
+  `composer install`), not a bad merge.
+
+**On conflicts** the script stops, lists the files and prints reference copies
+(`git show vendor/<old>:<path>`, `git show vendor/<new>:<path>`). Keep the
+Hitobito changes, take upstream's new code. A line differing only by names:
+take **upstream's** line, `patch` renames it. Then:
+
+```bash
+bash tools/upstream/upstream.sh patch
+bash tools/upstream/upstream.sh doctor
+bash tools/upstream/upstream.sh verify
+echo 3.12.0 > tools/upstream/UPSTREAM_VERSION
+git add -A && git commit          # or: git merge --abort
+```
+
+**After every merge**, by hand (no check covers these):
+
+- `composer phpstan` and `composer phpunit`, then **log in for real**.
+- **Constructor signatures.** `Hitobito_Plugin::init()` calls
+  `new OpenID_Connect_Generic_Client( … )` positionally; 3.11.3 grew it from
+  10 to 14 arguments. Check every upstream constructor the Hitobito classes call.
+- **Hooks in upstream `register()` / `init()`.** The Hitobito subclasses mirror
+  those bodies (marked `← upstream`); mirror any new hook.
+- **New defaults in upstream `bootstrap()`** go into
+  `Hitobito_Option_Settings::get_tab_defaults()`.
+- **`composer.json` / `composer.lock` changed?** Refresh `vendor/`, see below.
+
+## Checks
+
+| command | what it does |
+| --- | --- |
+| `doctor` | Text check: fails if upstream's version of an invariant, an upstream name, or upstream's text domain is back, if a `fork-renames.tsv` row would make `patch` rewrite its own output, if shipped PHP uses heredoc syntax, or if `phpcs.xml.dist`'s text domain differs from the plugin header. Runs in CI and in `merge`. |
+| `patch` | Re-applies invariants, then renames, re-prunes tooling, rewrites upstream's text domain to the one from the plugin header. Idempotent. |
+| `learn` | Re-derives `fork-invariants.tsv` from the current delta (after refactors). |
+| `verify` | Loads the PHP with WordPress stubbed (local `php`, else a throwaway Docker container; no DB, no dev deps). |
+
+`verify` steps:
+
+1. **Syntax** of every plugin file (catches a method declared twice after a
+   cherry-pick upstream later shipped elsewhere).
+2. **`vendor/` committed**: fails if fewer than 5 files under `vendor/` are tracked.
+3. **Classes** (`tools/upstream/verify.php`): parents loaded before subclasses
+   so PHP raises *"must be compatible with"* (e.g. a missing return type
+   upstream added); override return types and parameter counts via reflection
+   (`__construct` separately — PHP exempts it, but needing more arguments than
+   the parent still breaks callers); if `composer.json` requires more than
+   `php`, that `vendor/autoload.php` is loaded, exists, uses the fork's
+   `autoloader-suffix`, and the classes resolve.
+4. **Text domain** via phpcs (skipped with a warning if `vendor/bin/phpcs` is missing).
+5. **Coexistence**: loads a pristine upstream release and this fork in one PHP
+   process and fails on any shared class, function or upstream name.
+
+**What `verify` misses: call sites.** In 3.11.3,
+`OpenID_Connect_Generic_Login_Form::register()` gained a third argument; the
+declaration was fine, the call in `Hitobito_Plugin::init()` was not. Only
+`composer phpstan` (config: `phpstan.neon.dist`) finds that.
+
+## WordPress.org plugin check
+
+The plugin is published on WordPress.org as **`hitobito-auth`**, and its
+automated scan rejects some things upstream does. Two rules affect merges:
+
+- **Text domain must be the slug, `hitobito-auth`.** It is set in the
+  `Text Domain:` header of `openid-connect-generic.php`, and `patch` rewrites
+  upstream's domain to whatever the header says. `phpcs.xml.dist`
+  (`WordPress.WP.I18n` → `text_domain`) must hold the same value; `doctor`
+  fails if it doesn't. Slugs may not contain "wordpress", so the old
+  `wordpress-hitobito-login` domain cannot come back.
+- **No heredoc/nowdoc (`<<<`)** in shipped PHP
+  (`PluginCheck.CodeAnalysis.Heredoc.NotAllowed`). Upstream's login button in
+  `includes/openid-connect-generic-login-form.php` used one; it is now a
+  `sprintf()`. A multi-line construct can't be a `fork-invariants.tsv` row, so
+  `doctor` greps for it instead and `patch` does **not** fix it — if a merge
+  brings one back, rewrite it by hand as `sprintf()` or plain strings.
+
+Before uploading a release, run the [Plugin Check](https://wordpress.org/plugins/plugin-check/)
+plugin (`wp plugin check hitobito-auth`). It covers rules `doctor` doesn't.
+
+## Fork invariants
+
+`tools/upstream/fork-invariants.tsv` lists the upstream members widened from
+`private` to `protected`, and two factory calls changed from `self` to
+`static`, which the subclasses rely on. **This is the dangerous part:** a clean
+merge silently restores upstream's line, and it only fails at runtime — a fatal
+on property access, or worse, `new self()` instantiating the upstream class so
+the Hitobito behaviour quietly vanishes.
+
+Deliberately **not** listed: `new self()` in
+`OpenID_Connect_Generic_Client_Wrapper::register()` and
+`OpenID_Connect_Generic_Login_Form::register()` — the Hitobito subclasses
+override `register()` instead.
+
+## Running next to OpenID Connect Generic
+
+A site may run this plugin and the real OpenID Connect Generic (e.g. Hitobito
+for members, Entra ID for staff). Shared global names broke that:
+
+| shared name | failure |
+| --- | --- |
+| classes `OpenID_Connect_Generic*`, functions `oidcg_*` | fatal: *Cannot declare class* |
+| Composer autoloader class (same suffix as upstream's) | fatal |
+| hooks `openid-connect-generic-*` | Hitobito role mapping ran on the other plugin's logins |
+| user meta `…-subject-identity` | each overwrote the other's user links |
+| session key `…-refresh`, meta `…-last-token-response` | tokens refreshed at the wrong IdP, user logged out |
+| `?action=openid-connect-authorize` | one plugin answered the other's callback |
+| shortcodes, settings slug, cron event, options, `OIDC_*` constants | last registered wins |
+
+So every upstream name is renamed per `tools/upstream/fork-renames.tsv`,
+applied by `patch` to all upstream-derived files (`openid-connect-generic.php`,
+`includes/openid-connect-generic-*.php`, `includes/functions.php`, upstream's
+tests, `phpstan.neon.dist`, `HOWTO.md`). Filenames stay upstream's so merges
+line up; `Hitobito_Plugin::hitobito_autoload()` maps `Hitobito_Oidc_*` classes
+to them. The Composer autoloader is renamed via `config.autoloader-suffix` in
+`composer.json`.
+
+**New upstream name under a new prefix?** `verify` step 5 names it: add a row
+to `fork-renames.tsv`, run `patch`.
+
+**No migration from 0.2.0** (no installs existed): old settings, user links and
+logs are not read, and the redirect URI must be re-registered with Hitobito
+(shown on the settings page). Settings now live in `hitobito_auth_settings`;
+0.2.0 actually used upstream's `openid_connect_generic_settings`, because
+upstream reads `self::OPTION_NAME`.
+
+## Runtime dependencies are committed
+
+Since 3.11.3, `bootstrap()` requires `vendor/autoload.php` for `firebase/php-jwt`
+(ID token signature checks); without it every login fails with
+`Class "Firebase\JWT\JWT" not found`. So the runtime tree is committed and a
+checkout or release zip needs no build step. `.gitignore` un-ignores only
+`vendor/autoload.php`, `vendor/composer/`, `vendor/firebase/`;
+`vendor/composer/installers/` (a composer plugin, never loaded) and dev
+dependencies stay ignored.
+
+If a merge changes `composer.json` or `composer.lock`:
+
+```bash
+composer install --no-dev --optimize-autoloader
+git add vendor && git commit -m "Refresh bundled runtime dependencies"
+```
+
+Gotchas:
+
+- Plain `composer install` writes dev packages into the autoload maps. Re-run
+  the `--no-dev` command before committing.
+- A bare `vendor` rule in `.gitignore` excludes the directory, and git cannot
+  re-include anything beneath it. The 3.11.3 merge brought exactly that back
+  from upstream; `verify` step 2 catches it.
+- If `vendor/autoload.php` is missing at runtime, `bootstrap()` shows an admin
+  notice and returns: Hitobito login is unavailable, the site keeps working.
+
+## Release notifications
+
+```bash
+bash tools/upstream/upstream.sh install-hooks    # once per clone; uninstall-hooks to remove
+```
+
+Installs `post-merge` / `post-checkout` hooks that print a banner when upstream
+has unmerged releases. They always exit 0, hit the network at most once per
+`UPSTREAM_CHECK_INTERVAL` seconds (default 86400), stay silent offline (and
+retry next time) or when there is no news, and never overwrite a foreign hook.
+`.git/hooks` is not versioned, hence once per clone. CI reports the same.
+
+## CI (Forgejo Actions on Codeberg)
+
+[`.forgejo/workflows/upstream.yml`](.forgejo/workflows/upstream.yml):
+
+| job | when | runner |
+| --- | --- | --- |
+| `fork-invariants` (`doctor`) | push to `main` / PR touching upstream files or tooling | `codeberg-tiny` |
+| `upstream-release-check` (`check`) | Mondays 06:00 UTC, or manual | `codeberg-tiny-lazy` |
+
+A red release check *is* the notification. Tags are covered by `release.yml`,
+which runs `doctor` itself. Codeberg asks for minimal pipelines, so these jobs
+are text-only, path-filtered and on the smallest (lazy: up to 24h delay)
+runners — keep it that way.
+
+Setup, once: Settings → Units → tick **Actions**. Settings → Actions →
+Runners lists the shared runners as *Global* (*Idle* = online); that confirms
+the labels exist, not that this repo may use them.
+
+Gotchas (most fail silently):
+
+- **`runs-on`**: only `codeberg-tiny` / `-small` / `-medium` (plus `-lazy`
+  variants). `docker` or `ubuntu-latest` match nothing and the job waits
+  forever for a runner.
+- **Trigger filters swallow runs** without any error: a push outside a
+  `branches:` filter or `paths:` filter produces no run at all. Prefer `if:` on
+  a job when you want visibility.
+- **The Actions sidebar lists workflows from the default branch only**; runs
+  from other branches still appear.
+- **Unset secrets expand to empty strings.** Passing `token: ${{ secrets.X }}`
+  to `actions/checkout` with X unset fails with *"Input required and not
+  supplied: token"*. This workflow uses no secrets.
+- **`'runs-on' key not defined in <job>`** in logs is noise; read further down.
+- **RAM quota includes filesystem writes**, plus 2 GB scratch per container.
+- **Public, free-licence repos only** per Codeberg's policy; not enforced for
+  private repos, but don't rely on it.

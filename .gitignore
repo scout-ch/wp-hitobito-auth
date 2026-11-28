@@ -1,1 +1,116 @@
-.vscode/launch.json
+.vs/
+.vscode/
+.ide/
+.idea/
+
+# Numerous always-ignore extensions
+*.diff
+*.err
+*.orig
+*.log
+*.rej
+*.swo
+*.swp
+*.vi
+*~
+*.sass-cache
+
+# Local Development files/folders.
+.env
+.wp-env.override.json
+phpcs.xml
+phpstan.neon
+phpunit.xml
+grumphp.yml
+.phpunit.result.cache
+clover.xml
+
+# OS or Editor folders
+.DS_Store
+Thumbs.db
+.cache
+tags.*
+.project
+.settings
+.tmproj
+*.esproj
+nbproject
+*.sublime-project
+*.sublime-workspace
+.idea
+
+# Dreamweaver added files
+_notes
+dwsync.xml
+
+# Komodo
+*.komodoproject
+.komodotools
+
+# Folders to ignore
+.hg
+.svn
+.CVS
+intermediate
+.idea
+cache
+node_modules
+# NOTE: no bare `vendor` rule here. It excluded the directory itself, and git
+# cannot re-include anything under an excluded directory — which silently
+# defeated the runtime-dependency rules further down. See the vendor/ section.
+dist
+
+# WordPress Development environment directories to ignore.
+tools/local-env/wp
+tools/local-env/wp-content/db.php
+tools/local-env/wp-content/.litespeed_conf.dat
+tools/local-env/wp-content/cache/*
+tools/local-env/wp-content/ewww/*
+tools/local-env/wp-content/litespeed/*
+!tools/local-env/wp-content/plugins/
+tools/local-env/wp-content/plugins/*
+tools/local-env/wp-content/themes/*
+tools/local-env/wp-content/uploads/*
+tools/local-env/wp-content/upgrade/*
+
+# Local Development Exceptions.
+!tools/local-env/wp-content/mu-plugins/*
+!tools/local-env/wp-content/plugins/.gitkeep
+!tools/local-env/wp-content/plugins/daggerhart-openid-connect-generic/.gitkeep
+
+# Devcontainer stuff
+tools/local-env/*
+node_modules/
+
+# Build output. Previously ignored only by accident, via the bare `vendor` rule
+# that also matched build/wordpress-hitobito-login/vendor/.
+/build/
+
+# ── vendor/ ──────────────────────────────────────────────────────────────────
+# Composer output is ignored EXCEPT the runtime dependency tree, which is
+# committed on purpose so a fresh checkout — and therefore any release zip —
+# is runnable with no build step.
+#
+# This is not optional packaging polish: upstream 3.11.3 made firebase/php-jwt
+# a RUNTIME dependency, and bootstrap() requires vendor/autoload.php. Without
+# it every login dies with `Class "Firebase\JWT\JWT" not found`.
+#
+# Dev dependencies (phpunit, phpstan, grumphp, ...) stay ignored, so
+# `composer install` without --no-dev will not add them to the repo.
+#
+# Regenerate with:
+#   composer install --no-dev --optimize-autoloader
+vendor/*
+!vendor/autoload.php
+!vendor/composer/
+!vendor/firebase/
+# composer/installers is a composer-plugin: it runs at install time and is
+# never loaded by the running plugin. 328K of dead weight in a release.
+vendor/composer/installers/
+grumphp.yml
+# Anchored: the vendored upstream release copies at the repo root.
+# Must not match tools/upstream/, which holds the sync tooling.
+/upstream/
+/docs/
+# Pristine upstream copy extracted by `upstream.sh verify` (coexistence check).
+/tools/upstream/.pristine/

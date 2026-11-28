@@ -2,38 +2,36 @@
 /**
  * Plugin Admin settings page class.
  *
- * @package   Hitobito Auth
+ * @package   Hitobito_Oidc
  * @category  Settings
  * @author    Jonathan Daggerhart <jonathan@daggerhart.com>
- * @copyright 2015-2023 daggerhart
+ * @copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
  * @license   http://www.gnu.org/licenses/gpl-2.0.txt GPL-2.0+
- *
- * Modified for Hitobito Auth by the Swiss Guide and Scout Movement (Team MiData), 2025-2026.
  */
 
 /**
- * OpenID_Connect_Generic_Settings_Page class.
+ * Hitobito_Oidc_Settings_Page class.
  *
  * Admin settings page.
  *
- * @package Hitobito Auth
+ * @package Hitobito_Oidc
  * @category  Settings
  */
-class OpenID_Connect_Generic_Settings_Page {
+class Hitobito_Oidc_Settings_Page {
 
 	/**
 	 * Local copy of the settings provided by the base plugin.
 	 *
-	 * @var OpenID_Connect_Generic_Option_Settings
+	 * @var Hitobito_Oidc_Option_Settings
 	 */
-	private $settings;
+	protected $settings;
 
 	/**
 	 * Instance of the plugin logger.
 	 *
-	 * @var OpenID_Connect_Generic_Option_Logger
+	 * @var Hitobito_Oidc_Option_Logger
 	 */
-	private $logger;
+	protected $logger;
 
 	/**
 	 * The controlled list of settings & associated defined during
@@ -41,29 +39,29 @@ class OpenID_Connect_Generic_Settings_Page {
 	 *
 	 * @var array
 	 */
-	private $settings_fields = array();
+	protected $settings_fields = array();
 
 	/**
 	 * Options page slug.
 	 *
 	 * @var string
 	 */
-	private $options_page_name = 'openid-connect-generic-settings';
+	protected $options_page_name = 'hitobito-auth-settings';
 
 	/**
 	 * Options page settings group name.
 	 *
 	 * @var string
 	 */
-	private $settings_field_group;
+	protected $settings_field_group;
 
 	/**
 	 * Settings page class constructor.
 	 *
-	 * @param OpenID_Connect_Generic_Option_Settings $settings The plugin settings object.
-	 * @param OpenID_Connect_Generic_Option_Logger   $logger   The plugin logging class object.
+	 * @param Hitobito_Oidc_Option_Settings $settings The plugin settings object.
+	 * @param Hitobito_Oidc_Option_Logger   $logger   The plugin logging class object.
 	 */
-	public function __construct( OpenID_Connect_Generic_Option_Settings $settings, OpenID_Connect_Generic_Option_Logger $logger ) {
+	public function __construct( Hitobito_Oidc_Option_Settings $settings, Hitobito_Oidc_Option_Logger $logger ) {
 
 		$this->settings             = $settings;
 		$this->logger               = $logger;
@@ -82,42 +80,40 @@ class OpenID_Connect_Generic_Settings_Page {
 	}
 
 	/**
+	 * Make a safe HTTP GET request with optional internal endpoint support.
+	 *
+	 * By default, uses wp_safe_remote_get() which blocks requests to internal/private
+	 * networks (SSRF protection). If allow_internal_idp is enabled, uses wp_remote_get()
+	 * to allow connections to localhost and private network identity providers.
+	 *
+	 * @param string $url  The URL to request.
+	 * @param array  $args Optional. Request arguments.
+	 *
+	 * @return array|WP_Error Response array or WP_Error on failure.
+	 */
+	private function http_get( $url, $args = array() ) {
+		if ( $this->settings->allow_internal_idp ) {
+			return wp_remote_get( $url, $args );
+		}
+		return wp_safe_remote_get( $url, $args );
+	}
+
+	/**
 	 * Hook the settings page into WordPress.
 	 *
-	 * @param OpenID_Connect_Generic_Option_Settings $settings A plugin settings object instance.
-	 * @param OpenID_Connect_Generic_Option_Logger   $logger   A plugin logger object instance.
+	 * @param Hitobito_Oidc_Option_Settings $settings A plugin settings object instance.
+	 * @param Hitobito_Oidc_Option_Logger   $logger   A plugin logger object instance.
 	 *
 	 * @return void
 	 */
-	public static function register( OpenID_Connect_Generic_Option_Settings $settings, OpenID_Connect_Generic_Option_Logger $logger ) {
-		$settings_page = new self( $settings, $logger );
+	public static function register( Hitobito_Oidc_Option_Settings $settings, Hitobito_Oidc_Option_Logger $logger ) {
+		$settings_page = new static( $settings, $logger );
 
 		// Add our options page the the admin menu.
 		add_action( 'admin_menu', array( $settings_page, 'admin_menu' ) );
 
 		// Register our settings.
 		add_action( 'admin_init', array( $settings_page, 'admin_init' ) );
-
-		// Add a "Settings" link to the plugin row on the Plugins page.
-		add_filter( 'plugin_action_links_' . plugin_basename( OpenID_Connect_Generic::PLUGIN_FILE ), array( $settings_page, 'plugin_action_links' ) );
-	}
-
-	/**
-	 * Implements filter plugin_action_links_{$plugin_file} to link to the settings page.
-	 *
-	 * @param array<string> $links The plugin action links.
-	 *
-	 * @return array<string>
-	 */
-	public function plugin_action_links( $links ) {
-		$settings_link = sprintf(
-			'<a href="%s">%s</a>',
-			esc_url( admin_url( 'options-general.php?page=' . $this->options_page_name ) ),
-			esc_html__( 'Settings', 'daggerhart-openid-connect-generic' )
-		);
-		array_unshift( $links, $settings_link );
-
-		return $links;
 	}
 
 	/**
@@ -128,8 +124,8 @@ class OpenID_Connect_Generic_Settings_Page {
 	 */
 	public function admin_menu() {
 		add_options_page(
-			__( 'Hitobito Auth', 'daggerhart-openid-connect-generic' ),
-			__( 'Hitobito Auth', 'daggerhart-openid-connect-generic' ),
+			__( 'OpenID Connect - Generic Client', 'hitobito-auth' ),
+			__( 'OpenID Connect Client', 'hitobito-auth' ),
 			'manage_options',
 			$this->options_page_name,
 			array( $this, 'settings_page' )
@@ -153,21 +149,28 @@ class OpenID_Connect_Generic_Settings_Page {
 
 		add_settings_section(
 			'client_settings',
-			__( 'Client Settings', 'daggerhart-openid-connect-generic' ),
+			__( 'Client Settings', 'hitobito-auth' ),
 			array( $this, 'client_settings_description' ),
 			$this->options_page_name
 		);
 
 		add_settings_section(
 			'user_settings',
-			__( 'WordPress User Settings', 'daggerhart-openid-connect-generic' ),
+			__( 'WordPress User Settings', 'hitobito-auth' ),
 			array( $this, 'user_settings_description' ),
 			$this->options_page_name
 		);
 
 		add_settings_section(
+			'authorization_settings',
+			__( 'Authorization Settings', 'hitobito-auth' ),
+			array( $this, 'authorization_settings_description' ),
+			$this->options_page_name
+		);
+
+		add_settings_section(
 			'log_settings',
-			__( 'Log Settings', 'daggerhart-openid-connect-generic' ),
+			__( 'Log Settings', 'hitobito-auth' ),
 			array( $this, 'log_settings_description' ),
 			$this->options_page_name
 		);
@@ -187,6 +190,11 @@ class OpenID_Connect_Generic_Settings_Page {
 
 				case 'select':
 					$callback = 'do_select';
+					break;
+
+				case 'ios_toggle':
+					// ← Hitobito: iOS-style toggle for simple_settings.
+					$callback = 'do_ios_toggle';
 					break;
 
 				case 'text':
@@ -212,7 +220,7 @@ class OpenID_Connect_Generic_Settings_Page {
 	 *
 	 * @return array
 	 */
-	private function get_settings_fields() {
+	protected function get_settings_fields() {
 
 		/**
 		 * Simple settings fields have:
@@ -224,60 +232,234 @@ class OpenID_Connect_Generic_Settings_Page {
 		 * - example (optional example will appear beneath description and be wrapped in <code>)
 		 */
 		$fields = array(
+			'login_type'        => array(
+				'title'       => __( 'Login Type', 'hitobito-auth' ),
+				'description' => __( 'Select how the client (login form) should provide login options.', 'hitobito-auth' ),
+				'type'        => 'select',
+				'options'     => array(
+					'button' => __( 'OpenID Connect button on login form', 'hitobito-auth' ),
+					'auto'   => __( 'Auto Login - SSO', 'hitobito-auth' ),
+				),
+				'disabled'    => defined( 'HITOBITO_AUTH_LOGIN_TYPE' ),
+				'section'     => 'client_settings',
+			),
+			'login_button_text' => array(
+				'title'       => __( 'Login Button Text', 'hitobito-auth' ),
+				'description' => __( 'Customize the text shown on the OpenID Connect login button. Leave empty to use the default text.', 'hitobito-auth' ),
+				'example'     => 'Login with Single Sign-On',
+				'type'        => 'text',
+				'section'     => 'client_settings',
+			),
 			'client_id'         => array(
-				'title'       => __( 'Client ID', 'daggerhart-openid-connect-generic' ),
-				'description' => __( 'The ID this client will be recognized as when connecting the to Identity provider server.', 'daggerhart-openid-connect-generic' ),
+				'title'       => __( 'Client ID', 'hitobito-auth' ),
+				'description' => __( 'The ID this client will be recognized as when connecting the to Identity provider server.', 'hitobito-auth' ),
 				'example'     => 'my-wordpress-client-id',
 				'type'        => 'text',
-				'disabled'    => defined( 'OIDC_CLIENT_ID' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_CLIENT_ID' ),
 				'section'     => 'client_settings',
 			),
 			'client_secret'     => array(
-				'title'       => __( 'Client Secret Key', 'daggerhart-openid-connect-generic' ),
-				'description' => __( 'Arbitrary secret key the server expects from this client. Can be anything, but should be very unique.', 'daggerhart-openid-connect-generic' ),
+				'title'       => __( 'Client Secret Key', 'hitobito-auth' ),
+				'description' => __( 'Arbitrary secret key the server expects from this client. Can be anything, but should be very unique.', 'hitobito-auth' ),
 				'type'        => 'text',
-				'disabled'    => defined( 'OIDC_CLIENT_SECRET' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_CLIENT_SECRET' ),
 				'section'     => 'client_settings',
 			),
-			'endpoint_url' => array(
-				'title'       => __( 'Hitobito URL', 'daggerhart-openid-connect-generic' ),
-				'description' => __( 'For testing please use: XXX.puzzle.ch/ and for production please use e.g. db.scout.ch', 'daggerhart-openid-connect-generic' ),
-				'type'        => 'select',
-				'options'     => wp_list_pluck( OpenID_Connect_Generic_Option_Settings::get_hitobito_instances(), 'label' ),
-				'disabled'    => defined( 'OIDC_ENDPOINT_URL' ),
+			'scope'             => array(
+				'title'       => __( 'OpenID Scope', 'hitobito-auth' ),
+				'description' => __( 'Space separated list of scopes this client should access.', 'hitobito-auth' ),
+				'example'     => 'email profile openid offline_access',
+				'type'        => 'text',
+				'disabled'    => defined( 'HITOBITO_AUTH_CLIENT_SCOPE' ),
 				'section'     => 'client_settings',
 			),
-			'create_if_does_not_exist'   => array(
-				'title'       => __( 'Create user if does not exist', 'daggerhart-openid-connect-generic' ),
-				'description' => __( 'If the user identity is not linked to an existing WordPress user, it is created. If this setting is not enabled, and if the user authenticates with an account which is not linked to an existing WordPress user, then the authentication will fail.', 'daggerhart-openid-connect-generic' ),
+			'endpoint_login'    => array(
+				'title'       => __( 'Login Endpoint URL', 'hitobito-auth' ),
+				'description' => __( 'Identify provider authorization endpoint.', 'hitobito-auth' ),
+				'example'     => 'https://example.com/oauth2/authorize',
+				'type'        => 'text',
+				'disabled'    => defined( 'HITOBITO_AUTH_ENDPOINT_LOGIN_URL' ),
+				'section'     => 'client_settings',
+			),
+			'endpoint_userinfo' => array(
+				'title'       => __( 'Userinfo Endpoint URL', 'hitobito-auth' ),
+				'description' => __( 'Identify provider User information endpoint.', 'hitobito-auth' ),
+				'example'     => 'https://example.com/oauth2/UserInfo',
+				'type'        => 'text',
+				'disabled'    => defined( 'HITOBITO_AUTH_ENDPOINT_USERINFO_URL' ),
+				'section'     => 'client_settings',
+			),
+			'endpoint_token'    => array(
+				'title'       => __( 'Token Validation Endpoint URL', 'hitobito-auth' ),
+				'description' => __( 'Identify provider token endpoint.', 'hitobito-auth' ),
+				'example'     => 'https://example.com/oauth2/token',
+				'type'        => 'text',
+				'disabled'    => defined( 'HITOBITO_AUTH_ENDPOINT_TOKEN_URL' ),
+				'section'     => 'client_settings',
+			),
+			'endpoint_end_session'    => array(
+				'title'       => __( 'End Session Endpoint URL', 'hitobito-auth' ),
+				'description' => __( 'Identify provider logout endpoint.', 'hitobito-auth' ),
+				'example'     => 'https://example.com/oauth2/logout',
+				'type'        => 'text',
+				'disabled'    => defined( 'HITOBITO_AUTH_ENDPOINT_LOGOUT_URL' ),
+				'section'     => 'client_settings',
+			),
+			'endpoint_jwks' => array(
+				'title'       => __( 'JWKS URI', 'hitobito-auth' ),
+				'description' => __( 'Identity provider JWKS (JSON Web Key Set) endpoint for JWT signature verification. Usually found at /.well-known/jwks.json', 'hitobito-auth' ),
+				'example'     => 'https://example.com/.well-known/jwks.json',
+				'type'        => 'text',
+				'disabled'    => defined( 'HITOBITO_AUTH_ENDPOINT_JWKS_URL' ),
+				'section'     => 'client_settings',
+			),
+			'issuer' => array(
+				'title'       => __( 'Issuer', 'hitobito-auth' ),
+				'description' => __( 'Identity provider issuer URL for JWT validation. If not set, the issuer will be automatically derived from the Login Endpoint URL. Only configure this if your IDP uses a different issuer than the base URL of the login endpoint.', 'hitobito-auth' ),
+				'example'     => 'https://example.com',
+				'type'        => 'text',
+				'disabled'    => defined( 'HITOBITO_AUTH_ISSUER' ),
+				'section'     => 'client_settings',
+			),
+			'jwks_cache_ttl' => array(
+				'title'       => __( 'JWKS Cache TTL (seconds)', 'hitobito-auth' ),
+				'description' => __( 'Time in seconds to cache JWKS keys. Default: 3600 (1 hour)', 'hitobito-auth' ),
+				'example'     => 3600,
+				'type'        => 'number',
+				'section'     => 'client_settings',
+			),
+			'acr_values'    => array(
+				'title'       => __( 'ACR values', 'hitobito-auth' ),
+				'description' => __( 'Use a specific defined authentication contract from the IDP - optional.', 'hitobito-auth' ),
+				'type'        => 'text',
+				'disabled'    => defined( 'HITOBITO_AUTH_ACR_VALUES' ),
+				'section'     => 'client_settings',
+			),
+			'identity_key'     => array(
+				'title'       => __( 'Identity Key', 'hitobito-auth' ),
+				'description' => __( 'Where in the user claim array to find the user\'s identification data. Possible standard values: preferred_username, name, or sub. If you\'re having trouble, use "sub".', 'hitobito-auth' ),
+				'example'     => 'preferred_username',
+				'type'        => 'text',
+				'section'     => 'client_settings',
+			),
+			'http_request_timeout'      => array(
+				'title'       => __( 'HTTP Request Timeout', 'hitobito-auth' ),
+				'description' => __( 'Set the timeout for requests made to the IDP. Default value is 5.', 'hitobito-auth' ),
+				'example'     => 30,
+				'type'        => 'text',
+				'section'     => 'client_settings',
+			),
+			'enforce_privacy'   => array(
+				'title'       => __( 'Enforce Privacy', 'hitobito-auth' ),
+				'description' => __( 'Require users be logged in to see the site.', 'hitobito-auth' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'OIDC_CREATE_IF_DOES_NOT_EXIST' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_ENFORCE_PRIVACY' ),
+				'section'     => 'authorization_settings',
+			),
+			'alternate_redirect_uri'   => array(
+				'title'       => __( 'Alternate Redirect URI', 'hitobito-auth' ),
+				'description' => __( 'Provide an alternative redirect route. Useful if your server is causing issues with the default admin-ajax method. You must flush rewrite rules after changing this setting. This can be done by saving the Permalinks settings page.', 'hitobito-auth' ),
+				'type'        => 'checkbox',
+				'section'     => 'authorization_settings',
+			),
+			'nickname_key'     => array(
+				'title'       => __( 'Nickname Key', 'hitobito-auth' ),
+				'description' => __( 'Where in the user claim array to find the user\'s nickname. Possible standard values: preferred_username, name, or sub.', 'hitobito-auth' ),
+				'example'     => 'preferred_username',
+				'type'        => 'text',
+				'section'     => 'client_settings',
+			),
+			'email_format'     => array(
+				'title'       => __( 'Email Formatting', 'hitobito-auth' ),
+				'description' => __( 'String from which the user\'s email address is built. Specify "{email}" as long as the user claim contains an email claim.', 'hitobito-auth' ),
+				'example'     => '{email}',
+				'type'        => 'text',
+				'section'     => 'client_settings',
+			),
+			'displayname_format'     => array(
+				'title'       => __( 'Display Name Formatting', 'hitobito-auth' ),
+				'description' => __( 'String from which the user\'s display name is built.', 'hitobito-auth' ),
+				'example'     => '{given_name} {family_name}',
+				'type'        => 'text',
+				'section'     => 'client_settings',
+			),
+			'identify_with_username'     => array(
+				'title'       => __( 'Identify with User Name', 'hitobito-auth' ),
+				'description' => __( 'If checked, the user\'s identity will be determined by the user name instead of the email address.', 'hitobito-auth' ),
+				'type'        => 'checkbox',
+				'section'     => 'client_settings',
+			),
+			'state_time_limit'     => array(
+				'title'       => __( 'State time limit', 'hitobito-auth' ),
+				'description' => __( 'State valid time in seconds. Defaults to 180', 'hitobito-auth' ),
+				'type'        => 'number',
+				'section'     => 'client_settings',
+			),
+			'token_refresh_enable'   => array(
+				'title'       => __( 'Enable Refresh Token', 'hitobito-auth' ),
+				'description' => __( 'If checked, support refresh tokens used to obtain access tokens from supported IDPs.', 'hitobito-auth' ),
+				'type'        => 'checkbox',
+				'section'     => 'client_settings',
+			),
+			'no_sslverify'      => array(
+				'title'       => __( 'Disable SSL Verify', 'hitobito-auth' ),
+				// translators: %1$s HTML tags for layout/styles (strong tag start with warning class), %2$s closing HTML tag for styles.
+				'description' => sprintf( __( 'Do not require SSL verification during authorization. %1$sOnly works in local development (WP_DEBUG=true, WP_ENVIRONMENT_TYPE=local).%2$s This setting is automatically disabled in production. If you need this in production, fix your SSL certificates instead.', 'hitobito-auth' ), '<br><strong class="oidc-warning">', '</strong>' ),
+				'type'        => 'checkbox',
+				'section'     => 'client_settings',
+			),
+			'allow_internal_idp'      => array(
+				'title'       => __( 'Allow Internal IDP', 'hitobito-auth' ),
+				// translators: %1$s HTML tags for layout/styles (strong tag start with warning class), %2$s closing HTML tag for styles.
+				'description' => sprintf( __( 'Allow HTTP requests to internal/private network endpoints (localhost, 127.0.0.1, 10.x.x.x, 192.168.x.x, 172.16-31.x.x). %1$sOnly enable this for local development or corporate internal identity providers. Disabling SSRF protection can expose your server to security risks.%2$s', 'hitobito-auth' ), '<br><strong class="oidc-warning">', '</strong>' ),
+				'type'        => 'checkbox',
+				'section'     => 'client_settings',
+			),
+			'link_existing_users'   => array(
+				'title'       => __( 'Link Existing Users', 'hitobito-auth' ),
+				'description' => __( 'If a WordPress account already exists with the same identity as a newly-authenticated user over OpenID Connect, login as that user instead of generating an error.', 'hitobito-auth' ),
+				'type'        => 'checkbox',
+				'disabled'    => defined( 'HITOBITO_AUTH_LINK_EXISTING_USERS' ),
 				'section'     => 'user_settings',
 			),
-			'button_txt'     => array(
-				'title'       => __( 'Button Text', 'daggerhart-openid-connect-generic' ),
-				'description' => __( 'The text shown in the button for the Hitobito login.', 'daggerhart-openid-connect-generic' ),
-				'type'        => 'text',
-				'disabled'    => defined( 'OIDC_BUTTON_TXT' ),
+			'create_if_does_not_exist'   => array(
+				'title'       => __( 'Create user if does not exist', 'hitobito-auth' ),
+				'description' => __( 'If the user identity is not linked to an existing WordPress user, it is created. If this setting is not enabled, and if the user authenticates with an account which is not linked to an existing WordPress user, then the authentication will fail.', 'hitobito-auth' ),
+				'type'        => 'checkbox',
+				'disabled'    => defined( 'HITOBITO_AUTH_CREATE_IF_DOES_NOT_EXIST' ),
+				'section'     => 'user_settings',
+			),
+			'redirect_user_back'   => array(
+				'title'       => __( 'Redirect Back to Origin Page', 'hitobito-auth' ),
+				'description' => __( 'After a successful OpenID Connect authentication, this will redirect the user back to the page on which they clicked the OpenID Connect login button. This will cause the login process to proceed in a traditional WordPress fashion. For example, users logging in through the default wp-login.php page would end up on the WordPress Dashboard and users logging in through the WooCommerce "My Account" page would end up on their account page.', 'hitobito-auth' ),
+				'type'        => 'checkbox',
+				'disabled'    => defined( 'HITOBITO_AUTH_REDIRECT_USER_BACK' ),
+				'section'     => 'user_settings',
+			),
+			'redirect_on_logout'   => array(
+				'title'       => __( 'Redirect to the login screen when session is expired', 'hitobito-auth' ),
+				'description' => __( 'When enabled, this will automatically redirect the user back to the WordPress login page if their access token has expired.', 'hitobito-auth' ),
+				'type'        => 'checkbox',
+				'disabled'    => defined( 'HITOBITO_AUTH_REDIRECT_ON_LOGOUT' ),
 				'section'     => 'user_settings',
 			),
 			'enable_logging'    => array(
-				'title'       => __( 'Enable Logging', 'daggerhart-openid-connect-generic' ),
-				'description' => __( 'Very simple log messages for debugging purposes.', 'daggerhart-openid-connect-generic' ),
+				'title'       => __( 'Enable Logging', 'hitobito-auth' ),
+				'description' => __( 'Very simple log messages for debugging purposes.', 'hitobito-auth' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'OIDC_ENABLE_LOGGING' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_ENABLE_LOGGING' ),
 				'section'     => 'log_settings',
 			),
 			'log_limit'         => array(
-				'title'       => __( 'Log Limit', 'daggerhart-openid-connect-generic' ),
-				'description' => __( 'Number of items to keep in the log. These logs are stored as an option in the database, so space is limited.', 'daggerhart-openid-connect-generic' ),
+				'title'       => __( 'Log Limit', 'hitobito-auth' ),
+				'description' => __( 'Number of items to keep in the log. These logs are stored as an option in the database, so space is limited.', 'hitobito-auth' ),
 				'type'        => 'number',
-				'disabled'    => defined( 'OIDC_LOG_LIMIT' ),
+				'disabled'    => defined( 'HITOBITO_AUTH_LOG_LIMIT' ),
 				'section'     => 'log_settings',
 			),
 		);
 
-		return apply_filters( 'openid-connect-generic-settings-fields', $fields );
+		return apply_filters( 'hitobito-auth-settings-fields', $fields );
 	}
 
 	/**
@@ -308,18 +490,24 @@ class OpenID_Connect_Generic_Settings_Page {
 	 * @return void
 	 */
 	public function settings_page() {
-		wp_enqueue_style( 'daggerhart-openid-connect-generic-admin', plugin_dir_url( __DIR__ ) . 'css/styles-admin.css', array(), OpenID_Connect_Generic::VERSION, 'all' );
+		// Handle discovery form submission before any output.
+		$this->handle_discovery_import();
 
-		$redirect_uri = admin_url( 'admin-ajax.php?action=openid-connect-authorize' );
+		wp_enqueue_style( 'wordpress-hitobito-login-admin', plugin_dir_url( __DIR__ ) . 'css/styles-admin.css', array(), Hitobito_Oidc::VERSION, 'all' );
+
+		$redirect_uri = admin_url( 'admin-ajax.php?action=hitobito-auth-authorize' );
 
 		if ( $this->settings->alternate_redirect_uri ) {
-			$redirect_uri = site_url( '/openid-connect-authorize' );
+			$redirect_uri = site_url( '/hitobito-auth-authorize' );
 		}
 		?>
 		<div class="wrap">
 			<h2><?php print esc_html( get_admin_page_title() ); ?></h2>
 
-			<?php OpenID_Connect_Generic_Button_Style::do_nav_tabs( $this->options_page_name ); ?>
+			<?php
+			// Render discovery document import form.
+			$this->render_discovery_form();
+			?>
 
 			<form method="post" action="options.php">
 				<?php
@@ -329,36 +517,23 @@ class OpenID_Connect_Generic_Settings_Page {
 				?>
 			</form>
 
-			<h4><?php esc_html_e( 'Notes', 'daggerhart-openid-connect-generic' ); ?></h4>
+			<h4><?php esc_html_e( 'Notes', 'hitobito-auth' ); ?></h4>
 
 			<p class="description">
-				<strong><?php esc_html_e( 'Redirect URL:', 'daggerhart-openid-connect-generic' ); ?></strong>
+				<strong><?php esc_html_e( 'Redirect URI', 'hitobito-auth' ); ?></strong>
 				<code><?php print esc_url( $redirect_uri ); ?></code>
 			</p>
 			<p class="description">
-				<strong><?php esc_html_e( 'Login Button Shortcode', 'daggerhart-openid-connect-generic' ); ?></strong>
-				<code>[openid_connect_generic_login_button]</code>
+				<strong><?php esc_html_e( 'Login Button Shortcode', 'hitobito-auth' ); ?></strong>
+				<code>[hitobito_login_button]</code>
 			</p>
 			<p class="description">
-				<strong><?php esc_html_e( 'Authentication URL Shortcode', 'daggerhart-openid-connect-generic' ); ?></strong>
-				<code>[openid_connect_generic_auth_url]</code>
+				<strong><?php esc_html_e( 'Authentication URL Shortcode', 'hitobito-auth' ); ?></strong>
+				<code>[hitobito_auth_url]</code>
 			</p>
-			<p class="description">
-				<strong><?php esc_html_e( 'MiData Docu', 'daggerhart-openid-connect-generic' ); ?></strong>
-				<code><a href="https://docu.scout.ch/">docu.scout.ch/</a></code>
-			</p>
-			<p class="description">
-				<strong><?php esc_html_e( 'This Plugin was developed by Schlumpf and Vivo during the Hitobito Hackathon 2025. ', 'daggerhart-openid-connect-generic' ); ?></strong>
-			</p>
-			<p class="description">
-				<strong><?php esc_html_e( '(c) 2025-2026 Swiss Guide and Scout Movement', 'daggerhart-openid-connect-generic' ); ?></strong>
-			</p>
-			<p class="description">
-				<?php esc_html_e( 'Based on OpenID Connect Generic by Jonathan Daggerhart, Tim Nolte and contributors, licensed under GPLv2 or later.', 'daggerhart-openid-connect-generic' ); ?>
-				<a href="https://github.com/oidc-wp/openid-connect-generic" target="_blank" rel="noopener noreferrer">github.com/oidc-wp/openid-connect-generic</a>
-			</p>
+
 			<?php if ( $this->settings->enable_logging ) { ?>
-				<h2><?php esc_html_e( 'Logs', 'daggerhart-openid-connect-generic' ); ?></h2>
+				<h2><?php esc_html_e( 'Logs', 'hitobito-auth' ); ?></h2>
 				<div id="logger-table-wrapper">
 					<?php print wp_kses_post( $this->logger->get_logs_table() ); ?>
 				</div>
@@ -447,7 +622,7 @@ class OpenID_Connect_Generic_Settings_Page {
 		<p class="description">
 			<?php print wp_kses_post( $field['description'] ); ?>
 			<?php if ( isset( $field['example'] ) ) : ?>
-				<br/><strong><?php esc_html_e( 'Example', 'daggerhart-openid-connect-generic' ); ?>: </strong>
+				<br/><strong><?php esc_html_e( 'Example', 'hitobito-auth' ); ?>: </strong>
 				<code><?php print esc_html( $field['example'] ); ?></code>
 			<?php endif; ?>
 		</p>
@@ -460,7 +635,7 @@ class OpenID_Connect_Generic_Settings_Page {
 	 * @return void
 	 */
 	public function client_settings_description() {
-		esc_html_e( 'Enter your OpenID Connect identity provider settings.', 'daggerhart-openid-connect-generic' );
+		esc_html_e( 'Enter your OpenID Connect identity provider settings.', 'hitobito-auth' );
 	}
 
 	/**
@@ -469,7 +644,7 @@ class OpenID_Connect_Generic_Settings_Page {
 	 * @return void
 	 */
 	public function user_settings_description() {
-		esc_html_e( 'Modify the interaction between your Hitobito and WordPress the users.', 'daggerhart-openid-connect-generic' );
+		esc_html_e( 'Modify the interaction between OpenID Connect and WordPress users.', 'hitobito-auth' );
 	}
 
 	/**
@@ -478,7 +653,7 @@ class OpenID_Connect_Generic_Settings_Page {
 	 * @return void
 	 */
 	public function authorization_settings_description() {
-		esc_html_e( 'Control the authorization mechanics of the site.', 'daggerhart-openid-connect-generic' );
+		esc_html_e( 'Control the authorization mechanics of the site.', 'hitobito-auth' );
 	}
 
 	/**
@@ -487,6 +662,283 @@ class OpenID_Connect_Generic_Settings_Page {
 	 * @return void
 	 */
 	public function log_settings_description() {
-		esc_html_e( 'Log information about login attempts through OpenID Connect Generic.', 'daggerhart-openid-connect-generic' );
+		esc_html_e( 'Log information about login attempts through OpenID Connect Generic.', 'hitobito-auth' );
+	}
+
+	/**
+	 * Fetch OpenID Connect discovery document from provider.
+	 *
+	 * @param string $discovery_url The discovery document URL (.well-known/openid-configuration).
+	 *
+	 * @return array|WP_Error Array of discovery data on success, WP_Error on failure.
+	 */
+	private function fetch_discovery_document( $discovery_url ) {
+		// Validate URL is provided.
+		if ( empty( $discovery_url ) ) {
+			return new WP_Error(
+				'empty-discovery-url',
+				__( 'Please enter a discovery URL.', 'hitobito-auth' )
+			);
+		}
+
+		// Validate HTTPS in production.
+		$parsed_url = wp_parse_url( $discovery_url );
+		if ( ! $parsed_url || ! isset( $parsed_url['scheme'] ) ) {
+			return new WP_Error(
+				'invalid-discovery-url',
+				__( 'Invalid discovery URL format.', 'hitobito-auth' )
+			);
+		}
+
+		// Require HTTPS except in local development.
+		$is_local_dev = defined( 'WP_DEBUG' ) && WP_DEBUG === true &&
+			( ! defined( 'WP_ENVIRONMENT_TYPE' ) || WP_ENVIRONMENT_TYPE === 'local' );
+
+		if ( 'https' !== $parsed_url['scheme'] && ! $is_local_dev ) {
+			return new WP_Error(
+				'discovery-url-not-https',
+				__( 'Discovery URL must use HTTPS in production environments.', 'hitobito-auth' )
+			);
+		}
+
+		// Fetch discovery document.
+		$response = $this->http_get(
+			$discovery_url,
+			array(
+				'timeout' => 10,
+				'headers' => array(
+					'Accept' => 'application/json',
+				),
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return new WP_Error(
+				'discovery-fetch-failed',
+				sprintf(
+					/* translators: %s: error message */
+					__( 'Failed to fetch discovery document: %s', 'hitobito-auth' ),
+					$response->get_error_message()
+				)
+			);
+		}
+
+		$response_code = wp_remote_retrieve_response_code( $response );
+		if ( 200 !== $response_code ) {
+			return new WP_Error(
+				'discovery-fetch-failed',
+				sprintf(
+					/* translators: %d: HTTP status code */
+					__( 'Discovery document request returned HTTP %d.', 'hitobito-auth' ),
+					$response_code
+				)
+			);
+		}
+
+		// Parse JSON response.
+		$body = wp_remote_retrieve_body( $response );
+		$discovery = json_decode( $body, true );
+
+		if ( null === $discovery || ! is_array( $discovery ) ) {
+			return new WP_Error(
+				'discovery-invalid-json',
+				__( 'Discovery document is not valid JSON.', 'hitobito-auth' )
+			);
+		}
+
+		// Validate required fields are present.
+		$required_fields = array( 'authorization_endpoint', 'token_endpoint', 'jwks_uri' );
+		$missing_fields = array();
+
+		foreach ( $required_fields as $field ) {
+			if ( ! isset( $discovery[ $field ] ) || empty( $discovery[ $field ] ) ) {
+				$missing_fields[] = $field;
+			}
+		}
+
+		if ( ! empty( $missing_fields ) ) {
+			return new WP_Error(
+				'discovery-missing-fields',
+				sprintf(
+					/* translators: %s: comma-separated list of missing fields */
+					__( 'Discovery document is missing required fields: %s', 'hitobito-auth' ),
+					implode( ', ', $missing_fields )
+				)
+			);
+		}
+
+		return $discovery;
+	}
+
+	/**
+	 * Populate plugin settings from discovery document.
+	 *
+	 * Maps discovery document fields to plugin setting keys.
+	 * Does not save to database - only updates in-memory values.
+	 *
+	 * @param array $discovery The discovery document data.
+	 *
+	 * @return array Array of setting keys that were populated.
+	 */
+	private function populate_settings_from_discovery( $discovery ) {
+		$populated_fields = array();
+
+		// Map discovery fields to plugin settings.
+		$field_mapping = array(
+			'authorization_endpoint' => 'endpoint_login',
+			'token_endpoint'         => 'endpoint_token',
+			'userinfo_endpoint'      => 'endpoint_userinfo',
+			'jwks_uri'               => 'endpoint_jwks',
+			'issuer'                 => 'issuer',
+			'end_session_endpoint'   => 'endpoint_end_session',
+		);
+
+		foreach ( $field_mapping as $discovery_key => $setting_key ) {
+			if ( isset( $discovery[ $discovery_key ] ) && ! empty( $discovery[ $discovery_key ] ) ) {
+				// Update the setting value (not saved yet).
+				$this->settings->{ $setting_key } = $discovery[ $discovery_key ];
+				$populated_fields[] = $setting_key;
+			}
+		}
+
+		return $populated_fields;
+	}
+
+	/**
+	 * Handle discovery document import form submission.
+	 *
+	 * Checks if the discovery form was submitted, validates it,
+	 * fetches the discovery document, and populates settings.
+	 *
+	 * @return void
+	 */
+	private function handle_discovery_import() {
+		// Check if discovery form was submitted.
+		if ( ! isset( $_POST['oidc_discovery_submit'] ) ) {
+			return;
+		}
+
+		// Verify nonce.
+		if (
+			! isset( $_POST['oidc_discovery_nonce'] ) ||
+			! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['oidc_discovery_nonce'] ) ), 'oidc_discovery_import' )
+		) {
+			add_settings_error(
+				'hitobito-auth',
+				'invalid-nonce',
+				__( 'Security check failed. Please try again.', 'hitobito-auth' ),
+				'error'
+			);
+			return;
+		}
+
+		// Get discovery URL from form.
+		$discovery_url = isset( $_POST['oidc_discovery_url'] )
+			? esc_url_raw( wp_unslash( $_POST['oidc_discovery_url'] ) )
+			: '';
+
+		// Fetch discovery document.
+		$discovery = $this->fetch_discovery_document( $discovery_url );
+
+		if ( is_wp_error( $discovery ) ) {
+			add_settings_error(
+				'hitobito-auth',
+				$discovery->get_error_code(),
+				$discovery->get_error_message(),
+				'error'
+			);
+			return;
+		}
+
+		// Populate settings from discovery document.
+		$populated_fields = $this->populate_settings_from_discovery( $discovery );
+
+		// Log the import.
+		$this->logger->log(
+			sprintf(
+				'Configuration loaded from discovery URL: %s. Populated fields: %s',
+				$discovery_url,
+				implode( ', ', $populated_fields )
+			),
+			'discovery-import'
+		);
+
+		// Show success message.
+		$field_count = count( $populated_fields );
+		add_settings_error(
+			'hitobito-auth',
+			'discovery-success',
+			sprintf(
+				/* translators: %d: number of fields populated */
+				_n(
+					'Configuration loaded successfully! %d field was populated. Review the settings below and click "Save Changes" to apply.',
+					'Configuration loaded successfully! %d fields were populated. Review the settings below and click "Save Changes" to apply.',
+					$field_count,
+					'hitobito-auth'
+				),
+				$field_count
+			),
+			'success'
+		);
+	}
+
+	/**
+	 * Render the discovery document import form.
+	 *
+	 * Outputs HTML form for importing configuration from discovery document.
+	 * Collapsed by default if endpoint_login is already configured.
+	 *
+	 * @return void
+	 */
+	private function render_discovery_form() {
+		// Auto-expand if plugin is not yet configured.
+		$is_configured = ! empty( $this->settings->endpoint_login );
+		$open_attribute = $is_configured ? '' : ' open';
+		?>
+		<details<?php echo esc_attr( $open_attribute ); ?> class="oidc-discovery-section">
+			<summary class="oidc-discovery-summary">
+				⚡ <?php esc_html_e( 'Quick Setup: Import from Discovery Document', 'hitobito-auth' ); ?>
+			</summary>
+			<div class="notice notice-info inline oidc-discovery-content">
+				<p>
+					<?php esc_html_e( 'Auto-populate endpoint settings from your identity provider\'s OpenID Connect discovery document. After loading, review the populated fields below and click "Save Changes" to apply.', 'hitobito-auth' ); ?>
+				</p>
+				<form method="post" action="">
+					<?php wp_nonce_field( 'oidc_discovery_import', 'oidc_discovery_nonce' ); ?>
+					<table class="form-table">
+						<tr>
+							<th scope="row">
+								<label for="oidc_discovery_url">
+									<?php esc_html_e( 'Discovery URL', 'hitobito-auth' ); ?>
+								</label>
+							</th>
+							<td>
+								<input
+									type="url"
+									id="oidc_discovery_url"
+									name="oidc_discovery_url"
+									class="regular-text oidc-discovery-url-input"
+									placeholder="https://your-idp.com/.well-known/openid-configuration"
+								/>
+								<p class="description">
+									<?php esc_html_e( 'Enter your identity provider\'s OpenID Connect discovery endpoint URL.', 'hitobito-auth' ); ?>
+									<br>
+									<strong><?php esc_html_e( 'Examples:', 'hitobito-auth' ); ?></strong>
+									<br>
+									• Auth0: <code>https://{tenant}.{region}.auth0.com/.well-known/openid-configuration</code>
+									<br>
+									• Keycloak: <code>https://{domain}/realms/{realm}/.well-known/openid-configuration</code>
+									<br>
+									• Okta: <code>https://{domain}/.well-known/openid-configuration</code>
+								</p>
+							</td>
+						</tr>
+					</table>
+					<?php submit_button( __( 'Load Configuration', 'hitobito-auth' ), 'secondary', 'oidc_discovery_submit', false ); ?>
+				</form>
+			</div>
+		</details>
+		<hr class="oidc-discovery-separator">
+		<?php
 	}
 }

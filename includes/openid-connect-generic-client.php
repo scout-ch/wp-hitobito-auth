@@ -2,29 +2,27 @@
 /**
  * Plugin OIDC/oAuth client class.
  *
- * @package   Hitobito Auth
+ * @package   Hitobito_Oidc
  * @category  Authentication
  * @author    Jonathan Daggerhart <jonathan@daggerhart.com>
- * @copyright 2015-2020 daggerhart
+ * @copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
  * @license   http://www.gnu.org/licenses/gpl-2.0.txt GPL-2.0+
- *
- * Modified for Hitobito Auth by the Swiss Guide and Scout Movement (Team MiData), 2025-2026.
  */
 
 /**
- * OpenID_Connect_Generic_Client class.
+ * Hitobito_Oidc_Client class.
  *
  * Plugin OIDC/oAuth client class.
  *
- * @package  Hitobito Auth
+ * @package  Hitobito_Oidc
  * @category Authentication
  */
-class OpenID_Connect_Generic_Client {
+class Hitobito_Oidc_Client {
 
 	/**
 	 * The OIDC/oAuth client ID.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::client_id
+	 * @see Hitobito_Oidc_Option_Settings::client_id
 	 *
 	 * @var string
 	 */
@@ -33,7 +31,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The OIDC/oAuth client secret.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::client_secret
+	 * @see Hitobito_Oidc_Option_Settings::client_secret
 	 *
 	 * @var string
 	 */
@@ -42,7 +40,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The OIDC/oAuth scopes.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::scope
+	 * @see Hitobito_Oidc_Option_Settings::scope
 	 *
 	 * @var string
 	 */
@@ -51,7 +49,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The OIDC/oAuth authorization endpoint URL.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::endpoint_login
+	 * @see Hitobito_Oidc_Option_Settings::endpoint_login
 	 *
 	 * @var string
 	 */
@@ -60,7 +58,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The OIDC/oAuth User Information endpoint URL.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::endpoint_userinfo
+	 * @see Hitobito_Oidc_Option_Settings::endpoint_userinfo
 	 *
 	 * @var string
 	 */
@@ -69,7 +67,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The OIDC/oAuth token validation endpoint URL.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::endpoint_token
+	 * @see Hitobito_Oidc_Option_Settings::endpoint_token
 	 *
 	 * @var string
 	 */
@@ -78,7 +76,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The login flow "ajax" endpoint URI.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::redirect_uri
+	 * @see Hitobito_Oidc_Option_Settings::redirect_uri
 	 *
 	 * @var string
 	 */
@@ -87,7 +85,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The specifically requested authentication contract at the IDP
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::acr_values
+	 * @see Hitobito_Oidc_Option_Settings::acr_values
 	 *
 	 * @var string
 	 */
@@ -96,7 +94,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The JWKS endpoint URL for JWT signature verification.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::endpoint_jwks
+	 * @see Hitobito_Oidc_Option_Settings::endpoint_jwks
 	 *
 	 * @var string
 	 */
@@ -105,7 +103,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The issuer URL for JWT validation.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::issuer
+	 * @see Hitobito_Oidc_Option_Settings::issuer
 	 *
 	 * @var string
 	 */
@@ -114,7 +112,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The JWKS cache TTL in seconds.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::jwks_cache_ttl
+	 * @see Hitobito_Oidc_Option_Settings::jwks_cache_ttl
 	 *
 	 * @var int
 	 */
@@ -123,7 +121,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The state time limit. States are only valid for 3 minutes.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::state_time_limit
+	 * @see Hitobito_Oidc_Option_Settings::state_time_limit
 	 *
 	 * @var int
 	 */
@@ -132,7 +130,7 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * Allow HTTP requests to internal/private network endpoints.
 	 *
-	 * @see OpenID_Connect_Generic_Option_Settings::allow_internal_idp
+	 * @see Hitobito_Oidc_Option_Settings::allow_internal_idp
 	 *
 	 * @var bool
 	 */
@@ -141,27 +139,27 @@ class OpenID_Connect_Generic_Client {
 	/**
 	 * The logger object instance.
 	 *
-	 * @var OpenID_Connect_Generic_Option_Logger
+	 * @var Hitobito_Oidc_Option_Logger
 	 */
 	private $logger;
 
 	/**
 	 * Client constructor.
 	 *
-	 * @param string                               $client_id          @see OpenID_Connect_Generic_Option_Settings::client_id for description.
-	 * @param string                               $client_secret      @see OpenID_Connect_Generic_Option_Settings::client_secret for description.
-	 * @param string                               $scope              @see OpenID_Connect_Generic_Option_Settings::scope for description.
-	 * @param string                               $endpoint_login     @see OpenID_Connect_Generic_Option_Settings::endpoint_login for description.
-	 * @param string                               $endpoint_userinfo  @see OpenID_Connect_Generic_Option_Settings::endpoint_userinfo for description.
-	 * @param string                               $endpoint_token     @see OpenID_Connect_Generic_Option_Settings::endpoint_token for description.
-	 * @param string                               $redirect_uri       @see OpenID_Connect_Generic_Option_Settings::redirect_uri for description.
-	 * @param string                               $acr_values         @see OpenID_Connect_Generic_Option_Settings::acr_values for description.
-	 * @param string                               $endpoint_jwks      @see OpenID_Connect_Generic_Option_Settings::endpoint_jwks for description.
-	 * @param string                               $issuer             @see OpenID_Connect_Generic_Option_Settings::issuer for description.
-	 * @param int                                  $jwks_cache_ttl     @see OpenID_Connect_Generic_Option_Settings::jwks_cache_ttl for description.
-	 * @param int                                  $state_time_limit   @see OpenID_Connect_Generic_Option_Settings::state_time_limit for description.
-	 * @param bool                                 $allow_internal_idp @see OpenID_Connect_Generic_Option_Settings::allow_internal_idp for description.
-	 * @param OpenID_Connect_Generic_Option_Logger $logger             The plugin logging object instance.
+	 * @param string                               $client_id          @see Hitobito_Oidc_Option_Settings::client_id for description.
+	 * @param string                               $client_secret      @see Hitobito_Oidc_Option_Settings::client_secret for description.
+	 * @param string                               $scope              @see Hitobito_Oidc_Option_Settings::scope for description.
+	 * @param string                               $endpoint_login     @see Hitobito_Oidc_Option_Settings::endpoint_login for description.
+	 * @param string                               $endpoint_userinfo  @see Hitobito_Oidc_Option_Settings::endpoint_userinfo for description.
+	 * @param string                               $endpoint_token     @see Hitobito_Oidc_Option_Settings::endpoint_token for description.
+	 * @param string                               $redirect_uri       @see Hitobito_Oidc_Option_Settings::redirect_uri for description.
+	 * @param string                               $acr_values         @see Hitobito_Oidc_Option_Settings::acr_values for description.
+	 * @param string                               $endpoint_jwks      @see Hitobito_Oidc_Option_Settings::endpoint_jwks for description.
+	 * @param string                               $issuer             @see Hitobito_Oidc_Option_Settings::issuer for description.
+	 * @param int                                  $jwks_cache_ttl     @see Hitobito_Oidc_Option_Settings::jwks_cache_ttl for description.
+	 * @param int                                  $state_time_limit   @see Hitobito_Oidc_Option_Settings::state_time_limit for description.
+	 * @param bool                                 $allow_internal_idp @see Hitobito_Oidc_Option_Settings::allow_internal_idp for description.
+	 * @param Hitobito_Oidc_Option_Logger $logger             The plugin logging object instance.
 	 */
 	public function __construct( $client_id, $client_secret, $scope, $endpoint_login, $endpoint_userinfo, $endpoint_token, $redirect_uri, $acr_values, $endpoint_jwks, $issuer, $jwks_cache_ttl, $state_time_limit, $allow_internal_idp, $logger ) {
 		$this->client_id = $client_id;
@@ -268,23 +266,12 @@ class OpenID_Connect_Generic_Client {
 
 		// Check the client request state.
 		if ( ! isset( $request['state'] ) ) {
-			do_action( 'openid-connect-generic-no-state-provided' );
-			return new WP_Error( 'missing-state', __( 'Missing state.', 'daggerhart-openid-connect-generic' ), $request );
+			do_action( 'hitobito-auth-no-state-provided' );
+			return new WP_Error( 'missing-state', __( 'Missing state.', 'hitobito-auth' ), $request );
 		}
 
-		// Check the state
-		$state_check = $this->check_state( $request['state'] );
-
-		if ( true !== $state_check ) {
-			switch ( $state_check ) {
-				case 'expired':
-					return new WP_Error( 'expired-state', __( 'The login session is expired. Please reload the page and try again.', 'daggerhart-openid-connect-generic' ), $request );
-
-				case 'missing':
-				case 'invalid':
-				default:
-					return new WP_Error( 'invalid-state', __( 'The login session is invalid or expired. Please reload the page and try again.', 'daggerhart-openid-connect-generic' ), $request );
-			}
+		if ( ! $this->check_state( $request['state'] ) ) {
+			return new WP_Error( 'invalid-state', __( 'Invalid state.', 'hitobito-auth' ), $request );
 		}
 
 		return $request;
@@ -299,7 +286,7 @@ class OpenID_Connect_Generic_Client {
 	 */
 	public function get_authentication_code( $request ) {
 		if ( ! isset( $request['code'] ) ) {
-			return new WP_Error( 'missing-authentication-code', __( 'Missing authentication code.', 'daggerhart-openid-connect-generic' ), $request );
+			return new WP_Error( 'missing-authentication-code', __( 'Missing authentication code.', 'hitobito-auth' ), $request );
 		}
 
 		return $request['code'];
@@ -335,7 +322,7 @@ class OpenID_Connect_Generic_Client {
 		}
 
 		// Allow modifications to the request.
-		$request = apply_filters( 'openid-connect-generic-alter-request', $request, 'get-authentication-token' );
+		$request = apply_filters( 'hitobito-auth-alter-request', $request, 'get-authentication-token' );
 
 		// Call the server and ask for a token.
 		$start_time = microtime( true );
@@ -344,7 +331,7 @@ class OpenID_Connect_Generic_Client {
 		$this->logger->log( $this->endpoint_token, 'request_authentication_token', $end_time - $start_time );
 
 		if ( is_wp_error( $response ) ) {
-			$response->add( 'request_authentication_token', __( 'Request for authentication token failed.', 'daggerhart-openid-connect-generic' ) );
+			$response->add( 'request_authentication_token', __( 'Request for authentication token failed.', 'hitobito-auth' ) );
 		}
 
 		return $response;
@@ -368,7 +355,7 @@ class OpenID_Connect_Generic_Client {
 		);
 
 		// Allow modifications to the request.
-		$request = apply_filters( 'openid-connect-generic-alter-request', $request, 'refresh-token' );
+		$request = apply_filters( 'hitobito-auth-alter-request', $request, 'refresh-token' );
 
 		// Call the server and ask for new tokens.
 		$start_time = microtime( true );
@@ -377,7 +364,7 @@ class OpenID_Connect_Generic_Client {
 		$this->logger->log( $this->endpoint_token, 'request_new_tokens', $end_time - $start_time );
 
 		if ( is_wp_error( $response ) ) {
-			$response->add( 'refresh_token', __( 'Refresh token failed.', 'daggerhart-openid-connect-generic' ) );
+			$response->add( 'refresh_token', __( 'Refresh token failed.', 'hitobito-auth' ) );
 		}
 
 		return $response;
@@ -392,7 +379,7 @@ class OpenID_Connect_Generic_Client {
 	 */
 	public function get_token_response( $token_result ) {
 		if ( ! isset( $token_result['body'] ) ) {
-			return new WP_Error( 'missing-token-body', __( 'Missing token body.', 'daggerhart-openid-connect-generic' ), $token_result );
+			return new WP_Error( 'missing-token-body', __( 'Missing token body.', 'hitobito-auth' ), $token_result );
 		}
 
 		// Extract the token response from token.
@@ -400,7 +387,7 @@ class OpenID_Connect_Generic_Client {
 
 		// Check that the token response body was able to be parsed.
 		if ( is_null( $token_response ) ) {
-			return new WP_Error( 'invalid-token', __( 'Invalid token.', 'daggerhart-openid-connect-generic' ), $token_result );
+			return new WP_Error( 'invalid-token', __( 'Invalid token.', 'hitobito-auth' ), $token_result );
 		}
 
 		if ( isset( $token_response['error'] ) ) {
@@ -424,7 +411,7 @@ class OpenID_Connect_Generic_Client {
 	 */
 	public function request_userinfo( $access_token ) {
 		// Allow modifications to the request.
-		$request = apply_filters( 'openid-connect-generic-alter-request', array(), 'get-userinfo' );
+		$request = apply_filters( 'hitobito-auth-alter-request', array(), 'get-userinfo' );
 
 		/*
 		 * Section 5.3.1 of the spec recommends sending the access token using the authorization header
@@ -461,7 +448,7 @@ class OpenID_Connect_Generic_Client {
 		$this->logger->log( $this->endpoint_userinfo, 'request_userinfo', $end_time - $start_time );
 
 		if ( is_wp_error( $response ) ) {
-			$response->add( 'request_userinfo', __( 'Request for userinfo failed.', 'daggerhart-openid-connect-generic' ) );
+			$response->add( 'request_userinfo', __( 'Request for userinfo failed.', 'hitobito-auth' ) );
 		}
 
 		return $response;
@@ -478,14 +465,15 @@ class OpenID_Connect_Generic_Client {
 		// New state with cryptographically secure random bytes.
 		$state = bin2hex( random_bytes( 16 ) );
 		$state_value = array(
-			'redirect_to' => $redirect_to,
-			'created'     => time(),
+			$state => array(
+				'redirect_to' => $redirect_to,
+			),
 		);
 
 		// Allow storing more data with the state. Eg. to identify user relationships.
-		$state_value = apply_filters( 'openid-connect-generic-new-state-value', $state_value, $this );
+		$state_value = apply_filters( 'hitobito-auth-new-state-value', $state_value, $this );
 
-		set_transient( 'openid-connect-generic-state--' . $state, $state_value, $this->state_time_limit );
+		set_transient( 'hitobito-auth-state--' . $state, $state_value, $this->state_time_limit );
 
 		return $state;
 	}
@@ -499,29 +487,20 @@ class OpenID_Connect_Generic_Client {
 	 */
 	public function check_state( $state ) {
 
-		$transient_key = 'openid-connect-generic-state--' . $state;
-		$state_data    = get_transient( $transient_key );
+		$state_found = true;
 
-		if ( false === $state_data ) {
-			do_action( 'openid-connect-generic-state-missing', $state );
-			return 'missing';
+		if ( ! get_option( '_transient_hitobito-auth-state--' . $state ) ) {
+			do_action( 'hitobito-auth-state-not-found', $state );
+			$state_found = false;
 		}
 
-		if ( ! is_array( $state_data ) || empty( $state_data['created'] ) ) {
-			do_action( 'openid-connect-generic-state-invalid', $state, $state_data );
-			return 'invalid';
+		$valid = get_transient( 'hitobito-auth-state--' . $state );
+
+		if ( ! $valid && $state_found ) {
+			do_action( 'hitobito-auth-state-expired', $state );
 		}
 
-		$age = time() - (int) $state_data['created'];
-
-		if ( $age > $this->state_time_limit ) {
-			do_action( 'openid-connect-generic-state-expired', $state, $age, $state_data );
-			return 'expired';
-		}
-
-		do_action( 'openid-connect-generic-state-validated', $state, $age, $state_data );
-
-		return true;
+		return boolval( $valid );
 	}
 
 	/**
@@ -533,7 +512,7 @@ class OpenID_Connect_Generic_Client {
 	 */
 	public function get_authentication_state( $request ) {
 		if ( ! isset( $request['state'] ) ) {
-			return new WP_Error( 'missing-authentication-state', __( 'Missing authentication state.', 'daggerhart-openid-connect-generic' ), $request );
+			return new WP_Error( 'missing-authentication-state', __( 'Missing authentication state.', 'hitobito-auth' ), $request );
 		}
 
 		return $request['state'];
@@ -570,7 +549,7 @@ class OpenID_Connect_Generic_Client {
 	public function get_id_token_claim( $token_response ) {
 		// Validate there is an id_token.
 		if ( ! isset( $token_response['id_token'] ) ) {
-			return new WP_Error( 'no-identity-token', __( 'No identity token.', 'daggerhart-openid-connect-generic' ), $token_response );
+			return new WP_Error( 'no-identity-token', __( 'No identity token.', 'hitobito-auth' ), $token_response );
 		}
 
 		// Check if JWKS endpoint is configured for JWT signature verification.
@@ -581,7 +560,7 @@ class OpenID_Connect_Generic_Client {
 				: $this->get_issuer_from_endpoint( $this->endpoint_login );
 
 			// Use JWT validator for secure signature verification.
-			$jwt_validator = new OpenID_Connect_Generic_JWT_Validator(
+			$jwt_validator = new Hitobito_Oidc_JWT_Validator(
 				$this->endpoint_jwks,
 				$this->client_id,
 				$issuer,
@@ -610,7 +589,7 @@ class OpenID_Connect_Generic_Client {
 		$tmp = explode( '.', $token_response['id_token'] );
 
 		if ( ! isset( $tmp[1] ) ) {
-			return new WP_Error( 'missing-identity-token', __( 'Missing identity token.', 'daggerhart-openid-connect-generic' ), $token_response );
+			return new WP_Error( 'missing-identity-token', __( 'Missing identity token.', 'hitobito-auth' ), $token_response );
 		}
 
 		// Extract the id_token's claims from the token (no signature verification).
@@ -669,30 +648,30 @@ class OpenID_Connect_Generic_Client {
 	 */
 	public function validate_id_token_claim( $id_token_claim ) {
 		if ( ! is_array( $id_token_claim ) ) {
-			return new WP_Error( 'bad-id-token-claim', __( 'Bad ID token claim.', 'daggerhart-openid-connect-generic' ), $id_token_claim );
+			return new WP_Error( 'bad-id-token-claim', __( 'Bad ID token claim.', 'hitobito-auth' ), $id_token_claim );
 		}
 
 		// Validate the identification data and its value.
 		if ( ! isset( $id_token_claim['sub'] ) || empty( $id_token_claim['sub'] ) ) {
-			return new WP_Error( 'no-subject-identity', __( 'No subject identity.', 'daggerhart-openid-connect-generic' ), $id_token_claim );
+			return new WP_Error( 'no-subject-identity', __( 'No subject identity.', 'hitobito-auth' ), $id_token_claim );
 		}
 
 		// Validate expiration claim.
 		if ( ! isset( $id_token_claim['exp'] ) ) {
-			return new WP_Error( 'missing-exp', __( 'Token missing expiration claim.', 'daggerhart-openid-connect-generic' ), $id_token_claim );
+			return new WP_Error( 'missing-exp', __( 'Token missing expiration claim.', 'hitobito-auth' ), $id_token_claim );
 		}
 		if ( time() >= $id_token_claim['exp'] ) {
-			return new WP_Error( 'token-expired', __( 'Token has expired.', 'daggerhart-openid-connect-generic' ), $id_token_claim );
+			return new WP_Error( 'token-expired', __( 'Token has expired.', 'hitobito-auth' ), $id_token_claim );
 		}
 
 		// Validate issued at claim.
 		if ( ! isset( $id_token_claim['iat'] ) ) {
-			return new WP_Error( 'missing-iat', __( 'Token missing issued at claim.', 'daggerhart-openid-connect-generic' ), $id_token_claim );
+			return new WP_Error( 'missing-iat', __( 'Token missing issued at claim.', 'hitobito-auth' ), $id_token_claim );
 		}
 
 		// Validate audience claim matches client_id (can be string or array).
 		if ( ! isset( $id_token_claim['aud'] ) ) {
-			return new WP_Error( 'missing-aud', __( 'Token missing audience claim.', 'daggerhart-openid-connect-generic' ), $id_token_claim );
+			return new WP_Error( 'missing-aud', __( 'Token missing audience claim.', 'hitobito-auth' ), $id_token_claim );
 		}
 
 		$aud = $id_token_claim['aud'];
@@ -705,7 +684,7 @@ class OpenID_Connect_Generic_Client {
 		}
 
 		if ( ! $audience_valid ) {
-			return new WP_Error( 'invalid-aud', __( 'Token audience does not match client.', 'daggerhart-openid-connect-generic' ), $id_token_claim );
+			return new WP_Error( 'invalid-aud', __( 'Token audience does not match client.', 'hitobito-auth' ), $id_token_claim );
 		}
 
 		// Validate issuer claim if configured or endpoint_login is available.
@@ -715,13 +694,13 @@ class OpenID_Connect_Generic_Client {
 
 		if ( ! empty( $expected_issuer ) ) {
 			if ( ! isset( $id_token_claim['iss'] ) ) {
-				return new WP_Error( 'missing-iss', __( 'Token missing issuer claim.', 'daggerhart-openid-connect-generic' ), $id_token_claim );
+				return new WP_Error( 'missing-iss', __( 'Token missing issuer claim.', 'hitobito-auth' ), $id_token_claim );
 			}
 
 			if ( rtrim( $id_token_claim['iss'], '/' ) !== rtrim( $expected_issuer, '/' ) ) {
 				$this->logger->log(
 					sprintf(
-						'Issuer mismatch - Expected: "%s", Received: "%s". Configure the correct issuer in Settings > OpenID Connect Client > Issuer field, or via the OIDC_ISSUER constant.',
+						'Issuer mismatch - Expected: "%s", Received: "%s". Configure the correct issuer in Settings > OpenID Connect Client > Issuer field, or via the HITOBITO_AUTH_ISSUER constant.',
 						$expected_issuer,
 						$id_token_claim['iss']
 					),
@@ -730,7 +709,7 @@ class OpenID_Connect_Generic_Client {
 				return new WP_Error(
 					'invalid-iss',
 					sprintf(
-						__( 'Token issuer does not match expected issuer.', 'daggerhart-openid-connect-generic' ),
+						__( 'Token issuer does not match expected issuer.', 'hitobito-auth' ),
 					),
 					$id_token_claim
 				);
@@ -740,7 +719,7 @@ class OpenID_Connect_Generic_Client {
 		// Validate acr values when the option is set in the configuration.
 		if ( ! empty( $this->acr_values ) && isset( $id_token_claim['acr'] ) ) {
 			if ( $this->acr_values != $id_token_claim['acr'] ) {
-				return new WP_Error( 'no-match-acr', __( 'No matching acr values.', 'daggerhart-openid-connect-generic' ), $id_token_claim );
+				return new WP_Error( 'no-match-acr', __( 'No matching acr values.', 'hitobito-auth' ), $id_token_claim );
 			}
 		}
 
@@ -760,7 +739,7 @@ class OpenID_Connect_Generic_Client {
 
 		// Make sure we didn't get an error, and that the response body exists.
 		if ( is_wp_error( $user_claim_result ) || ! isset( $user_claim_result['body'] ) ) {
-			return new WP_Error( 'bad-claim', __( 'Bad user claim.', 'daggerhart-openid-connect-generic' ), $user_claim_result );
+			return new WP_Error( 'bad-claim', __( 'Bad user claim.', 'hitobito-auth' ), $user_claim_result );
 		}
 
 		$user_claim = json_decode( $user_claim_result['body'], true );
@@ -780,12 +759,12 @@ class OpenID_Connect_Generic_Client {
 	public function validate_user_claim( $user_claim, $id_token_claim ) {
 		// Validate the user claim.
 		if ( ! is_array( $user_claim ) ) {
-			return new WP_Error( 'invalid-user-claim', __( 'Invalid user claim.', 'daggerhart-openid-connect-generic' ), $user_claim );
+			return new WP_Error( 'invalid-user-claim', __( 'Invalid user claim.', 'hitobito-auth' ), $user_claim );
 		}
 
 		// Allow for errors from the IDP.
 		if ( isset( $user_claim['error'] ) ) {
-			$message = __( 'Error from the IDP.', 'daggerhart-openid-connect-generic' );
+			$message = __( 'Error from the IDP.', 'hitobito-auth' );
 			if ( ! empty( $user_claim['error_description'] ) ) {
 				$message = $user_claim['error_description'];
 			}
@@ -794,14 +773,14 @@ class OpenID_Connect_Generic_Client {
 
 		// Make sure the id_token sub equals the user_claim sub, according to spec.
 		if ( $id_token_claim['sub'] !== $user_claim['sub'] ) {
-			return new WP_Error( 'incorrect-user-claim', __( 'Incorrect user claim.', 'daggerhart-openid-connect-generic' ), func_get_args() );
+			return new WP_Error( 'incorrect-user-claim', __( 'Incorrect user claim.', 'hitobito-auth' ), func_get_args() );
 		}
 
 		// Allow for other plugins to alter the login success.
-		$login_user = apply_filters( 'openid-connect-generic-user-login-test', true, $user_claim );
+		$login_user = apply_filters( 'hitobito-auth-user-login-test', true, $user_claim );
 
 		if ( ! $login_user ) {
-			return new WP_Error( 'unauthorized', __( 'Unauthorized access.', 'daggerhart-openid-connect-generic' ), $login_user );
+			return new WP_Error( 'unauthorized', __( 'Unauthorized access.', 'hitobito-auth' ), $login_user );
 		}
 
 		return true;

@@ -2,57 +2,57 @@
 /**
  * Plugin logging class.
  *
- * @package   Hitobito Auth
+ * @package   Hitobito_Oidc
  * @category  Logging
  * @author    Jonathan Daggerhart <jonathan@daggerhart.com>
- * @copyright 2015-2023 daggerhart
+ * @copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
  * @license   http://www.gnu.org/licenses/gpl-2.0.txt GPL-2.0+
  */
 
 /**
- * OpenID_Connect_Generic_Option_Logger class.
+ * Hitobito_Oidc_Option_Logger class.
  *
  * Simple class for logging messages to the options table.
  *
- * @package  Hitobito Auth
+ * @package  Hitobito_Oidc
  * @category Logging
  */
-class OpenID_Connect_Generic_Option_Logger {
+class Hitobito_Oidc_Option_Logger {
 
 	/**
 	 * Thw WordPress option name/key.
 	 *
 	 * @var string
 	 */
-	const OPTION_NAME = 'openid-connect-generic-logs';
+	const OPTION_NAME = 'hitobito-auth-logs';
 
 	/**
 	 * The default message type.
 	 *
 	 * @var string
 	 */
-	private $default_message_type = 'none';
+	protected $default_message_type = 'none';
 
 	/**
 	 * The number of items to keep in the log.
 	 *
 	 * @var int
 	 */
-	private $log_limit = 1000;
+	protected $log_limit = 1000;
 
 	/**
 	 * Whether or not logging is enabled.
 	 *
 	 * @var bool
 	 */
-	private $logging_enabled = true;
+	protected $logging_enabled = true;
 
 	/**
 	 * Internal cache of logs.
 	 *
 	 * @var array
 	 */
-	private $logs;
+	protected $logs;
 
 	/**
 	 * Setup the logger according to the needs of the instance.
@@ -132,7 +132,7 @@ class OpenID_Connect_Generic_Option_Logger {
 	 *
 	 * @return array
 	 */
-	private function make_message( $data, $type, $processing_time, $time, $user_ID, $request_uri ) {
+	protected function make_message( $data, $type, $processing_time, $time, $user_ID, $request_uri ) {
 		// Determine the type of message.
 		if ( empty( $type ) ) {
 			$type = $this->default_message_type;
@@ -173,7 +173,7 @@ class OpenID_Connect_Generic_Option_Logger {
 	 *
 	 * @return array
 	 */
-	private function upkeep_logs( $logs ) {
+	protected function upkeep_logs( $logs ) {
 		$items_to_remove = is_array( $logs ) ?
 			count( $logs ) - $this->log_limit :
 			0;
@@ -193,7 +193,7 @@ class OpenID_Connect_Generic_Option_Logger {
 	 *
 	 * @return bool
 	 */
-	private function save_logs( $logs ) {
+	protected function save_logs( $logs ) {
 		// Save the logs.
 		$this->logs = $logs;
 		return update_option( self::OPTION_NAME, $logs, false );
@@ -227,31 +227,31 @@ class OpenID_Connect_Generic_Option_Logger {
 		?>
 		<table id="logger-table" class="wp-list-table widefat fixed striped posts">
 			<thead>
-				<th class="col-details"><?php esc_html_e( 'Details', 'daggerhart-openid-connect-generic' ); ?></th>
-				<th class="col-data"><?php esc_html_e( 'Data', 'daggerhart-openid-connect-generic' ); ?></th>
+				<th class="col-details"><?php esc_html_e( 'Details', 'hitobito-auth' ); ?></th>
+				<th class="col-data"><?php esc_html_e( 'Data', 'hitobito-auth' ); ?></th>
 			</thead>
 			<tbody>
 			<?php foreach ( $logs as $log ) { ?>
 				<tr>
 					<td class="col-details">
 						<div>
-							<label><?php esc_html_e( 'Date', 'daggerhart-openid-connect-generic' ); ?></label>
+							<label><?php esc_html_e( 'Date', 'hitobito-auth' ); ?></label>
 							<?php print esc_html( ! empty( $log['time'] ) ? gmdate( 'Y-m-d H:i:s', $log['time'] ) : '' ); ?>
 						</div>
 						<div>
-							<label><?php esc_html_e( 'Type', 'daggerhart-openid-connect-generic' ); ?></label>
+							<label><?php esc_html_e( 'Type', 'hitobito-auth' ); ?></label>
 							<?php print esc_html( ! empty( $log['type'] ) ? $log['type'] : '' ); ?>
 						</div>
 						<div>
-							<label><?php esc_html_e( 'User', 'daggerhart-openid-connect-generic' ); ?>: </label>
+							<label><?php esc_html_e( 'User', 'hitobito-auth' ); ?>: </label>
 							<?php print esc_html( ( get_userdata( $log['user_ID'] ) ) ? get_userdata( $log['user_ID'] )->user_login : '0' ); ?>
 						</div>
 						<div>
-							<label><?php esc_html_e( 'URI ', 'daggerhart-openid-connect-generic' ); ?>: </label>
+							<label><?php esc_html_e( 'URI ', 'hitobito-auth' ); ?>: </label>
 							<?php print esc_url( ! empty( $log['uri'] ) ? $log['uri'] : '' ); ?>
 						</div>
 						<div>
-							<label><?php esc_html_e( 'Response&nbsp;Time&nbsp;(sec)', 'daggerhart-openid-connect-generic' ); ?></label>
+							<label><?php esc_html_e( 'Response&nbsp;Time&nbsp;(sec)', 'hitobito-auth' ); ?></label>
 							<?php print esc_html( ! empty( $log['processing_time'] ) ? $log['processing_time'] : 0 ); ?>
 						</div>
 					</td>

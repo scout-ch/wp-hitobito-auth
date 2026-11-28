@@ -1,75 +1,142 @@
-=== Hitobito Authentication WordPress Plugin ===
-Contributors: Team MiData
-Requires at least: 6.7.2
-Tested up to: 6.9.4
-Stable tag: 1.3
-Requires PHP: 8.0
+=== Hitobito Auth ===
+Contributors: pfadilaupen
+Tags: hitobito, sso, openidconnect, login, roles
+Requires at least: 6.8.3
+Tested up to: 7.1
+Stable tag: 0.2.3
+Requires PHP: 7.4
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
-A simple client that provides SSO or opt-in authentication against a generic OAuth2 Server implementation.
+Log in to WordPress with a Hitobito account (MiData, jubla.db, …) and map Hitobito groups and roles onto WordPress roles.
 
 == Description ==
 
-This plugin allows to authenticate users with Hitobito (e.g. MiData, jubla.db).
-Once installed, it can be configured to automatically authenticate users (SSO), or provide a "Login with Hitobito"
-button on the login form. After consent has been obtained, an existing user is automatically logged into WordPress, while
-new users are created in WordPress database.
+Hitobito Auth connects a WordPress site to a [Hitobito](https://hitobito.com) instance
+using OpenID Connect, so members sign in with the account they already have. It goes
+beyond plain single sign-on: a rule set decides which WordPress role somebody gets from
+the Hitobito groups and role classes they hold, and that role is re-evaluated on every
+login.
 
-Much of the documentation can be found on the Settings > Hitobito Auth page.
+= What it does =
 
-Please submit issues to the Github repo: https://github.com/scout-ch/wp-hitobito-auth
+* **Login with Hitobito** — a button on the WordPress login form, or fully automatic SSO.
+* **Role mapping** — match Hitobito group IDs and role classes (for example
+  `Group::Pfadi::Einheitsleitung`) to WordPress roles. Comma-separated lists and `*`
+  wildcards are supported. Every matching rule grants its role; the topmost matching
+  rule sets the primary role. A rule mapped to "None" rejects the login.
+* **Roles stay current** — a member who loses a function in Hitobito loses the matching
+  WordPress role at their next login. If no rule matches any more, all WordPress roles
+  are removed from the account and the login is refused.
+* **Automatic configuration** — enter your Hitobito URL and the endpoints are discovered
+  through `/.well-known/openid-configuration`. No hardcoded URLs, so it works with any
+  instance, production or test.
+* **Profile fields from Hitobito** — username, name, nickname, display name and email are
+  filled from configurable format strings such as `{first_name} {last_name}`, and can be
+  refreshed on every login or set only at account creation. Format strings also support
+  fallbacks, so you can use another field if the first one is empty,
+  e.g. {nickname}|{first_name} {last_name}.
+* **Role mapping bypass** — nominate accounts (site admins, service users) that are never
+  touched by automatic role mapping.
+* **Levelled logging** — off, one structured entry per login, or verbose for debugging
+  OAuth traffic.
 
-== Scope ==
+= Relationship to OpenID Connect Generic =
 
-This plugin is intended exclusively for authentication against Hitobito (e.g. MiData, jubla.db or other Hitobito instances). For other OpenID Connect providers, please use the original OpenID Connect Generic plugin: https://github.com/oidc-wp/openid-connect-generic
+This plugin is a fork of
+[OpenID Connect Generic](https://github.com/oidc-wp/openid-connect-generic) by daggerhart
+and contributors, and **this release is built on upstream version 3.11.3**.
 
-== Installation ==
+= Status =
 
-1. Upload to the `/wp-content/plugins/` directory
-1. Activate the plugin
-1. Visit Settings > Hitobito Auth and configure to meet your needs
+Version 0.2.x is a pre-release. It works, but the version number is deliberately below
+1.0.0 while configuration, defaults and the settings UI are still being finished. Expect
+settings to move before 1.0.0. Pin a specific version if you deploy it to production.
 
 == Frequently Asked Questions ==
 
-You will find them on:  https://docu.scout.ch/
+= Which Hitobito instances are supported? =
 
-= What is the client's Redirect URI? =
+Any of them. Endpoints are discovered from the instance you point the plugin at, so
+MiData, jubla.db, a Puzzle test instance or a self-hosted deployment all work the same
+way.
 
-Most OAuth2 servers will require whitelisting a set of redirect URIs for security purposes. The Redirect URI provided
-by this client is like so:  https://example.com/wp-admin/admin-ajax.php?action=openid-connect-authorize
+= Which redirect URI do I register with Hitobito? =
 
-Replace `example.com` with your domain name and path to WordPress.
+You do not have to work it out by hand: the exact URL for your site is shown at the
+bottom of **Settings > Hitobito Auth**, under "Redirect URI". Copy it from there, since
+it already accounts for your settings.
 
-= How can I add a custom Hitobito instance? =
+It normally looks like this:
 
-This example requires a plugin version that provides the `openid-connect-generic-hitobito-instances` filter. Versions with a fixed instance list do not support this filter.
+`https://example.com/wp-admin/admin-ajax.php?action=hitobito-auth-authorize`
 
-Add the following snippet to a custom plugin, an MU plugin, or your child theme's `functions.php`:
+Your Hitobito administrator needs this URL in advance, because it has to be registered
+with the OAuth application that issues your Client ID and Client Secret.
 
-`
-add_filter( 'openid-connect-generic-hitobito-instances', function ( $instances ) {
-	$instances['custom_hitobito'] = array(
-		'label' => 'Custom Hitobito [hitobito.example.org]',
-		'url'   => 'https://hitobito.example.org/',
-	);
-	return $instances;
-} );
-`
+= What happens to a user whose Hitobito roles change? =
 
-Replace `custom_hitobito` with a unique instance key, `label` with the display name, and `url` with your Hitobito instance's HTTPS base URL, including the trailing slash. Keep the key stable once the instance is selected. Returning `$instances` preserves the existing entries.
+Their WordPress roles are recalculated at their next login. Losing a role in Hitobito
+removes the mapped WordPress role. If none of their Hitobito roles matches a rule any
+more, all of their WordPress roles are removed and the login is refused. Accounts listed
+under **Role Mapping Bypass** are left alone: they keep their WordPress roles and can
+always log in, while their profile fields are still updated from Hitobito.
 
-Then select your instance under Settings > Hitobito Auth > Hitobito URL and save the settings. Configure the OAuth client on that instance with the WordPress redirect URI described above.
+= Can existing WordPress users be linked to Hitobito accounts? =
 
-= How can I override individual endpoints? =
+Yes. Enter the person's Hitobito ID on the **Users** tab and they will be recognised as
+that WordPress account at their next login.
 
-The endpoints of the selected instance are resolved on WordPress `init`, after the `openid-connect-generic-settings` filter has run. Endpoint values changed through that filter are therefore overwritten. To override a single endpoint, define the matching constant in `wp-config.php` instead, e.g. `OIDC_ENDPOINT_LOGIN_URL`, `OIDC_ENDPOINT_TOKEN_URL`, `OIDC_ENDPOINT_USERINFO_URL`, `OIDC_ENDPOINT_LOGOUT_URL`, `OIDC_ENDPOINT_JWKS_URL` or `OIDC_ISSUER`. Defined constants are never overwritten by the instance selection.
+= What happens if multiple role mappings apply? =
 
-To select the instance itself via code, define `OIDC_ENDPOINT_URL` with the instance key (e.g. `define( 'OIDC_ENDPOINT_URL', 'prod' );`).
+The user gets all of the resulting roles. To see those roles in the user profile you can
+use the [Multiple Roles](https://wordpress.org/plugins/multiple-roles/) plugin by
+Christian Neumann. As a side note: if any one of the matching mappings resolves to the
+"None" role, the login is rejected — even when other mappings would have granted a role.
 
-== Credits ==
+= Does it send data anywhere else? =
 
-This plugin is a modified version of OpenID Connect Generic 3.11.3 by Jonathan Daggerhart, Tim Nolte and contributors (https://github.com/oidc-wp/openid-connect-generic), licensed under GPLv2 or later. Adapted and simplified for Hitobito by the Swiss Guide and Scout Movement (Team MiData).
+The plugin communicates with the Hitobito instance you configure and with your own site.
+If you use the integrated Role Explorer by selecting "Explore Groups", the plugin also
+retrieves files from GitHub that are required for the Role Explorer. GitHub is only
+contacted when this feature is used.
 
-Copyright (C) 2015-2023 daggerhart
-Copyright (C) 2025-2026 Swiss Guide and Scout Movement
+== Screenshots ==
+
+1. Configure the connection to your Hitobito instance.
+2. It is possible to use the plugin with a custom Hitobito URL.
+3. Map Hitobito groups and roles to WordPress roles and configure user field mappings.
+4. Use the integrated Group Explorer to browse available groups and roles of your Hitobito
+   instance.
+
+== Changelog ==
+
+= 0.2.3 =
+* Text domain changed to `hitobito-auth` and heredoc removed so the plugin passes the WordPress.org upload check.
+
+= 0.2.2 =
+* Set a separate Author URI so the plugin passes the WordPress.org upload check.
+
+= 0.2.1 =
+* **Redirect URI changed** to `…/admin-ajax.php?action=hitobito-auth-authorize` (or
+  `/hitobito-auth-authorize` with the alternate redirect URI). Register the new URL in your
+  Hitobito OAuth application before updating. The exact URL is shown at the bottom of
+  **Settings > Hitobito Auth**.
+* Shortcodes renamed to `[hitobito_login_button]` and `[hitobito_auth_url]`.
+* Settings from 0.2.0 are not carried over; configure the plugin again after updating.
+
+= 0.2.0 =
+* First pre-release.
+* Built on upstream OpenID Connect Generic 3.11.3.
+* Login with Hitobito, as a login-form button or fully automatic SSO.
+* Hitobito group and role-class mapping to WordPress roles, re-evaluated on every login.
+* Multiple matching mappings grant every resulting role; a mapping resolving to "None"
+  rejects the login.
+* Automatic configuration through `/.well-known/openid-configuration`.
+* Tabbed settings (Connection, Users, Authorization, Logging) with a simple/advanced mode.
+* Configurable profile field formats with pipe-separated fallbacks, and per-field control
+  over whether they update on login.
+* Role mapping bypass for privileged accounts.
+* Levelled logging: off, basic, verbose.
+* Cryptographic ID token verification via the provider's JWKS endpoint.
+* Integrated Group Explorer for browsing a Hitobito instance's groups and roles.

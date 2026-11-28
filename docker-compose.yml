@@ -1,18 +1,17 @@
 # This is the Compose file for command-line services.
 # Anything that doesn't need to be run as part of the main `docker-compose up'
 # command should reside in here and be invoked by a helper script.
-version: "1.0"
 
 services:
   app:
-    image: ghcr.io/ndigitals/wp-dev-container:php-8.0-node-16
+    image: ghcr.io/ndigitals/wp-dev-container:php-8.1-node-20
     restart: always
     depends_on:
       - db
       - phpmyadmin
       - web
       - mailhog
-    working_dir: /workspaces/openid-connect-generic
+    working_dir: /workspaces/wordpress-hitobito-login
     environment: &env
       WORDPRESS_DB_HOST: db
       WORDPRESS_DB_NAME: wordpress
@@ -23,10 +22,10 @@ services:
       CODESPACE_NAME: "${CODESPACE_NAME}"
       GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}"
     volumes:
-      - .:/workspaces/openid-connect-generic:cached
+      - .:/workspaces/wordpress-hitobito-login:cached
       - ./tools/local-env:/app:cached
       - ./tools/php/php-cli.ini:/usr/local/etc/php/php-cli.ini:ro,cached
-      - .:/app/wp-content/plugins/daggerhart-openid-connect-generic:ro,cached
+      - .:/app/wp-content/plugins/wordpress-hitobito-login:ro,cached
       - ~/.composer:/root/.composer:cached
       - ~/.npm:/root/.npm:cached
     networks:
@@ -43,7 +42,7 @@ services:
       <<: *env
     volumes:
       - ./tools/local-env:/app:cached
-      - .:/app/wp-content/plugins/daggerhart-openid-connect-generic:ro,cached
+      - .:/app/wp-content/plugins/wordpress-hitobito-login:ro,cached
       - ./tools/apache/httpd.conf:/usr/local/apache2/conf/httpd.conf:ro,cached
     networks:
       - oidcwp-net

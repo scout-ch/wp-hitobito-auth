@@ -2,52 +2,50 @@
 /**
  * Login form and login button handling class.
  *
- * @package   Hitobito Auth
+ * @package   Hitobito_Oidc
  * @category  Login
  * @author    Jonathan Daggerhart <jonathan@daggerhart.com>
- * @copyright 2015-2020 daggerhart
+ * @copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
  * @license   http://www.gnu.org/licenses/gpl-2.0.txt GPL-2.0+
- *
- * Modified for Hitobito Auth by the Swiss Guide and Scout Movement (Team MiData), 2025-2026.
  */
 
 /**
- * OpenID_Connect_Generic_Login_Form class.
+ * Hitobito_Oidc_Login_Form class.
  *
  * Login form and login button handling.
  *
- * @package Hitobito Auth
+ * @package Hitobito_Oidc
  * @category  Login
  */
-class OpenID_Connect_Generic_Login_Form {
+class Hitobito_Oidc_Login_Form {
 
 	/**
 	 * Plugin settings object.
 	 *
-	 * @var OpenID_Connect_Generic_Option_Settings
+	 * @var Hitobito_Oidc_Option_Settings
 	 */
-	private $settings;
+	protected $settings;
 
 	/**
 	 * Plugin client wrapper instance.
 	 *
-	 * @var OpenID_Connect_Generic_Client_Wrapper
+	 * @var Hitobito_Oidc_Client_Wrapper
 	 */
-	private $client_wrapper;
+	protected $client_wrapper;
 
 	/**
 	 * The client object instance.
 	 *
-	 * @var OpenID_Connect_Generic_Client
+	 * @var Hitobito_Oidc_Client
 	 */
 	private $client;
 
 	/**
 	 * The class constructor.
 	 *
-	 * @param OpenID_Connect_Generic_Option_Settings $settings       A plugin settings object instance.
-	 * @param OpenID_Connect_Generic_Client_Wrapper  $client_wrapper A plugin client wrapper object instance.
-	 * @param OpenID_Connect_Generic_Client          $client         A plugin client object instance.
+	 * @param Hitobito_Oidc_Option_Settings $settings       A plugin settings object instance.
+	 * @param Hitobito_Oidc_Client_Wrapper  $client_wrapper A plugin client wrapper object instance.
+	 * @param Hitobito_Oidc_Client          $client         A plugin client object instance.
 	 */
 	public function __construct( $settings, $client_wrapper, $client ) {
 		$this->settings = $settings;
@@ -56,11 +54,11 @@ class OpenID_Connect_Generic_Login_Form {
 	}
 
 	/**
-	 * Create an instance of the OpenID_Connect_Generic_Login_Form class.
+	 * Create an instance of the Hitobito_Oidc_Login_Form class.
 	 *
-	 * @param OpenID_Connect_Generic_Option_Settings $settings       A plugin settings object instance.
-	 * @param OpenID_Connect_Generic_Client_Wrapper  $client_wrapper A plugin client wrapper object instance.
-	 * @param OpenID_Connect_Generic_Client          $client         A plugin client object instance.
+	 * @param Hitobito_Oidc_Option_Settings $settings       A plugin settings object instance.
+	 * @param Hitobito_Oidc_Client_Wrapper  $client_wrapper A plugin client wrapper object instance.
+	 * @param Hitobito_Oidc_Client          $client         A plugin client object instance.
 	 *
 	 * @return void
 	 */
@@ -71,7 +69,7 @@ class OpenID_Connect_Generic_Login_Form {
 		add_filter( 'login_message', array( $login_form, 'handle_login_page' ), 99 );
 
 		// Add a shortcode for the login button.
-		add_shortcode( 'openid_connect_generic_login_button', array( $login_form, 'make_login_button' ) );
+		add_shortcode( 'hitobito_login_button', array( $login_form, 'make_login_button' ) );
 
 		$login_form->handle_redirect_login_type_auto();
 	}
@@ -131,7 +129,7 @@ class OpenID_Connect_Generic_Login_Form {
 		ob_start();
 		?>
 		<div id="login_error"><?php // translators: %1$s is the error code from the IDP. ?>
-			<strong><?php printf( esc_html__( 'ERROR (%1$s)', 'daggerhart-openid-connect-generic' ), esc_html( $error_code ) ); ?>: </strong>
+			<strong><?php printf( esc_html__( 'ERROR (%1$s)', 'hitobito-auth' ), esc_html( $error_code ) ); ?>: </strong>
 			<?php print esc_html( $error_message ); ?>
 		</div>
 		<?php
@@ -149,9 +147,9 @@ class OpenID_Connect_Generic_Login_Form {
 	public function make_login_button( $atts = array() ) {
 
 		// Use admin-configured button text, or fall back to default.
-		$default_button_text = ! empty( trim( $this->settings->button_txt ?? '' ) )
-			? $this->settings->button_txt
-			: __( 'Login with Hitobito', 'daggerhart-openid-connect-generic' );
+		$default_button_text = ! empty( trim( $this->settings->login_button_text ?? '' ) )
+			? $this->settings->login_button_text
+			: __( 'Login with OpenID Connect', 'hitobito-auth' );
 
 		$atts = shortcode_atts(
 			array(
@@ -164,10 +162,10 @@ class OpenID_Connect_Generic_Login_Form {
 				'acr_values' => $this->settings->acr_values,
 			),
 			$atts,
-			'openid_connect_generic_login_button'
+			'hitobito_login_button'
 		);
 
-		$text = apply_filters( 'openid-connect-generic-login-button-text', $atts['button_text'] );
+		$text = apply_filters( 'hitobito-auth-login-button-text', $atts['button_text'] );
 		$text = esc_html( $text );
 
 		$href = $this->client_wrapper->get_authentication_url(
@@ -182,41 +180,16 @@ class OpenID_Connect_Generic_Login_Form {
 		);
 		$href = esc_url_raw( $href );
 
-		$icon = '';
-		if ( OpenID_Connect_Generic_Button_Style::get_icon_data_uri( OpenID_Connect_Generic_Button_Style::get_values() ) ) {
-			$icon = '<span class="hitobito-auth-button__icon" aria-hidden="true"></span>';
-		}
-
-		$login_button = <<<HTML
-{$this->make_button_style()}<div class="openid-connect-login-button" style="margin: 1em 0; text-align: center;">
-	<a class="button button-large hitobito-auth-button" href="{$href}">{$icon}{$text}</a>
-</div>
-HTML;
+		// No heredoc: the WordPress.org plugin check rejects it (see UPGRADING.md).
+		$login_button = sprintf(
+			'<div class="hitobito-auth-login-button" style="margin: 1em 0; text-align: center;">' . "\n" .
+			"\t" . '<a class="button button-large" href="%1$s">%2$s</a>' . "\n" .
+			'</div>',
+			$href,
+			$text
+		);
 
 		return $login_button;
-	}
-
-	/**
-	 * Create the style element for the configured button colors and icon.
-	 *
-	 * Only returned once per request, in case the button is shown more than once.
-	 *
-	 * @return string
-	 */
-	private function make_button_style() {
-		static $done = false;
-
-		if ( $done ) {
-			return '';
-		}
-		$done = true;
-
-		$css = OpenID_Connect_Generic_Button_Style::get_css();
-		if ( empty( $css ) ) {
-			return '';
-		}
-
-		return '<style id="hitobito-auth-button-style">' . $css . '</style>';
 	}
 
 	/**
