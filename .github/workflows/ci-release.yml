@@ -3,8 +3,9 @@
 #
 #   git tag v0.4.0 && git push origin v0.4.0
 #
-# Run by hand (Actions -> release -> Run workflow) it is a dry run: build,
-# check and upload the zip as a workflow artifact, publish nothing.
+# Run by hand (Actions -> release -> Run workflow) it is a dry run, on any
+# branch or tag: build, check and upload the zip as a workflow artifact,
+# publish nothing. Only a pushed tag on a commit of `main` publishes.
 #
 # What ships is defined by the export-ignore rules in .gitattributes, which
 # `git archive` honours. One addition: tools/hitobito-group-explorer is a
@@ -15,21 +16,23 @@
 #   git archive --prefix=authflowsync-hitobito/ --format=zip HEAD -o plugin.zip
 #   python3 -c "import zipfile; zipfile.ZipFile('plugin.zip', 'a', zipfile.ZIP_DEFLATED).write('tools/hitobito-group-explorer/dist/hitobito-group-explorer.html', 'authflowsync-hitobito/assets/hitobito-group-explorer.html')"
 #
-# Repository settings this needs (Settings -> Secrets and variables -> Actions):
-#   secret   EXPLORER_DEPLOY_KEY   read-only deploy key (private half) of the
-#                                  hitobito-group-explorer repository, for the
-#                                  submodule. Its public half is a deploy key
-#                                  on that repository.
-#   secret   SVN_USERNAME / SVN_PASSWORD
-#                                  WordPress.org account with commit access to
-#                                  the plugin (the SVN password is set in the
-#                                  wordpress.org profile, not the login password).
-#   variable WPORG_DEPLOY = true   turns the WordPress.org deploy on. Off by
-#                                  default, so a tag only makes a GitHub Release.
-#   variable WPORG_SLUG            plugin slug on WordPress.org; defaults to
-#                                  authflowsync-hitobito.
-# The wporg job runs in the `wordpress-org` environment: add required
-# reviewers there to approve each deploy by hand.
+# Settings this needs (see UPGRADING.md "CI"):
+#   repository secret      EXPLORER_DEPLOY_KEY  read-only deploy key (private
+#                          half) of the hitobito-group-explorer repository.
+#   environment `wordpress-org` (Settings -> Environments):
+#     secrets              SVN_USERNAME / SVN_PASSWORD  WordPress.org account
+#                          with commit access (the SVN password from the
+#                          wordpress.org profile). Environment secrets, NOT
+#                          repository secrets: those can be read by a
+#                          workflow on any branch, these only by jobs that
+#                          passed the environment's rules.
+#     required reviewers   approve each deploy by hand.
+#     deployment refs      tags matching v*.
+#   repository variable    WPORG_DEPLOY = true turns the WordPress.org deploy
+#                          on; off by default (a tag only makes a GitHub
+#                          Release). WPORG_SLUG overrides the slug
+#                          (default authflowsync-hitobito).
+#   tag ruleset            v* tags: only maintainers may create them.
 #
 # Jobs, in order (a job whose `needs:` failed is skipped, not run):
 #   check-version -> tag == plugin header Version == const VERSION == readme Stable tag
@@ -59,7 +62,10 @@ jobs:
     outputs:
       version: ${{ steps.check.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0   # for the main-branch check below
+          persist-credentials: false
 
       - name: Check the tag matches the plugin version everywhere it's recorded
         id: check
@@ -80,6 +86,11 @@ jobs:
               exit 1
             fi
           done
+          # Publishing (tag push) only from reviewed code.
+          if [ "$GITHUB_EVENT_NAME" = push ] && ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::tag ${GITHUB_REF_NAME} is not on main; only commits of main are released"
+            exit 1
+          fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
   tests:
@@ -92,9 +103,14 @@ jobs:
     env:
       VERSION: ${{ needs.check-version.outputs.version }}
     steps:
-      # The Group Explorer submodule is private: load the read-only deploy key
-      # before checkout fetches it.
-      - name: Load submodule deploy key
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      # The Group Explorer submodule is private. The read-only deploy key lives
+      # in an ssh-agent for this one step only, so no later step (third-party
+      # actions included) can use it.
+      - name: Fetch the Group Explorer submodule
         env:
           EXPLORER_DEPLOY_KEY: ${{ secrets.EXPLORER_DEPLOY_KEY }}
         run: |
@@ -105,14 +121,10 @@ jobs:
           fi
           mkdir -p -m 700 ~/.ssh
           ssh-keyscan codeberg.org github.com >> ~/.ssh/known_hosts 2>/dev/null
-          eval "$(ssh-agent -s)"
-          echo "$EXPLORER_DEPLOY_KEY" | ssh-add -
-          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
-          echo "SSH_AGENT_PID=$SSH_AGENT_PID" >> "$GITHUB_ENV"
-
-      - uses: actions/checkout@v4
-        with:
-          submodules: true
+          eval "$(ssh-agent -s)" >/dev/null
+          trap 'ssh-agent -k >/dev/null' EXIT
+          echo "$EXPLORER_DEPLOY_KEY" | ssh-add - 2>/dev/null
+          git submodule update --init --depth 1
 
       # Cheap, no network: never ship a fork whose invariants reverted.
       - name: Check fork invariants
@@ -159,19 +171,19 @@ jobs:
       - name: Unpack for Plugin Check
         run: mkdir -p build && unzip -q "$ZIP" -d build
 
-      - uses: wordpress/plugin-check-action@v1
+      - uses: wordpress/plugin-check-action@10857da14b6c2246d15402b3e69f777edcf8c12e # v1
         with:
           build-dir: build/${{ env.PLUGIN_DIR }}
           slug: ${{ vars.WPORG_SLUG || 'authflowsync-hitobito' }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: plugin-zip
           path: ${{ env.ZIP }}
           if-no-files-found: error
 
   github-release:
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: [check-version, build]
     runs-on: ubuntu-latest
     permissions:
@@ -179,7 +191,7 @@ jobs:
     env:
       VERSION: ${{ needs.check-version.outputs.version }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: plugin-zip
 
@@ -196,7 +208,7 @@ jobs:
             --notes "Install ${ZIP} through Plugins > Add New > Upload Plugin. The archive bundles its runtime dependencies; no build step is required."
 
   wporg:
-    if: github.ref_type == 'tag' && vars.WPORG_DEPLOY == 'true'
+    if: github.event_name == 'push' && github.ref_type == 'tag' && vars.WPORG_DEPLOY == 'true'
     needs: [check-version, build, github-release]
     runs-on: ubuntu-latest
     environment: wordpress-org
@@ -205,9 +217,11 @@ jobs:
       SLUG: ${{ vars.WPORG_SLUG || 'authflowsync-hitobito' }}
     steps:
       # For .wordpress-org/ (banners, icons, screenshots -> SVN assets/).
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: plugin-zip
           path: dist
@@ -245,5 +259,6 @@ jobs:
           done
           svn copy -q trunk "tags/${VERSION}"
           svn status
-          svn commit -m "Release ${VERSION} (${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME})" \
-            --non-interactive --no-auth-cache --username "$SVN_USERNAME" --password "$SVN_PASSWORD"
+          # Password on stdin, not in the process list.
+          printf '%s' "$SVN_PASSWORD" | svn commit -m "Release ${VERSION} (${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME})" \
+            --non-interactive --no-auth-cache --username "$SVN_USERNAME" --password-from-stdin

@@ -84,7 +84,7 @@ git add -A && git commit          # or: git merge --abort
 
 | command | what it does |
 | --- | --- |
-| `doctor` | Text check: fails if upstream's version of an invariant, an upstream name, or upstream's text domain is back, if a `fork-renames.tsv` row would make `patch` rewrite its own output, if shipped PHP uses heredoc syntax or literal script/style tags, if an upstream PHP file lacks the `ABSPATH` guard, or if `phpcs.xml.dist`'s text domain differs from the plugin header. Runs in CI and in `merge`. |
+| `doctor` | Text check: fails if upstream's version of an invariant, an upstream name, or upstream's text domain is back, if a workflow other than this fork's `ci-*.yml` is tracked (it would run with this repository's secrets), if a `fork-renames.tsv` row would make `patch` rewrite its own output, if shipped PHP uses heredoc syntax or literal script/style tags, if an upstream PHP file lacks the `ABSPATH` guard, or if `phpcs.xml.dist`'s text domain differs from the plugin header. Runs in CI and in `merge`. |
 | `patch` | Re-applies invariants, then renames, re-prunes tooling, rewrites upstream's text domain to the one from the plugin header, inserts missing `ABSPATH` guards. Idempotent. |
 | `learn` | Re-derives `fork-invariants.tsv` from the current delta (after refactors). |
 | `verify` | Loads the PHP with WordPress stubbed (local `php`, else a throwaway Docker container; no DB, no dev deps). |
@@ -274,14 +274,20 @@ Setup, once (Settings → Secrets and variables → Actions):
   Group Explorer repository (the `tools/hitobito-group-explorer` submodule is
   private; `git archive` never includes submodules, so `build` adds its
   `dist/hitobito-group-explorer.html` as `assets/hitobito-group-explorer.html`).
-- secrets `SVN_USERNAME` / `SVN_PASSWORD`: a WordPress.org account with commit
-  access to the plugin. The SVN password is set under the wordpress.org
-  profile's Account & Security, it is not the login password.
+- environment `wordpress-org` (Settings → Environments): required reviewers
+  (approve each WordPress.org deploy), deployment refs limited to tags `v*`, and
+  the **environment** secrets `SVN_USERNAME` / `SVN_PASSWORD` (a WordPress.org
+  account with commit access; the SVN password from the wordpress.org profile's
+  Account & Security, not the login password). Not repository secrets: any
+  workflow on any branch can read those.
 - variable `WPORG_DEPLOY` = `true` to deploy tags to WordPress.org. Without it a
   tag only creates the GitHub Release.
 - variable `WPORG_SLUG` if the WordPress.org slug is not `authflowsync-hitobito`.
-- environment `wordpress-org` (created on first use): add required reviewers
-  to approve each WordPress.org deploy by hand.
+- a tag ruleset for `v*` (only maintainers create release tags). `check-version`
+  also refuses to publish a tag whose commit is not on `main`.
+
+Actions are pinned to commit SHAs (comment = version); bump them deliberately.
+The deploy key is loaded for the submodule fetch only, never for later steps.
 
 The `wporg` job deploys exactly the checked zip: it syncs it into SVN `trunk/`,
 `.wordpress-org/` into SVN `assets/` (banners, icons, screenshots), copies

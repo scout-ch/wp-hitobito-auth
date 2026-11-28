@@ -35,7 +35,7 @@ jobs:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Check fork invariants
         run: bash tools/upstream/upstream.sh doctor
@@ -43,7 +43,7 @@ jobs:
       # verify loads the PHP with WordPress stubbed and, for the coexistence
       # check, a pristine upstream release fetched from GitHub. No dev
       # dependencies needed; phpcs (step 4) is skipped with a warning.
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.1'
           coverage: none
@@ -55,6 +55,6 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Check for new upstream releases
         run: bash tools/upstream/upstream.sh check

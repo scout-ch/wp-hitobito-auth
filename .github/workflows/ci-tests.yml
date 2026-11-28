@@ -52,11 +52,11 @@ jobs:
           --health-timeout=3s
           --health-retries=12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # The suite is pinned to the WordPress 6.2 test libraries (composer.json),
       # validated on PHP 8.1 - the same version the dev container uses.
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.1'
           extensions: mysqli, xml, mbstring, zip, curl
@@ -80,8 +80,8 @@ jobs:
   phpstan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.1'
           tools: composer:v2
@@ -94,7 +94,7 @@ jobs:
   plugin-check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # The same rules as the release zip: git archive honours the
       # export-ignore lines in .gitattributes. The Group Explorer (a private
@@ -105,7 +105,7 @@ jobs:
           mkdir -p build
           git archive --prefix=authflowsync-hitobito/ HEAD | tar -x -C build
 
-      - uses: wordpress/plugin-check-action@v1
+      - uses: wordpress/plugin-check-action@10857da14b6c2246d15402b3e69f777edcf8c12e # v1
         with:
           build-dir: build/authflowsync-hitobito
           slug: authflowsync-hitobito
