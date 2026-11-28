@@ -748,11 +748,9 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
                             </table>
                         <?php endif; ?>
 
-                        <?php if ( isset( $section_map[ $id ] ) && null !== $section_map[ $id ] ) : ?>
-                            <table class="form-table" role="presentation">
-                                <?php do_settings_fields( $this->options_page_name, $section_map[ $id ] ); ?>
-                            </table>
-                        <?php endif; ?>
+                        <table class="form-table" role="presentation">
+                            <?php do_settings_fields( $this->options_page_name, $section_map[ $id ] ); ?>
+                        </table>
 
                         <?php if ( 'logging' === $id && $this->settings->enable_logging ) : ?>
                             <h2><?php esc_html_e( 'Logs', 'authflowsync-hitobito' ); ?></h2>
