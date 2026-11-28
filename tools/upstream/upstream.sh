@@ -16,7 +16,7 @@ UPSTREAM_URL="${UPSTREAM_URL:-https://github.com/oidc-wp/openid-connect-generic.
 UPSTREAM_REMOTE="upstream"
 
 # Upstream tags live in their own ref namespace so they never show up in
-# `git tag` or get pushed to Codeberg by accident.
+# `git tag` or get pushed to origin by accident.
 TAG_NS="refs/upstream-tags"
 
 VENDOR_BRANCH="upstream-vendor"
@@ -1440,7 +1440,7 @@ ${C_BOLD}Setup / maintenance${C_RESET}
   init <version>      one-time: seed the vendor branch at the release this
                       fork was branched from (does not alter any file)
   prepare <version>   advance the vendor branch without merging
-  push                publish the vendor branch + tags to Codeberg
+  push                publish the vendor branch + tags to origin
   check               CI mode: exit 1 and print key=value when behind
 
 See UPGRADING.md for the full workflow.

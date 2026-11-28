@@ -44,3 +44,19 @@ If the container is running you can access the Wordpress instance here: [http://
 Use the following credentials to login:  
 User: _admin_  
 Password: _password_
+
+# Checks, CI and releases
+CI runs on GitHub Actions (`.github/workflows/ci-*.yml`): PHPUnit, PHPStan,
+WordPress.org Plugin Check, the upstream fork invariants (`tools/upstream/upstream.sh doctor`
+and `verify`) and a weekly check for new upstream releases. Pushing a tag `v<version>`
+builds the zip, runs everything again, publishes a GitHub Release and (once enabled)
+deploys to WordPress.org. Setup and details: [UPGRADING.md](UPGRADING.md#ci-github-actions).
+
+Locally, with a dev `composer install`:
+```bash
+composer phpunit
+composer phpstan
+bash tools/upstream/upstream.sh doctor && bash tools/upstream/upstream.sh verify
+```
+`vendor/` is committed with the runtime dependencies only: run
+`composer install --no-dev --optimize-autoloader` (or `git checkout -- vendor`) before committing.

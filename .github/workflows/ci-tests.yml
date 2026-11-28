@@ -1,0 +1,111 @@
+# Tests: PHPUnit against WordPress + MariaDB, PHPStan, and WordPress.org
+# Plugin Check on exactly what the release zip ships.
+#
+# Named ci-*.yml, not tests.yml/release.yml: tools/upstream/upstream.sh prunes
+# upstream's own .github/workflows/* by path after every merge (see
+# tools/upstream/pruned-upstream-tooling.txt), and upstream has a release.yml.
+#
+# Also called by ci-release.yml (workflow_call), so a release is gated on
+# the same jobs.
+#
+# Run locally: ci-local -W .github/workflows/ci-tests.yml -j phpunit
+# (plugin-check does not run under act: wp-env refuses to run as root.
+# Use the dev container's `plugin-check` command instead.)
+#
+# See UPGRADING.md ("CI").
+
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Same weekly cadence as ci-upstream.yml's release check.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phpunit:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: mariadb:10.11
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: wordpress_test
+          MYSQL_USER: wordpress
+          MYSQL_PASSWORD: wordpress
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=12
+    steps:
+      - uses: actions/checkout@v4
+
+      # The suite is pinned to the WordPress 6.2 test libraries (composer.json),
+      # validated on PHP 8.1 - the same version the dev container uses.
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          extensions: mysqli, xml, mbstring, zip, curl
+          tools: composer:v2
+          coverage: none
+
+      - name: Composer install (dev dependencies, test WordPress core)
+        run: composer install --no-interaction --no-progress
+
+      - name: Run PHPUnit
+        env:
+          # Jobs without a `container:` reach the service on its published
+          # port. Not `db`: under act (ci-local) the job runs on the Docker
+          # host's network, where that name can resolve to another database.
+          WORDPRESS_DB_HOST: 127.0.0.1
+          WORDPRESS_DB_USER: wordpress
+          WORDPRESS_DB_PASSWORD: wordpress
+          WORDPRESS_TEST_DB_NAME: wordpress_test
+        run: vendor/bin/phpunit
+
+  phpstan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          tools: composer:v2
+          coverage: none
+      - run: composer install --no-interaction --no-progress
+      # Catches call-site breakage after upstream merges, which
+      # `upstream.sh verify` cannot see (see UPGRADING.md).
+      - run: vendor/bin/phpstan --memory-limit=1024M --no-progress
+
+  plugin-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The same rules as the release zip: git archive honours the
+      # export-ignore lines in .gitattributes. The Group Explorer (a private
+      # submodule) is only added by ci-release.yml.
+      - name: Export the shipped files
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          git archive --prefix=authflowsync-hitobito/ HEAD | tar -x -C build
+
+      - uses: wordpress/plugin-check-action@v1
+        with:
+          build-dir: build/authflowsync-hitobito
+          slug: authflowsync-hitobito

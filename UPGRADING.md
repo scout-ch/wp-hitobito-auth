@@ -250,38 +250,59 @@ has unmerged releases. They always exit 0, hit the network at most once per
 retry next time) or when there is no news, and never overwrite a foreign hook.
 `.git/hooks` is not versioned, hence once per clone. CI reports the same.
 
-## CI (Forgejo Actions on Codeberg)
+## CI (GitHub Actions)
 
-[`.forgejo/workflows/upstream.yml`](.forgejo/workflows/upstream.yml):
+Workflows live in `.github/workflows/` and are named `ci-*.yml` on purpose:
+`patch` prunes upstream's own workflow files by path
+(`pruned-upstream-tooling.txt` lists `.github/workflows/release.yml`, among
+others), so a fork workflow with one of upstream's names would be deleted by
+the next merge, or would conflict with it. Keep the prefix for new workflows.
 
-| job | when | runner |
+| workflow | job | when |
 | --- | --- | --- |
-| `fork-invariants` (`doctor`) | push to `main` / PR touching upstream files or tooling | `codeberg-tiny` |
-| `upstream-release-check` (`check`) | Mondays 06:00 UTC, or manual | `codeberg-tiny-lazy` |
+| `ci-tests.yml` | `phpunit` (MariaDB service, PHP 8.1), `phpstan`, `plugin-check` (Plugin Check on the `git archive` export) | push to `main`, PRs, Mondays 06:00 UTC, manual; also called by `ci-release.yml` |
+| `ci-upstream.yml` | `fork-invariants` (`doctor` + `verify`) | push to `main`, PRs, manual |
+| | `upstream-release-check` (`check`) | Mondays 06:00 UTC, or manual |
+| `ci-release.yml` | `check-version` → `tests` → `build` (zip, archive check, `doctor`, Plugin Check) → `github-release` → `wporg` | tag `v*`; manual run = dry run (zip as artifact, nothing published) |
 
-A red release check *is* the notification. Tags are covered by `release.yml`,
-which runs `doctor` itself. Codeberg asks for minimal pipelines, so these jobs
-are text-only, path-filtered and on the smallest (lazy: up to 24h delay)
-runners — keep it that way.
+A red `upstream-release-check` *is* the notification: upstream has a release
+we have not merged (`upstream.sh status`).
 
-Setup, once: Settings → Units → tick **Actions**. Settings → Actions →
-Runners lists the shared runners as *Global* (*Idle* = online); that confirms
-the labels exist, not that this repo may use them.
+Setup, once (Settings → Secrets and variables → Actions):
 
-Gotchas (most fail silently):
+- secret `EXPLORER_DEPLOY_KEY`: private half of a read-only deploy key on the
+  Group Explorer repository (the `tools/hitobito-group-explorer` submodule is
+  private; `git archive` never includes submodules, so `build` adds its
+  `dist/hitobito-group-explorer.html` as `assets/hitobito-group-explorer.html`).
+- secrets `SVN_USERNAME` / `SVN_PASSWORD`: a WordPress.org account with commit
+  access to the plugin. The SVN password is set under the wordpress.org
+  profile's Account & Security, it is not the login password.
+- variable `WPORG_DEPLOY` = `true` to deploy tags to WordPress.org. Without it a
+  tag only creates the GitHub Release.
+- variable `WPORG_SLUG` if the WordPress.org slug is not `authflowsync-hitobito`.
+- environment `wordpress-org` (created on first use): add required reviewers
+  to approve each WordPress.org deploy by hand.
 
-- **`runs-on`**: only `codeberg-tiny` / `-small` / `-medium` (plus `-lazy`
-  variants). `docker` or `ubuntu-latest` match nothing and the job waits
-  forever for a runner.
-- **Trigger filters swallow runs** without any error: a push outside a
-  `branches:` filter or `paths:` filter produces no run at all. Prefer `if:` on
-  a job when you want visibility.
-- **The Actions sidebar lists workflows from the default branch only**; runs
-  from other branches still appear.
-- **Unset secrets expand to empty strings.** Passing `token: ${{ secrets.X }}`
-  to `actions/checkout` with X unset fails with *"Input required and not
-  supplied: token"*. This workflow uses no secrets.
-- **`'runs-on' key not defined in <job>`** in logs is noise; read further down.
-- **RAM quota includes filesystem writes**, plus 2 GB scratch per container.
-- **Public, free-licence repos only** per Codeberg's policy; not enforced for
-  private repos, but don't rely on it.
+The `wporg` job deploys exactly the checked zip: it syncs it into SVN `trunk/`,
+`.wordpress-org/` into SVN `assets/` (banners, icons, screenshots), copies
+`trunk` to `tags/<version>` and refuses to overwrite an existing tag.
+
+Releasing: bump `Version:` and `const VERSION` in `openid-connect-generic.php`
+and `Stable tag:` in `readme.txt` (`check-version` fails on any mismatch),
+add the changelog entry, then `git tag v<version> && git push origin v<version>`.
+Versions starting with `0.` are marked as pre-release on GitHub.
+
+Local runs: `ci-local -l` lists the jobs, `ci-local -W .github/workflows/ci-tests.yml -j phpunit`
+runs one with act. The MariaDB service is reached on `127.0.0.1` both on GitHub
+and under act (published port, job on the host network); not as `db`, which
+under act can resolve to another database. `plugin-check` does not run under
+act (wp-env refuses to run as root): use the dev container's `plugin-check`.
+
+Gotchas:
+
+- **`schedule` runs only from the default branch**, and GitHub disables
+  scheduled workflows in public repositories after 60 days without activity
+  (Actions tab → enable again).
+- **Unset secrets expand to empty strings.** The jobs that need one check it
+  and fail with a message saying which.
+- **`pull_request` from forks** gets no secrets; only `ci-release.yml` uses any.
