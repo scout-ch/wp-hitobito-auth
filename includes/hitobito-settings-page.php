@@ -118,6 +118,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
     protected $settings_tabs = array(
         'connection'    => 'Connection',
         'users'         => 'Users',
+        'button'        => 'Login button',
         'authorization' => 'Authorization',
         'logging'       => 'Logging',
     );
@@ -211,6 +212,23 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
             )
         );
 
+        // ← Hitobito: Login button tab (colour pickers, media library, preview).
+        wp_enqueue_style( 'wp-color-picker' );
+        wp_enqueue_media();
+        wp_enqueue_style(
+            AuthFlowSync_Login_Form::STYLE_HANDLE,
+            plugins_url( 'css/login-button.css', dirname( __FILE__ ) ),
+            array(),
+            filemtime( dirname( __DIR__ ) . '/css/login-button.css' )
+        );
+        wp_enqueue_script(
+            'authflowsync-settings-login-button',
+            plugins_url( 'includes/js/hitobito-login-button.js', dirname( __FILE__ ) ),
+            array( 'jquery', 'wp-color-picker' ),
+            filemtime( __DIR__ . '/js/hitobito-login-button.js' ),
+            true
+        );
+
         if ( file_exists( $js_file ) ) {
             wp_enqueue_script(
                 'authflowsync-settings-page',
@@ -300,6 +318,16 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
                 case 'user_identity_manager':
                     // ← Hitobito: User identity manager
                     $callback = 'do_user_identity_manager';
+                    break;
+
+                case 'color':
+                    // ← Hitobito: login button colours
+                    $callback = 'do_color_field';
+                    break;
+
+                case 'image_url':
+                    // ← Hitobito: login button icon
+                    $callback = 'do_image_url_field';
                     break;
 
                 case 'text':
@@ -433,6 +461,14 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
             ),
         );
 
+        // ← Hitobito: the button text lives on the Login button tab.
+        if ( isset( $original_fields['login_button_text'] ) ) {
+            $original_fields['login_button_text']['section']     = 'login_button_settings';
+            $original_fields['login_button_text']['description'] = __( 'Leave empty for "Login with Hitobito".', 'authflowsync-hitobito' );
+            $original_fields['login_button_text']['example']     = __( 'Login with MiData', 'authflowsync-hitobito' );
+        }
+        $new_fields = array_merge( $new_fields, $this->get_login_button_fields() );
+
         // ← Hitobito: Hide identity_key completely - we use username_format instead.
         // Subject identity is always 'sub' from ID token (hard-coded in upstream client).
         // The identity_key setting only affects username generation, which we override
@@ -442,6 +478,125 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
         }
 
         return apply_filters( 'authflowsync-settings-fields', array_merge( $new_fields, $original_fields ) );
+    }
+
+    // ── Login button tab ──────────────────────────────────────────────────────
+
+    /**
+     * Field definitions of the Login button tab (besides upstream's button text).
+     *
+     * Ported from wp-hitobito-auth's button style settings: normal and hover
+     * colours and an icon. The icon is an image URL (media library), drawn as a
+     * mask in the text or icon colour, like upstream's upcoming
+     * login_button_icon setting.
+     *
+     * @return array<string,array<string,mixed>>
+     */
+    protected function get_login_button_fields() {
+        $labels = array(
+            'login_button_color_text'             => __( 'Text colour', 'authflowsync-hitobito' ),
+            'login_button_color_background'       => __( 'Background colour', 'authflowsync-hitobito' ),
+            'login_button_color_border'           => __( 'Border colour', 'authflowsync-hitobito' ),
+            'login_button_color_icon'             => __( 'Icon colour', 'authflowsync-hitobito' ),
+            'login_button_color_text_hover'       => __( 'Text colour (hover)', 'authflowsync-hitobito' ),
+            'login_button_color_background_hover' => __( 'Background colour (hover)', 'authflowsync-hitobito' ),
+            'login_button_color_border_hover'     => __( 'Border colour (hover)', 'authflowsync-hitobito' ),
+            'login_button_color_icon_hover'       => __( 'Icon colour (hover)', 'authflowsync-hitobito' ),
+        );
+
+        $fields = array(
+            'login_button_icon' => array(
+                'title'       => __( 'Icon', 'authflowsync-hitobito' ),
+                'description' => __( 'Optional. An image with a transparent background (SVG or PNG), shown before the text and filled with the icon colour (or the text colour). Choose one from the media library or enter its URL; images on other sites only work if that site allows it (CORS).', 'authflowsync-hitobito' ),
+                'type'        => 'image_url',
+                'section'     => 'login_button_settings',
+            ),
+        );
+
+        foreach ( $labels as $key => $title ) {
+            $is_hover        = '_hover' === substr( $key, -6 );
+            $fields[ $key ] = array(
+                'title'       => $title,
+                'description' => $is_hover
+                    ? __( 'On hover and keyboard focus. Empty: same as the normal colour.', 'authflowsync-hitobito' )
+                    : __( 'Empty: the colour of the login page or the theme.', 'authflowsync-hitobito' ),
+                'type'        => 'color',
+                'section'     => 'login_button_settings',
+            );
+        }
+
+        return $fields;
+    }
+
+    /**
+     * Output a colour picker.
+     *
+     * @param array<string,mixed> $field The settings field definition array.
+     *
+     * @return void
+     */
+    public function do_color_field( $field ) {
+        $value = sanitize_hex_color( (string) ( $this->settings->{ $field['key'] } ?? '' ) );
+        ?>
+        <input type="text"
+            id="<?php echo esc_attr( $field['key'] ); ?>"
+            class="authflowsync-color-field"
+            name="<?php echo esc_attr( $field['name'] ); ?>"
+            value="<?php echo esc_attr( (string) $value ); ?>">
+        <?php
+        $this->do_field_description( $field );
+    }
+
+    /**
+     * Output an image URL field with a media library button.
+     *
+     * @param array<string,mixed> $field The settings field definition array.
+     *
+     * @return void
+     */
+    public function do_image_url_field( $field ) {
+        ?>
+        <div style="display:flex;gap:8px;align-items:center;">
+            <input type="url"
+                id="<?php echo esc_attr( $field['key'] ); ?>"
+                class="large-text"
+                name="<?php echo esc_attr( $field['name'] ); ?>"
+                value="<?php echo esc_attr( AuthFlowSync_Login_Form::sanitize_icon_url( $this->settings->{ $field['key'] } ?? '' ) ); ?>">
+            <button type="button" class="button authflowsync-media-button"
+                data-target="<?php echo esc_attr( $field['key'] ); ?>"
+                data-title="<?php esc_attr_e( 'Login button icon', 'authflowsync-hitobito' ); ?>"
+                data-button="<?php esc_attr_e( 'Use this image', 'authflowsync-hitobito' ); ?>">
+                <?php esc_html_e( 'Media library', 'authflowsync-hitobito' ); ?>
+            </button>
+        </div>
+        <?php
+        $this->do_field_description( $field );
+    }
+
+    /**
+     * Output the live preview of the login button.
+     *
+     * @return void
+     */
+    protected function do_login_button_preview() {
+        ?>
+        <table class="form-table" role="presentation" style="margin-bottom:0;">
+            <tr>
+                <th scope="row"><?php esc_html_e( 'Preview', 'authflowsync-hitobito' ); ?></th>
+                <td>
+                    <div id="authflowsync-button-preview" class="authflowsync-login-button" style="text-align:left;">
+                        <a href="#" class="button button-large wp-element-button authflowsync-login-button__link">
+                            <span class="authflowsync-login-button__icon" aria-hidden="true" hidden></span>
+                            <span class="authflowsync-login-button__text" data-default="<?php esc_attr_e( 'Login with Hitobito', 'authflowsync-hitobito' ); ?>"></span>
+                        </a>
+                    </div>
+                    <p class="description">
+                        <?php esc_html_e( 'Shown on the WordPress login page and by the [authflowsync_login_button] shortcode. Point at the preview to see the hover colours. Your theme may style the button differently on the site itself.', 'authflowsync-hitobito' ); ?>
+                    </p>
+                </td>
+            </tr>
+        </table>
+        <?php
     }
 
     // ── Sanitization ──────────────────────────────────────────────────────────
@@ -493,6 +648,24 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
                     : sanitize_text_field( trim( $input[ $fk ] ) );
             } elseif ( isset( $current_values[ $fk ] ) ) {
                 $options[ $fk ] = $current_values[ $fk ];
+            }
+        }
+
+        // ← Hitobito: login button colours and icon (parent only ran sanitize_text_field()).
+        foreach ( array_keys( AuthFlowSync_Login_Form::COLOR_SETTINGS ) as $color_key ) {
+            if ( array_key_exists( $color_key, $options ) ) {
+                $options[ $color_key ] = (string) sanitize_hex_color( isset( $input[ $color_key ] ) ? trim( (string) $input[ $color_key ] ) : '' );
+            }
+        }
+        if ( array_key_exists( 'login_button_icon', $options ) ) {
+            $icon_input = isset( $input['login_button_icon'] ) ? (string) $input['login_button_icon'] : '';
+            $options['login_button_icon'] = AuthFlowSync_Login_Form::sanitize_icon_url( $icon_input );
+            if ( '' !== trim( $icon_input ) && '' === $options['login_button_icon'] ) {
+                add_settings_error(
+                    $this->settings->get_option_name(),
+                    'login_button_icon',
+                    __( 'The login button icon must be an http(s) URL without quotes, brackets or spaces. It was not saved.', 'authflowsync-hitobito' )
+                );
             }
         }
 
@@ -654,6 +827,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
         $tabs = array(
             'connection'    => __( 'Connection',    'authflowsync-hitobito' ),
             'users'         => __( 'Users',         'authflowsync-hitobito' ),
+            'button'        => __( 'Login button',  'authflowsync-hitobito' ),
             'authorization' => __( 'Authorization', 'authflowsync-hitobito' ),
             'logging'       => __( 'Logging',       'authflowsync-hitobito' ),
         );
@@ -661,6 +835,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
         $section_map = array(
             'connection'    => 'client_settings',
             'users'         => 'user_settings',
+            'button'        => 'login_button_settings',
             'authorization' => 'authorization_settings',
             'logging'       => 'log_settings',
         );
@@ -747,6 +922,10 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
                                     </td>
                                 </tr>
                             </table>
+                        <?php endif; ?>
+
+                        <?php if ( 'button' === $id ) : ?>
+                            <?php $this->do_login_button_preview(); ?>
                         <?php endif; ?>
 
                         <table class="form-table" role="presentation">

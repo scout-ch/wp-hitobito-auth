@@ -79,7 +79,16 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 			'issuer'                 => '',      // Expected `iss` claim; auto-configure fills it in  // (advanced)
 			'jwks_cache_ttl'         => 3600,    // Seconds to cache the JWKS response                // (advanced)
 			'allow_internal_idp'     => 0,       // Permit private-network IdPs (disables SSRF guard) // (advanced)
-			'login_button_text'      => '',      // Upstream 3.11.3; empty means "use the default"    // (advanced)
+			'login_button_text'      => '',      // Upstream 3.11.3; empty means "Login with Hitobito"
+			'login_button_icon'      => '',      // Image URL (same key as upstream's upcoming setting)
+			'login_button_color_text'             => '', // Login button tab; empty = theme / login page
+			'login_button_color_background'       => '',
+			'login_button_color_border'           => '',
+			'login_button_color_icon'             => '',
+			'login_button_color_text_hover'       => '', // Empty = same as the normal colour
+			'login_button_color_background_hover' => '',
+			'login_button_color_border_hover'     => '',
+			'login_button_color_icon_hover'       => '',
 			'acr_values'             => defined( 'AUTHFLOWSYNC_ACR_VALUES' )            ? AUTHFLOWSYNC_ACR_VALUES            : '',           // (advanced)
 			'no_sslverify'           => 0,                                                       // (advanced)
 			'http_request_timeout'   => 5,                                                       // (advanced)

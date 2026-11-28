@@ -155,7 +155,8 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 		AuthFlowSync_Login_Form::register( $this->settings, $this->client_wrapper, $this->client );
 
 		// ← fork: escaped for HTML output (WordPress.org review); the method stays raw for wp_redirect().
-		add_shortcode( 'authflowsync_auth_url', function ( $atts ) { return esc_url( $this->client_wrapper->get_authentication_url( $atts ) ); } );
+		// ← Hitobito: same attribute restriction as the login button.
+		add_shortcode( 'authflowsync_auth_url', function ( $atts ) { return esc_url( $this->client_wrapper->get_authentication_url( AuthFlowSync_Login_Form::restrict_shortcode_atts( $atts ) ) ); } );
 
 		add_action( 'authflowsync-cron-daily', array( $this, 'cron_states_garbage_collection' ) );
 
