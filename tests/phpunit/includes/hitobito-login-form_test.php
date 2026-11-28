@@ -195,6 +195,30 @@ class AuthFlowSync_Login_Form_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Without a border colour the border follows the background (per state),
+	 * so the secondary button's accent border doesn't show.
+	 *
+	 * @group LoginButton
+	 *
+	 * @return void
+	 */
+	public function test_css_border_follows_background() {
+		$css = AuthFlowSync_Login_Form::get_button_css(
+			array(
+				'login_button_color_background'       => '#632949',
+				'login_button_color_background_hover' => '#8c366b',
+			)
+		);
+
+		$selector = '.authflowsync-login-button .authflowsync-login-button__link';
+		$this->assertSame(
+			$selector . '{background:#632949;border-color:#632949}'
+			. $selector . ':hover,' . $selector . ':focus{background:#8c366b;border-color:#8c366b}',
+			$css
+		);
+	}
+
+	/**
 	 * Icon URLs end up in CSS: only plain http(s) URLs pass.
 	 *
 	 * @group LoginButton

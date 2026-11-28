@@ -49,7 +49,11 @@
 
 		function update() {
 			var normal = colors( 'normal' );
-			var current = hovered ? Object.assign( {}, normal, colors( 'hover' ) ) : normal;
+			var current = Object.assign( {}, normal, hovered ? colors( 'hover' ) : {} );
+			// Same as the PHP: no border colour → the border follows the background.
+			if ( ! current.border && current.background ) {
+				current.border = current.background;
+			}
 
 			Object.keys( properties ).forEach( function ( key ) {
 				link.style[ properties[ key ] ] = current[ key ] || '';

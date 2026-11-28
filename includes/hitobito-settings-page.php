@@ -198,6 +198,12 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 
         // ← Hitobito: Login button tab (colour pickers, media library, preview).
         wp_enqueue_style( 'wp-color-picker' );
+        // Admin colour schemes paint the border of every .button, the colour
+        // swatches included; keep the swatches neutral (focus ring unchanged).
+        wp_add_inline_style(
+            'wp-color-picker',
+            '#hitobito-settings-form .wp-picker-container .wp-color-result.button:not(:focus){border-color:#8c8f94}'
+        );
         wp_enqueue_media();
         wp_enqueue_style(
             AuthFlowSync_Login_Form::STYLE_HANDLE,

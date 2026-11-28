@@ -180,7 +180,17 @@ class AuthFlowSync_Login_Form extends AuthFlowSync_Oidc_Login_Form {
 				$colors[ $state ][ $property ] = $color;
 			}
 		}
+		$border_set      = isset( $colors['normal']['border-color'] );
 		$colors['hover'] = array_merge( $colors['normal'], $colors['hover'] );
+
+		// Without a border colour the border follows the background, so the
+		// accent-coloured border of a secondary .button doesn't show around a
+		// coloured button.
+		foreach ( array( 'normal', 'hover' ) as $state ) {
+			if ( ! isset( $colors[ $state ]['border-color'] ) && isset( $colors[ $state ]['background'] ) ) {
+				$colors[ $state ]['border-color'] = $colors[ $state ]['background'];
+			}
+		}
 
 		$icon_url = self::sanitize_icon_url( $values['login_button_icon'] ?? '' );
 		$selector = '.authflowsync-login-button .authflowsync-login-button__link';
@@ -192,7 +202,7 @@ class AuthFlowSync_Login_Form extends AuthFlowSync_Oidc_Login_Form {
 				$rules[] = ( 'icon' === $property ? '--authflowsync-button-icon' : $property ) . ':' . $color;
 			}
 			if ( 'normal' === $state ) {
-				if ( isset( $colors['normal']['border-color'] ) ) {
+				if ( $border_set ) {
 					$rules[] = 'border-style:solid';
 					$rules[] = 'border-width:1px';
 				}
