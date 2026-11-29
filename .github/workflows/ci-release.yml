@@ -1,7 +1,15 @@
 # Release: build the plugin zip, check it, publish it as a GitHub Release and
 # deploy it to the WordPress.org plugin directory (SVN).
 #
-#   git tag v0.4.0 && git push origin v0.4.0
+#   git tag v0.4.0 && git push origin v0.4.0          release
+#   git tag v0.4.0-rc.1 && git push origin v0.4.0-rc.1  pre-release
+#
+# Tags: v<major>.<minor>.<patch>, optionally -alpha.N, -beta.N or -rc.N. A
+# suffix makes it a pre-release: a GitHub Release marked "Pre-release" (never
+# "Latest"), NOT deployed to WordPress.org (it has no pre-release channel;
+# anything in SVN reaches every site). The plugin header and const VERSION
+# carry the full version (0.4.0-rc.1, so testers see it in wp-admin);
+# readme.txt's Stable tag stays at the last stable release.
 #
 # Run by hand (Actions -> release -> Run workflow) it is a dry run, on any
 # branch or tag: build, check and upload the zip as a workflow artifact,
@@ -33,10 +41,11 @@
 #   tag ruleset            v* tags: only maintainers may create them.
 #
 # Jobs, in order (a job whose `needs:` failed is skipped, not run):
-#   check-version -> tag == plugin header Version == const VERSION == readme Stable tag
+#   check-version -> tag format; tag == plugin header Version == const VERSION
+#                    (== readme Stable tag, stable releases only)
 #   tests         -> ci-tests.yml (PHPUnit, PHPStan, Plugin Check)
 #   build         -> zip, archive check, Plugin Check on the zip, fork invariants
-#   github-release, wporg  (tag pushes only)
+#   github-release (tag pushes only), wporg (stable tag pushes only)
 #
 # See UPGRADING.md ("CI").
 
@@ -59,6 +68,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.check.outputs.version }}
+      prerelease: ${{ steps.check.outputs.prerelease }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -77,19 +87,32 @@ jobs:
           else
             VERSION="$HEADER"   # dry run: whatever the sources say
           fi
-          echo "version=$VERSION header=$HEADER const=$CONST readme=$README"
-          for v in "$HEADER" "$CONST" "$README"; do
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$'; then
+            echo "::error::version '$VERSION' is not X.Y.Z or X.Y.Z-(alpha|beta|rc).N (tag ${GITHUB_REF_NAME})"
+            exit 1
+          fi
+          case "$VERSION" in *-*) PRERELEASE=true ;; *) PRERELEASE=false ;; esac
+          echo "version=$VERSION prerelease=$PRERELEASE header=$HEADER const=$CONST readme=$README"
+          EXPECT=("$HEADER" "$CONST")
+          # Stable tag is what WordPress.org serves; a pre-release leaves it alone.
+          [ "$PRERELEASE" = true ] || EXPECT+=("$README")
+          for v in "${EXPECT[@]}"; do
             if [ "$v" != "$VERSION" ]; then
               echo "::error::version mismatch: expected $VERSION, sources say header=$HEADER const=$CONST readme=$README"
               exit 1
             fi
           done
+          if [ "$PRERELEASE" = true ] && [ "$README" = "$VERSION" ]; then
+            echo "::error::readme.txt Stable tag must not be a pre-release ($README); keep the last stable version"
+            exit 1
+          fi
           # Publishing (tag push) only from reviewed code.
           if [ "$GITHUB_EVENT_NAME" = push ] && ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
             echo "::error::tag ${GITHUB_REF_NAME} is not on main; only commits of main are released"
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
 
   tests:
     needs: check-version
@@ -174,6 +197,7 @@ jobs:
       contents: write
     env:
       VERSION: ${{ needs.check-version.outputs.version }}
+      PRERELEASE: ${{ needs.check-version.outputs.prerelease }}
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -185,14 +209,15 @@ jobs:
         run: |
           set -euo pipefail
           ZIP="${PLUGIN_DIR}-${VERSION}.zip"
-          PRERELEASE=()
-          case "$VERSION" in 0.*) PRERELEASE=(--prerelease) ;; esac
+          FLAGS=(--latest)
+          [ "$PRERELEASE" = true ] && FLAGS=(--prerelease --latest=false)
           gh release create "$GITHUB_REF_NAME" "$ZIP" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" "${PRERELEASE[@]}" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" "${FLAGS[@]}" \
             --notes "Install ${ZIP} through Plugins > Add New > Upload Plugin. The archive bundles its runtime dependencies; no build step is required."
 
   wporg:
-    if: github.event_name == 'push' && github.ref_type == 'tag' && vars.WPORG_DEPLOY == 'true'
+    # Pre-releases never go to WordPress.org: SVN has no pre-release channel.
+    if: github.event_name == 'push' && github.ref_type == 'tag' && vars.WPORG_DEPLOY == 'true' && needs.check-version.outputs.prerelease != 'true'
     needs: [check-version, build, github-release]
     runs-on: ubuntu-latest
     environment: wordpress-org

@@ -263,7 +263,7 @@ the next merge, or would conflict with it. Keep the prefix for new workflows.
 | `ci-tests.yml` | `phpunit` (MariaDB service, PHP 8.1), `phpstan`, `plugin-check` (Plugin Check on the `git archive` export) | push to `main`, PRs, Mondays 06:00 UTC, manual; also called by `ci-release.yml` |
 | `ci-upstream.yml` | `fork-invariants` (`doctor` + `verify`) | push to `main`, PRs, manual |
 | | `upstream-release-check` (`check`) | Mondays 06:00 UTC, or manual |
-| `ci-release.yml` | `check-version` → `tests` → `build` (zip, archive check, `doctor`, Plugin Check) → `github-release` → `wporg` | tag `v*`; manual run = dry run (zip as artifact, nothing published) |
+| `ci-release.yml` | `check-version` → `tests` → `build` (zip, archive check, `doctor`, Plugin Check) → `github-release` → `wporg` | tag `v*` (`-alpha.N`/`-beta.N`/`-rc.N`: pre-release, GitHub only); manual run = dry run (zip as artifact, nothing published) |
 
 A red `upstream-release-check` *is* the notification: upstream has a release
 we have not merged (`upstream.sh status`).
@@ -297,7 +297,14 @@ The `wporg` job deploys exactly the checked zip: it syncs it into SVN `trunk/`,
 Releasing: bump `Version:` and `const VERSION` in `openid-connect-generic.php`
 and `Stable tag:` in `readme.txt` (`check-version` fails on any mismatch),
 add the changelog entry, then `git tag v<version> && git push origin v<version>`.
-Versions starting with `0.` are marked as pre-release on GitHub.
+
+Pre-releases: tag `v<X.Y.Z>-alpha.N`, `-beta.N` or `-rc.N` (e.g. `v0.4.0-rc.1`).
+`Version:` and `const VERSION` carry the full version (`0.4.0-rc.1`); `Stable tag:`
+stays at the last stable release (`check-version` refuses a pre-release there).
+The result is a GitHub Release marked *Pre-release* (never *Latest*), with the zip
+for testers; the `wporg` job is skipped, because everything in WordPress.org SVN
+reaches every site. PHP's `version_compare()` orders `0.4.0-rc.1` before `0.4.0`.
+Other tag shapes (`v1.0`, `v1.0.0-test`) fail `check-version`.
 
 Local runs: `ci-local -l` lists the jobs, `ci-local -W .github/workflows/ci-tests.yml -j phpunit`
 runs one with act. The MariaDB service is reached on `127.0.0.1` both on GitHub
