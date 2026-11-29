@@ -288,8 +288,7 @@ The Group Explorer (`tools/hitobito-group-explorer`) is a public submodule,
 referenced by HTTPS in `.gitmodules`, so CI and every clone fetch it without
 credentials. `git archive` never includes submodules, so `build` adds its
 `dist/hitobito-group-explorer.html` as `assets/hitobito-group-explorer.html`.
-Existing clones that still have the old SSH URL: `git submodule sync`. If the
-repository ever becomes private again, CI needs a read-only deploy key again.
+Existing clones that still have the old SSH URL: `git submodule sync`.
 
 The `wporg` job deploys exactly the checked zip: it syncs it into SVN `trunk/`,
 `.wordpress-org/` into SVN `assets/` (banners, icons, screenshots), copies

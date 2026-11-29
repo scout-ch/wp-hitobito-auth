@@ -97,7 +97,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # The same rules as the release zip: git archive honours the
-      # export-ignore lines in .gitattributes. The Group Explorer (a private
+      # export-ignore lines in .gitattributes. The Group Explorer (a
       # submodule) is only added by ci-release.yml.
       - name: Export the shipped files
         run: |
