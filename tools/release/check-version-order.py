@@ -7,9 +7,11 @@
 Versions: X.Y.Z or X.Y.Z-(alpha|beta|rc).N, the scheme check-version enforces.
 A pre-release sorts before its release (1.3.0-rc.1 < 1.3.0), like PHP's
 version_compare(). Tags of other shapes (and the tag being released) are ignored.
-Exit 1 with a GitHub ::error:: line if <version> is not the newest.
+Exit 1 with a GitHub ::error:: line if <version> is not the newest, or, when
+GITHUB_EVENT_NAME=push, if the tag v<version> itself is missing (no tags fetched).
 Used by .github/workflows/ci-release.yml (check-version).
 """
+import os
 import re
 import subprocess
 import sys
@@ -85,6 +87,12 @@ def main(argv):
     tags = argv[2:] or subprocess.run(
         ["git", "tag", "-l", "v*"], check=True, capture_output=True, text=True
     ).stdout.split()
+    # On a tag push the tag being released must be in the list; if it isn't,
+    # the checkout fetched no tags (fetch-depth) and the check would pass blind.
+    if os.environ.get("GITHUB_EVENT_NAME") == "push" and f"v{version}" not in tags:
+        print(f"::error::tag v{version} not found among the fetched tags; "
+              "check-version needs the full history (fetch-depth: 0)")
+        return 1
     conflict = newest_conflict(version, tags)
     if conflict:
         print(f"::error::version {version} is not newer than the existing tag {conflict}; "

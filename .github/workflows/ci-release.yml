@@ -223,7 +223,7 @@ jobs:
 
   wporg:
     # Pre-releases never go to WordPress.org: SVN has no pre-release channel.
-    if: github.event_name == 'push' && github.ref_type == 'tag' && vars.WPORG_DEPLOY == 'true' && needs.check-version.outputs.prerelease != 'true'
+    if: github.event_name == 'push' && github.ref_type == 'tag' && vars.WPORG_DEPLOY == 'true' && needs.check-version.outputs.prerelease == 'false'
     needs: [check-version, build, github-release]
     runs-on: ubuntu-latest
     environment: wordpress-org
