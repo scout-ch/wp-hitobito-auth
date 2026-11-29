@@ -305,6 +305,10 @@ The result is a GitHub Release marked *Pre-release* (never *Latest*), with the z
 for testers; the `wporg` job is skipped, because everything in WordPress.org SVN
 reaches every site. PHP's `version_compare()` orders `0.4.0-rc.1` before `0.4.0`.
 Other tag shapes (`v1.0`, `v1.0.0-test`) fail `check-version`.
+`check-version` also refuses a version that is not newer than every existing
+`v*` tag (`v1.2.3` after `v1.3.2`, or `v1.3.2-rc.1` after `v1.3.2`): sites would
+never update to it. Comparison and its self-test: `tools/release/check-version-order.py`
+(`--self-test` runs the cases).
 
 Local runs: `ci-local -l` lists the jobs, `ci-local -W .github/workflows/ci-tests.yml -j phpunit`
 runs one with act. The MariaDB service is reached on `127.0.0.1` both on GitHub

@@ -42,7 +42,8 @@
 #
 # Jobs, in order (a job whose `needs:` failed is skipped, not run):
 #   check-version -> tag format; tag == plugin header Version == const VERSION
-#                    (== readme Stable tag, stable releases only)
+#                    (== readme Stable tag, stable releases only); newer than every
+#                    existing v* tag (tools/release/check-version-order.py)
 #   tests         -> ci-tests.yml (PHPUnit, PHPStan, Plugin Check)
 #   build         -> zip, archive check, Plugin Check on the zip, fork invariants
 #   github-release (tag pushes only), wporg (stable tag pushes only)
@@ -106,6 +107,11 @@ jobs:
             echo "::error::readme.txt Stable tag must not be a pre-release ($README); keep the last stable version"
             exit 1
           fi
+          # Versions only go up: a lower tag after a higher one would never reach
+          # sites (WordPress updates by version_compare). Self-test first, so a
+          # broken comparison can't wave a release through.
+          python3 tools/release/check-version-order.py --self-test
+          python3 tools/release/check-version-order.py "$VERSION"
           # Publishing (tag push) only from reviewed code.
           if [ "$GITHUB_EVENT_NAME" = push ] && ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
             echo "::error::tag ${GITHUB_REF_NAME} is not on main; only commits of main are released"
