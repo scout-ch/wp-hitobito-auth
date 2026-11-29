@@ -1,5 +1,11 @@
 # Wordpress Hitobito Login
 
+> **About this repository:** this is the
+> [Codeberg version](https://codeberg.org/pfadilaupen/wordpress-hitobito-login) of the
+> plugin with its CI/CD ported from Forgejo Actions to GitHub Actions (see [Checks, CI and releases](#checks-ci-and-releases)), plus
+> the login button styling (colours, hover colours, icon, live preview) and the Hitobito
+> instance preselection from [wp-hitobito-auth](https://github.com/scout-ch/wp-hitobito-auth).
+
 This plugin allows to authenticate users against Hitobito.
 This plugin is based on [OpenID Connect Generic Plugin for Wordpress](https://github.com/oidc-wp/openid-connect-generic).
 
