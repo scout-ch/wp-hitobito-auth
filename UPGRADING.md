@@ -270,10 +270,6 @@ we have not merged (`upstream.sh status`).
 
 Setup, once (Settings → Secrets and variables → Actions):
 
-- secret `EXPLORER_DEPLOY_KEY`: private half of a read-only deploy key on the
-  Group Explorer repository (the `tools/hitobito-group-explorer` submodule is
-  private; `git archive` never includes submodules, so `build` adds its
-  `dist/hitobito-group-explorer.html` as `assets/hitobito-group-explorer.html`).
 - environment `wordpress-org` (Settings → Environments): required reviewers
   (approve each WordPress.org deploy), deployment refs limited to tags `v*`, and
   the **environment** secrets `SVN_USERNAME` / `SVN_PASSWORD` (a WordPress.org
@@ -287,7 +283,13 @@ Setup, once (Settings → Secrets and variables → Actions):
   also refuses to publish a tag whose commit is not on `main`.
 
 Actions are pinned to commit SHAs (comment = version); bump them deliberately.
-The deploy key is loaded for the submodule fetch only, never for later steps.
+
+The Group Explorer (`tools/hitobito-group-explorer`) is a public submodule,
+referenced by HTTPS in `.gitmodules`, so CI and every clone fetch it without
+credentials. `git archive` never includes submodules, so `build` adds its
+`dist/hitobito-group-explorer.html` as `assets/hitobito-group-explorer.html`.
+Existing clones that still have the old SSH URL: `git submodule sync`. If the
+repository ever becomes private again, CI needs a read-only deploy key again.
 
 The `wporg` job deploys exactly the checked zip: it syncs it into SVN `trunk/`,
 `.wordpress-org/` into SVN `assets/` (banners, icons, screenshots), copies

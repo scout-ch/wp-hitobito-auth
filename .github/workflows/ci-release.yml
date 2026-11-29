@@ -9,7 +9,7 @@
 #
 # What ships is defined by the export-ignore rules in .gitattributes, which
 # `git archive` honours. One addition: tools/hitobito-group-explorer is a
-# (private) submodule, which git archive never includes, so its compiled
+# public submodule (HTTPS, no credentials), which git archive never includes, so its compiled
 # dist/hitobito-group-explorer.html is added as assets/hitobito-group-explorer.html
 # (see includes/hitobito-settings-page-users.php). Build the same zip locally:
 #
@@ -17,8 +17,6 @@
 #   python3 -c "import zipfile; zipfile.ZipFile('plugin.zip', 'a', zipfile.ZIP_DEFLATED).write('tools/hitobito-group-explorer/dist/hitobito-group-explorer.html', 'authflowsync-hitobito/assets/hitobito-group-explorer.html')"
 #
 # Settings this needs (see UPGRADING.md "CI"):
-#   repository secret      EXPLORER_DEPLOY_KEY  read-only deploy key (private
-#                          half) of the hitobito-group-explorer repository.
 #   environment `wordpress-org` (Settings -> Environments):
 #     secrets              SVN_USERNAME / SVN_PASSWORD  WordPress.org account
 #                          with commit access (the SVN password from the
@@ -107,24 +105,10 @@ jobs:
         with:
           persist-credentials: false
 
-      # The Group Explorer submodule is private. The read-only deploy key lives
-      # in an ssh-agent for this one step only, so no later step (third-party
-      # actions included) can use it.
+      # The Group Explorer submodule is public and referenced by HTTPS
+      # (.gitmodules), so no key or token is needed.
       - name: Fetch the Group Explorer submodule
-        env:
-          EXPLORER_DEPLOY_KEY: ${{ secrets.EXPLORER_DEPLOY_KEY }}
-        run: |
-          set -euo pipefail
-          if [ -z "$EXPLORER_DEPLOY_KEY" ]; then
-            echo "::error::secret EXPLORER_DEPLOY_KEY is not set; the Group Explorer submodule cannot be fetched"
-            exit 1
-          fi
-          mkdir -p -m 700 ~/.ssh
-          ssh-keyscan codeberg.org github.com >> ~/.ssh/known_hosts 2>/dev/null
-          eval "$(ssh-agent -s)" >/dev/null
-          trap 'ssh-agent -k >/dev/null' EXIT
-          echo "$EXPLORER_DEPLOY_KEY" | ssh-add - 2>/dev/null
-          git submodule update --init --depth 1
+        run: git submodule update --init --depth 1
 
       # Cheap, no network: never ship a fork whose invariants reverted.
       - name: Check fork invariants
