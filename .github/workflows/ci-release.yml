@@ -7,9 +7,9 @@
 # Tags: v<major>.<minor>.<patch>, optionally -alpha.N, -beta.N or -rc.N. A
 # suffix makes it a pre-release: a GitHub Release marked "Pre-release" (never
 # "Latest"), NOT deployed to WordPress.org (it has no pre-release channel;
-# anything in SVN reaches every site). The plugin header and const VERSION
-# carry the full version (0.4.0-rc.1, so testers see it in wp-admin);
-# readme.txt's Stable tag stays at the last stable release.
+# anything in SVN reaches every site). The plugin header, const VERSION and
+# readme.txt's Stable tag carry the full version (0.4.0-rc.1, so testers see it
+# in wp-admin; Plugin Check errors on Stable tag != Version).
 #
 # Run by hand (Actions -> release -> Run workflow) it is a dry run, on any
 # branch or tag: build, check and upload the zip as a workflow artifact,
@@ -42,7 +42,7 @@
 #
 # Jobs, in order (a job whose `needs:` failed is skipped, not run):
 #   check-version -> tag format; tag == plugin header Version == const VERSION
-#                    (== readme Stable tag, stable releases only); newer than every
+#                    == readme Stable tag; newer than every
 #                    existing v* tag (tools/release/check-version-order.py)
 #   tests         -> ci-tests.yml (PHPUnit, PHPStan, Plugin Check)
 #   build         -> zip, archive check, Plugin Check on the zip, fork invariants
@@ -71,7 +71,7 @@ jobs:
       version: ${{ steps.check.outputs.version }}
       prerelease: ${{ steps.check.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0   # for the main-branch check below
           persist-credentials: false
@@ -94,19 +94,16 @@ jobs:
           fi
           case "$VERSION" in *-*) PRERELEASE=true ;; *) PRERELEASE=false ;; esac
           echo "version=$VERSION prerelease=$PRERELEASE header=$HEADER const=$CONST readme=$README"
-          EXPECT=("$HEADER" "$CONST")
-          # Stable tag is what WordPress.org serves; a pre-release leaves it alone.
-          [ "$PRERELEASE" = true ] || EXPECT+=("$README")
+          # Stable tag too, also for pre-releases: Plugin Check (and upstream.sh
+          # verify) fail on Stable tag != Version, and a pre-release never
+          # reaches WordPress.org, so its Stable tag serves nothing there.
+          EXPECT=("$HEADER" "$CONST" "$README")
           for v in "${EXPECT[@]}"; do
             if [ "$v" != "$VERSION" ]; then
               echo "::error::version mismatch: expected $VERSION, sources say header=$HEADER const=$CONST readme=$README"
               exit 1
             fi
           done
-          if [ "$PRERELEASE" = true ] && [ "$README" = "$VERSION" ]; then
-            echo "::error::readme.txt Stable tag must not be a pre-release ($README); keep the last stable version"
-            exit 1
-          fi
           # Versions only go up: a lower tag after a higher one would never reach
           # sites (WordPress updates by version_compare). Self-test first, so a
           # broken comparison can't wave a release through.
@@ -130,7 +127,7 @@ jobs:
     env:
       VERSION: ${{ needs.check-version.outputs.version }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -189,7 +186,7 @@ jobs:
           build-dir: build/${{ env.PLUGIN_DIR }}
           slug: ${{ vars.WPORG_SLUG || 'authflowsync-hitobito' }}
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: plugin-zip
           path: ${{ env.ZIP }}
@@ -205,7 +202,7 @@ jobs:
       VERSION: ${{ needs.check-version.outputs.version }}
       PRERELEASE: ${{ needs.check-version.outputs.prerelease }}
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: plugin-zip
 
@@ -232,11 +229,11 @@ jobs:
       SLUG: ${{ vars.WPORG_SLUG || 'authflowsync-hitobito' }}
     steps:
       # For .wordpress-org/ (banners, icons, screenshots -> SVN assets/).
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: plugin-zip
           path: dist
