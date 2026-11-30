@@ -153,11 +153,17 @@
 	        input.classList.toggle( 'hitobito-field-warning', hasWildPart );
 	    }
 
+	    /**
+	     * Whether the selected option is a role with admin rights. The server
+	     * marks those options with data-privileged (AuthFlowSync_Role_Guard).
+	     */
+	    function isPrivilegedChoice( select ) {
+	        var opt = select.options[ select.selectedIndex ];
+	        return !! ( opt && opt.getAttribute( 'data-privileged' ) );
+	    }
+
 	    function classifyWpRole( select ) {
-	        // Checks the slug (option value), not the translated display name —
-	        // so this is language-independent regardless of WordPress locale.
-	        var isAdmin = select.value === 'administrator';
-	        select.classList.toggle( 'hitobito-field-danger',  isAdmin );
+	        select.classList.toggle( 'hitobito-field-danger',  isPrivilegedChoice( select ) );
 	        select.classList.toggle( 'hitobito-field-warning', false );
 	    }
 
@@ -222,8 +228,8 @@
 
 	            if ( cells[2] ) {
 	                var s  = cells[2].querySelector( 'select' );
-	                if ( s && s.value === 'administrator' ) {
-	                    warnings.push( 'Mapping #' + num + ': WordPress role is <strong>Administrator</strong> &mdash; grants <strong>full site control</strong> to matching users.' );
+	                if ( s && isPrivilegedChoice( s ) ) {
+	                    warnings.push( 'Mapping #' + num + ': the WordPress role has <strong>admin rights</strong> and cannot be assigned &mdash; the rule is ignored at login and removed when you save.' );
 	                }
 	            }
 	        }

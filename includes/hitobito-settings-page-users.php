@@ -204,9 +204,13 @@ trait AuthFlowSync_Settings_Page_Users {
             );
         }
 
+        // A rule saved before privileged roles were refused: shown, marked,
+        // ignored at login and removed on the next save.
+        $stored_privileged = '' !== $wp_role_value && AuthFlowSync_Role_Guard::is_privileged_role( $wp_role_value );
+
         ob_start();
         ?>
-        <tr>
+        <tr<?php echo $stored_privileged ? ' class="hitobito-mapping-privileged"' : ''; ?>>
             <td>
                 <input type="text"
                        name="<?php print esc_attr( $base_name . '[' . $index . '][group]' ); ?>"
@@ -224,9 +228,25 @@ trait AuthFlowSync_Settings_Page_Users {
             <td>
                 <select name="<?php print esc_attr( $base_name . '[' . $index . '][wp_role]' ); ?>">
                     <?php foreach ( $role_choices as $value => $label ) : ?>
-                        <option value="<?php print esc_attr( $value ); ?>" <?php selected( $value, $wp_role_value ); ?>><?php print esc_html( $label ); ?></option>
+                        <?php $privileged = AuthFlowSync_Role_Guard::is_privileged_role( (string) $value ); ?>
+                        <option value="<?php print esc_attr( $value ); ?>"
+                            <?php selected( $value, $wp_role_value ); ?>
+                            <?php disabled( $privileged ); ?>
+                            <?php echo $privileged ? 'data-privileged="1"' : ''; ?>><?php
+                            print esc_html(
+                                $privileged
+                                    /* translators: %s: role name */
+                                    ? sprintf( __( '%s (admin rights, cannot be assigned)', 'authflowsync-hitobito' ), $label )
+                                    : $label
+                            );
+                        ?></option>
                     <?php endforeach; ?>
                 </select>
+                <?php if ( $stored_privileged ) : ?>
+                    <p class="hitobito-mapping-privileged-note">
+                        <?php esc_html_e( 'This role has admin rights. The rule is ignored at login and removed when you save.', 'authflowsync-hitobito' ); ?>
+                    </p>
+                <?php endif; ?>
                 <input type="hidden"
                        name="<?php print esc_attr( $base_name . '[' . $index . '][priority]' ); ?>"
                        value="<?php print esc_attr( strval( $priority ) ); ?>">
@@ -263,11 +283,29 @@ trait AuthFlowSync_Settings_Page_Users {
             $this->get_role_none_value() => __( 'No role (None)', 'authflowsync-hitobito' ),
         );
 
+        // Assignable roles first, privileged ones (shown greyed out) last.
+        $privileged = array();
         foreach ( $roles as $slug => $details ) {
-            $choices[ $slug ] = isset( $details['name'] ) ? $details['name'] : $slug;
+            $name = isset( $details['name'] ) ? translate_user_role( $details['name'] ) : $slug;
+            if ( AuthFlowSync_Role_Guard::is_privileged_role( $slug ) ) {
+                $privileged[ $slug ] = $name;
+            } else {
+                $choices[ $slug ] = $name;
+            }
         }
+        $choices = array_merge( $choices, $privileged );
 
-        return apply_filters( 'authflowsync_role_mappings_wp_choices', $choices );
+        $choices = apply_filters( 'authflowsync_role_mappings_wp_choices', $choices );
+
+        // A filter may add roles in any order: keep privileged ones last.
+        uksort(
+            $choices,
+            function ( $a, $b ) {
+                return (int) AuthFlowSync_Role_Guard::is_privileged_role( (string) $a ) - (int) AuthFlowSync_Role_Guard::is_privileged_role( (string) $b );
+            }
+        );
+
+        return $choices;
     }
 
     /**
@@ -292,12 +330,30 @@ trait AuthFlowSync_Settings_Page_Users {
         }
 
         $sanitized = array();
+        $row       = 0;
         foreach ( $entries as $entry ) {
             if ( ! is_array( $entry ) ) {
                 continue;
             }
+            ++$row;
             $wp_role = isset( $entry['wp_role'] ) ? sanitize_key( $entry['wp_role'] ) : '';
             if ( '' === $wp_role ) {
+                continue;
+            }
+            // Never store a rule that grants a privileged role.
+            if ( AuthFlowSync_Role_Guard::is_privileged_role( $wp_role ) ) {
+                add_settings_error(
+                    $this->settings->get_option_name(),
+                    'authflowsync-privileged-role-mapping',
+                    sprintf(
+                        /* translators: 1: row number, 2: role slug, 3: capability */
+                        __( 'Role mapping #%1$d was not saved: the role "%2$s" has admin rights (%3$s). Rules can only assign roles without admin rights.', 'authflowsync-hitobito' ),
+                        $row,
+                        $wp_role,
+                        AuthFlowSync_Role_Guard::privileged_capability_of_role( $wp_role )
+                    ),
+                    'error'
+                );
                 continue;
             }
             $group = isset( $entry['group'] ) ? sanitize_text_field( trim( $entry['group'] ) ) : '';
@@ -318,136 +374,6 @@ trait AuthFlowSync_Settings_Page_Users {
         unset( $entry );
 
         return $sanitized;
-    }
-
-    /**
-     * Render the "Role mapping bypass users" checkbox table.
-     *
-     * Each Hitobito-linked user gets a row with a checkbox. Checking the box
-     * sets wp_usermeta 'authflowsync_bypass_role_mapping' = 1 on that user when
-     * the settings form is saved.  The auth flow reads that meta directly —
-     * nothing is stored in the plugin settings option itself.
-     *
-     * @param array<string,mixed> $field Field definition.
-     *
-     * @return void
-     */
-    public function do_bypass_users( $field ) {
-        $option_name = $this->settings->get_option_name();
-
-        $hitobito_users = get_users( array(
-            'meta_key' => 'authflowsync-subject-identity',
-            'number'   => -1,
-            'orderby'  => 'display_name',
-            'order'    => 'ASC',
-        ) );
-
-        if ( empty( $hitobito_users ) ) {
-            echo '<div id="' . esc_attr( $field['key'] ) . '"><p class="description">' . esc_html__( 'No Hitobito-linked users found yet. Users appear here after their first login via Hitobito.', 'authflowsync-hitobito' ) . '</p></div>';
-            $this->do_field_description( $field );
-            return;
-        }
-
-        // Split into bypassed (always shown) and normal (collapsed).
-        $bypassed_users = array();
-        $normal_users   = array();
-        foreach ( $hitobito_users as $wp_user ) {
-            if ( get_user_meta( $wp_user->ID, 'authflowsync_bypass_role_mapping', true ) ) {
-                $bypassed_users[] = $wp_user;
-            } else {
-                $normal_users[] = $wp_user;
-            }
-        }
-
-        $cb_name = $option_name . '[bypass_user_ids][]';
-
-        // Helper closure to render a table row.
-        $render_row = function( $wp_user, $is_bypassed ) use ( $cb_name ) {
-            $hid   = get_user_meta( $wp_user->ID, 'authflowsync-subject-identity', true );
-            $roles = implode( ', ', array_values( $wp_user->roles ) );
-            $search_val = mb_strtolower( $wp_user->display_name . ' ' . $wp_user->user_login );
-            ?>
-            <tr data-search="<?php echo esc_attr( $search_val ); ?>">
-                <td style="width:36px;text-align:center;">
-                    <input type="checkbox"
-                           name="<?php echo esc_attr( $cb_name ); ?>"
-                           value="<?php echo esc_attr( $wp_user->ID ); ?>"
-                           class="hitobito-bypass-cb"
-                           <?php checked( $is_bypassed ); ?>>
-                </td>
-                <td><?php echo esc_html( $wp_user->display_name ); ?></td>
-                <td><code><?php echo esc_html( $wp_user->user_login ); ?></code></td>
-                <td><?php echo $hid ? esc_html( $hid ) : '<span style="color:#bbb;">—</span>'; ?></td>
-                <td><?php echo $roles ? esc_html( $roles ) : '<span style="color:#bbb;">—</span>'; ?></td>
-            </tr>
-            <?php
-        };
-
-        $thead = function() { ?>
-            <thead>
-                <tr>
-                    <th style="width:36px;"></th>
-                    <th><?php esc_html_e( 'User',          'authflowsync-hitobito' ); ?></th>
-                    <th><?php esc_html_e( 'Username',      'authflowsync-hitobito' ); ?></th>
-                    <th><?php esc_html_e( 'Hitobito ID',   'authflowsync-hitobito' ); ?></th>
-                    <th><?php esc_html_e( 'Current roles', 'authflowsync-hitobito' ); ?></th>
-                </tr>
-            </thead>
-        <?php };
-        ?>
-
-        <div id="<?php echo esc_attr( $field['key'] ); ?>">
-
-            <?php if ( ! empty( $bypassed_users ) ) : ?>
-            <p style="margin:0 0 6px;font-weight:600;font-size:13px;max-width:700px;">
-                <?php
-                /* translators: %d: number of bypassed users */
-                printf( esc_html( _n( '%d user bypasses role mapping', '%d users bypass role mapping', count( $bypassed_users ), 'authflowsync-hitobito' ) ), count( $bypassed_users ) );
-                ?>
-            </p>
-            <table class="widefat striped hitobito-bypass-table" style="margin-bottom:12px;max-width:700px;">
-                <?php $thead(); ?>
-                <tbody>
-                    <?php foreach ( $bypassed_users as $u ) { $render_row( $u, true ); } ?>
-                </tbody>
-            </table>
-            <?php endif; ?>
-
-            <?php if ( ! empty( $normal_users ) ) : ?>
-            <details style="border:1px solid #dcdcde;border-radius:2px;max-width:700px;">
-                <summary style="padding:8px 12px;cursor:pointer;font-weight:600;font-size:13px;list-style:none;display:flex;align-items:center;gap:6px;">
-                    <span style="font-size:11px;color:#646970;">&#9654;</span>
-                    <?php
-                    printf(
-                        /* translators: %d: number of remaining users not already shown above. */
-                        esc_html( _n( 'Add bypass for %d other user…', 'Add bypass for %d other users…', count( $normal_users ), 'authflowsync-hitobito' ) ),
-                        count( $normal_users )
-                    );
-                    ?>
-                </summary>
-                <div style="padding:8px 12px 12px;">
-                    <input type="text"
-                           class="hitobito-bypass-search"
-                           placeholder="<?php esc_attr_e( 'Filter by name or username…', 'authflowsync-hitobito' ); ?>"
-                           style="width:100%;margin-bottom:8px;box-sizing:border-box;">
-                    <div style="max-height:320px;overflow-y:auto;border:1px solid #dcdcde;">
-                        <table class="widefat striped hitobito-bypass-table" id="hitobito-bypass-normal-table" style="border:none;">
-                            <?php $thead(); ?>
-                            <tbody>
-                                <?php foreach ( $normal_users as $u ) { $render_row( $u, false ); } ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </details>
-            <?php endif; ?>
-
-        </div>
-
-        <!-- Ensures an empty array is submitted when no checkboxes are ticked -->
-        <input type="hidden" name="<?php echo esc_attr( $option_name . '[bypass_user_ids_submitted]' ); ?>" value="1">
-        <?php
-        $this->do_field_description( $field );
     }
 
     /**

@@ -256,4 +256,69 @@ class AuthFlowSync_Role_Mapping_Flow_Test extends WP_UnitTestCase {
 		$this->assertWPError( $this->wrapper->refused );
 		$this->assertSame( array(), array_values( $user->roles ) );
 	}
+
+	// ── Privileged users (AuthFlowSync_Role_Guard) ───────────────────────────
+
+	/**
+	 * F → O: an administrator keeps Administrator and gets the mapped role.
+	 */
+	public function test_privileged_user_keeps_privileged_role_and_gets_mapped_role() {
+		$user = $this->login_existing( $this->linked_user( '3001', 'administrator' ), $this->claim( '3001', array( self::LEADER ) ) );
+
+		$this->assertNull( $this->wrapper->refused );
+		$this->assertSame( array( 'administrator', 'editor' ), array_values( $user->roles ) );
+	}
+
+	/**
+	 * F → M: no matching mapping removes the other roles, keeps Administrator,
+	 * and does not refuse the login.
+	 */
+	public function test_privileged_user_without_mapping_keeps_privileged_role_and_logs_in() {
+		$admin = $this->linked_user( '3002', 'administrator' );
+		$admin->add_role( 'author' );
+
+		$user = $this->login_existing( $admin, $this->claim( '3002', array( self::UNMAPPED ) ) );
+
+		$this->assertNull( $this->wrapper->refused );
+		$this->assertSame( array( 'administrator' ), array_values( $user->roles ) );
+	}
+
+	/**
+	 * F → K: "None" does not refuse a privileged user; roles stay as they are.
+	 */
+	public function test_privileged_user_mapped_to_none_logs_in_unchanged() {
+		$admin = $this->linked_user( '3003', 'administrator' );
+		$admin->add_role( 'author' );
+
+		$user = $this->login_existing( $admin, $this->claim( '3003', array( self::BLOCKED ) ) );
+
+		$this->assertNull( $this->wrapper->refused );
+		$this->assertSame( array( 'administrator', 'author' ), array_values( $user->roles ) );
+	}
+
+	/**
+	 * A rule to a privileged role (stored before saving refused it) is ignored
+	 * at login: it never grants that role.
+	 */
+	public function test_stored_rule_to_privileged_role_is_ignored() {
+		$this->wrapper = $this->make_wrapper(
+			array(
+				'hitobito_role_mappings' => array(
+					array(
+						'group'    => '10',
+						'role'     => '*',
+						'wp_role'  => 'administrator',
+						'priority' => 1,
+					),
+				),
+			)
+		);
+
+		$new = $this->wrapper->create_new_user( '3004', $this->claim( '3004', array( self::LEADER ) ) );
+		$this->assertWPError( $new, 'the only rule is ignored, so there is no mapping' );
+
+		$user = $this->login_existing( $this->linked_user( '3005', 'subscriber' ), $this->claim( '3005', array( self::LEADER ) ) );
+		$this->assertWPError( $this->wrapper->refused );
+		$this->assertNotContains( 'administrator', $user->roles );
+	}
 }

@@ -332,10 +332,18 @@ class AuthFlowSync_Auth_Flow {
 				continue;
 			}
 
+			// Rules to a privileged or unknown role (saved before the settings
+			// page refused them, or written directly) are ignored, as if the
+			// row did not exist.
+			$wp_role = isset( $mapping['wp_role'] ) ? sanitize_key( $mapping['wp_role'] ) : '';
+			if ( ! AuthFlowSync_Role_Guard::is_assignable( $wp_role ) ) {
+				continue;
+			}
+
 			$sanitized[] = array(
 				'group'    => isset( $mapping['group'] ) ? trim( (string) $mapping['group'] ) : '*',
 				'role'     => isset( $mapping['role'] ) ? trim( (string) $mapping['role'] ) : '*',
-				'wp_role'  => isset( $mapping['wp_role'] ) ? sanitize_key( $mapping['wp_role'] ) : '',
+				'wp_role'  => $wp_role,
 				'priority' => isset( $mapping['priority'] ) ? intval( $mapping['priority'] ) : $priority--,
 			);
 		}
@@ -761,6 +769,11 @@ class AuthFlowSync_Auth_Flow {
 	 * New users are already handled by filter_user_creation_test() and
 	 * filter_alter_user_data() earlier in the upstream pipeline.
 	 *
+	 * Privileged users (see AuthFlowSync_Role_Guard) go through the same
+	 * flow, but are never refused, and their privileged roles are kept when
+	 * the roles are applied (AuthFlowSync_Client_Wrapper::apply_flow_decisions()).
+	 * A multisite super admin's roles are not touched at all.
+	 *
 	 * @param WP_User $user           Existing WordPress user.
 	 * @param array   $user_claim     Hitobito user payload.
 	 * @param array   $token_response Token response (used for scope decisions).
@@ -773,26 +786,36 @@ class AuthFlowSync_Auth_Flow {
 		$result->hitobito_id           = $this->extract_hitobito_id( $user_claim );
 		$result->context['token_scope'] = isset( $token_response['scope'] ) ? $token_response['scope'] : '';
 
-		// Bypass: keep WordPress roles exactly as they are. Profile fields are
-		// still updated normally.
-		if ( get_user_meta( $user->ID, 'authflowsync_bypass_role_mapping', true ) ) {
+		if ( is_multisite() && is_super_admin( $user->ID ) ) {
 			$result->set_target_roles( $user->roles, false );
-			$result->context['role_mapping_bypassed'] = true;
+			$result->context['privileged_user'] = true;
 			return $result->allow();
 		}
+
+		$privileged              = AuthFlowSync_Role_Guard::is_privileged_user( $user );
+		$result->context['privileged_user'] = $privileged;
 
 		$mappings              = $this->resolve_role_mappings( $user_claim );
 		$result->applied_mapping = ! empty( $mappings ) ? $mappings[0] : null;
 
 		if ( empty( $mappings ) ) {
-			// No mapping matched — strip all roles to reflect Hitobito state,
-			// then deny login so the user cannot enter without a valid mapping.
+			// No mapping matched — strip all roles to reflect Hitobito state
+			// (privileged roles are kept), then deny the login unless the user
+			// keeps a privileged role.
 			$result->set_target_roles( array() );
+			if ( $privileged ) {
+				return $result->allow();
+			}
 			return $result->deny( 'hitobito-no-mapping', __( 'No matching Hitobito role mapping found. All roles have been removed.', 'authflowsync-hitobito' ) );
 		}
 
 		$target_roles = $this->target_roles_from_mappings( $mappings );
 		if ( is_wp_error( $target_roles ) ) {
+			// Mapped to "None": roles stay as they are.
+			$result->set_target_roles( $user->roles, false );
+			if ( $privileged ) {
+				return $result->allow();
+			}
 			return $result->deny( $target_roles->get_error_code(), $target_roles->get_error_message() );
 		}
 

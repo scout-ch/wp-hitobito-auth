@@ -131,7 +131,6 @@
 				'enable_pkce',
 
 				// Users tab
-				'role_mapping_bypass_users',
 				'user_identity_manager',
 				'redirect_user_back',
 				'redirect_on_logout',

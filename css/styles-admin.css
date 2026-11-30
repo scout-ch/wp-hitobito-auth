@@ -239,3 +239,17 @@
 	color: #d63638;
 	font-weight: bold;
 }
+
+/* Role mapping rule that points to a role with admin rights (saved before
+   such rules were refused). See AuthFlowSync_Role_Guard. */
+.hitobito-role-mappings-table tr.hitobito-mapping-privileged td {
+	background: #fce8e6;
+}
+.hitobito-mapping-privileged-note {
+	margin: 4px 0 0;
+	color: #c5221f;
+	font-size: 12px;
+}
+.hitobito-role-mappings-table select option:disabled {
+	color: #a7aaad;
+}

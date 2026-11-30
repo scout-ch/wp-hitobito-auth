@@ -36,8 +36,9 @@ login.
   refreshed on every login or set only at account creation. Format strings also support
   fallbacks, so you can use another field if the first one is empty,
   e.g. {nickname}|{first_name} {last_name}.
-* **Role mapping bypass** — nominate accounts (site admins, service users) that are never
-  touched by automatic role mapping.
+* **Admin protection** — roles with admin rights are never assigned or removed by the role
+  mapping, and users who hold one are never refused. The settings page shows such roles
+  greyed out and refuses to save a rule to one.
 * **Levelled logging** — off, one structured entry per login, or verbose for debugging
   OAuth traffic.
 
@@ -149,9 +150,9 @@ with the OAuth application that issues your Client ID and Client Secret.
 
 Their WordPress roles are recalculated at their next login. Losing a role in Hitobito
 removes the mapped WordPress role. If none of their Hitobito roles matches a rule any
-more, all of their WordPress roles are removed and the login is refused. Accounts listed
-under **Role Mapping Bypass** are left alone: they keep their WordPress roles and can
-always log in, while their profile fields are still updated from Hitobito.
+more, all of their WordPress roles are removed and the login is refused. Roles with admin
+rights (such as Administrator) are the exception: they are never removed, and a user who
+holds one can always log in; only their other roles follow Hitobito.
 
 = Can existing WordPress users be linked to Hitobito accounts? =
 
@@ -197,6 +198,7 @@ service is contacted. See "External services" for what is sent and when.
 == Changelog ==
 
 = 0.3.0 =
+* **Admin protection replaces the role mapping bypass.** Roles with admin rights (any of `manage_options`, `promote_users`, `edit_users`, `create_users`, `delete_users`, `install_plugins`, `activate_plugins`, `edit_plugins`, `update_plugins`, `delete_plugins`, `install_themes`, `edit_themes`, `update_core`, `edit_files`, `unfiltered_upload`) are never assigned or removed by the role mapping, and users holding one are never refused; their other roles still follow Hitobito. The rule dropdown shows these roles greyed out, saving refuses rules to them, and such rules saved earlier are ignored at login. The **Role Mapping Bypass** list is removed: accounts on it are managed by the role mapping again after the update.
 * **Security fix:** with "Create user if does not exist" on, people without a matching role mapping, or with a mapping to "None", were still created as subscribers and logged in. They are now refused, as the login flow describes; the reason is in the log.
 * Based on OpenID Connect Generic 3.11.5 (was 3.11.3). Security: the login state is bound to the browser that started the login and can be used once; authorization requests carry a nonce that is checked against the ID token; PKCE (S256) is sent with every login (new "Use PKCE" setting under advanced Connection settings, on by default).
 * Logins started from a page rendered after headers were sent now go through the login page once, to set the browser cookie.
@@ -243,7 +245,7 @@ service is contacted. See "External services" for what is sent and when.
 * Tabbed settings (Connection, Users, Authorization, Logging) with a simple/advanced mode.
 * Configurable profile field formats with pipe-separated fallbacks, and per-field control
   over whether they update on login.
-* Role mapping bypass for privileged accounts.
+* Admin protection: roles with admin rights are never assigned or removed by the mapping.
 * Levelled logging: off, basic, verbose.
 * Cryptographic ID token verification via the provider's JWKS endpoint.
 * Integrated Group Explorer for browsing a Hitobito instance's groups and roles.

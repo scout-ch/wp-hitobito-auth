@@ -206,7 +206,7 @@ class AuthFlowSync_Client_Wrapper extends AuthFlowSync_Oidc_Client_Wrapper {
 					'roles_before'           => $roles_before,
 					'roles_after'            => $roles_after,
 					'roles_changed'          => ( $roles_before !== $roles_after ),
-					'role_mapping_bypassed'  => ! empty( $result->context['role_mapping_bypassed'] ),
+					'privileged_user'        => ! empty( $result->context['privileged_user'] ),
 				),
 				'hitobito-login'
 			);
@@ -337,7 +337,20 @@ class AuthFlowSync_Client_Wrapper extends AuthFlowSync_Oidc_Client_Wrapper {
 			return;
 		}
 
-		$roles = array_values( array_filter( $result->target_roles ) );
+		// Multisite super admins are left alone entirely (also checked in the
+		// auth flow). On a single site is_super_admin() is true for every
+		// administrator, whose other roles the mapping does update.
+		if ( is_multisite() && is_super_admin( $user->ID ) ) {
+			return;
+		}
+
+		// Privileged roles the user has are kept (first, so one stays the
+		// primary role); privileged target roles are dropped.
+		$roles = AuthFlowSync_Role_Guard::merge_roles( $user->roles, array_filter( $result->target_roles ) );
+
+		if ( array_values( $user->roles ) === $roles ) {
+			return;
+		}
 
 		if ( empty( $roles ) ) {
 			// No mappings matched — explicitly strip all roles from this user.

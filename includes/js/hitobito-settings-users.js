@@ -117,41 +117,6 @@
 	    });
 	})();
 
-	// ── Role mapping bypass tables ────────────────────────────────────────────
-	(function(){
-	    /* Arrow rotation on toggle */
-	    document.querySelectorAll( '.hitobito-bypass-table' ).forEach( function( tbl ) {
-	        var det = tbl.closest( 'details' );
-	        if ( ! det ) { return; }
-	        var arrow = det.querySelector( 'summary span' );
-	        if ( ! arrow ) { return; }
-	        det.addEventListener( 'toggle', function() {
-	            arrow.style.transform = det.open ? 'rotate(90deg)' : '';
-	            /* Clear search when closing so it doesn't hide rows next open */
-	            if ( ! det.open ) {
-	                var s = det.querySelector( '.hitobito-bypass-search' );
-	                if ( s ) {
-	                    s.value = '';
-	                    det.querySelectorAll( 'tbody tr' ).forEach( function(r){ r.style.display = ''; } );
-	                }
-	            }
-	        } );
-	    } );
-
-	    /* Search filter */
-	    document.querySelectorAll( '.hitobito-bypass-search' ).forEach( function( input ) {
-	        input.addEventListener( 'input', function() {
-	            var q    = input.value.toLowerCase();
-	            var det  = input.closest( 'details' );
-	            if ( ! det ) { return; }
-	            det.querySelectorAll( 'tbody tr' ).forEach( function( row ) {
-	                var s = row.getAttribute( 'data-search' ) || '';
-	                row.style.display = ( ! q || s.indexOf( q ) !== -1 ) ? '' : 'none';
-	            } );
-	        } );
-	    } );
-	})();
-
 	// ── Hitobito IDs table: search and per-row save ───────────────────────────
 	(function(){
 	    /* Arrow toggle */
