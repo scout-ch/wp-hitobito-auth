@@ -633,8 +633,12 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
         $role_mapping_input = null;
         if ( isset( $input['hitobito_role_mappings'] ) && is_array( $input['hitobito_role_mappings'] ) ) {
             $role_mapping_input = $input['hitobito_role_mappings'];
-            unset( $input['hitobito_role_mappings'] );
+        } elseif ( ! empty( $input['hitobito_role_mappings_submitted'] ) ) {
+            // The rules table was on the form but every row was removed: no
+            // rules, rather than keeping the stored ones (or the default).
+            $role_mapping_input = array();
         }
+        unset( $input['hitobito_role_mappings'], $input['hitobito_role_mappings_submitted'] );
 
         $options        = parent::sanitize_settings( $input );
         $current_values = $this->settings->get_values();

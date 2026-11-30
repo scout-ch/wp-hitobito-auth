@@ -198,6 +198,8 @@ service is contacted. See "External services" for what is sent and when.
 == Changelog ==
 
 = 0.3.0 =
+* **Rule targets "No role" and "Decline login".** "No role" gives the person an account without any WordPress role: they can log in but have no rights. "Decline login" (formerly "None", saved rules keep working) refuses the login and never creates an account. The dropdown groups its choices into Login, WordPress role and Not assignable (admin rights). Fresh installs start with one catch-all rule `*` / `*` → No role.
+* Removing every role mapping and saving now really removes them; before, the stored rules were kept.
 * **Admin protection replaces the role mapping bypass.** Roles with admin rights (any of `manage_options`, `promote_users`, `edit_users`, `create_users`, `delete_users`, `install_plugins`, `activate_plugins`, `edit_plugins`, `update_plugins`, `delete_plugins`, `install_themes`, `edit_themes`, `update_core`, `edit_files`, `unfiltered_upload`) are never assigned or removed by the role mapping, and users holding one are never refused; their other roles still follow Hitobito. The rule dropdown shows these roles greyed out, saving refuses rules to them, and such rules saved earlier are ignored at login. The **Role Mapping Bypass** list is removed: accounts on it are managed by the role mapping again after the update.
 * **Security fix:** with "Create user if does not exist" on, people without a matching role mapping, or with a mapping to "None", were still created as subscribers and logged in. They are now refused, as the login flow describes; the reason is in the log.
 * Based on OpenID Connect Generic 3.11.5 (was 3.11.3). Security: the login state is bound to the browser that started the login and can be used once; authorization requests carry a nonce that is checked against the ID token; PKCE (S256) is sent with every login (new "Use PKCE" setting under advanced Connection settings, on by default).
@@ -239,8 +241,8 @@ service is contacted. See "External services" for what is sent and when.
 * Built on upstream OpenID Connect Generic 3.11.3.
 * Login with Hitobito, as a login-form button or fully automatic SSO.
 * Hitobito group and role-class mapping to WordPress roles, re-evaluated on every login.
-* Multiple matching mappings grant every resulting role; a mapping resolving to "None"
-  rejects the login.
+* Multiple matching mappings grant every resulting role; a mapping to "Decline login"
+  rejects the login, a mapping to "No role" gives an account without rights.
 * Automatic configuration through `/.well-known/openid-configuration`.
 * Tabbed settings (Connection, Users, Authorization, Logging) with a simple/advanced mode.
 * Configurable profile field formats with pipe-separated fallbacks, and per-field control

@@ -50,6 +50,13 @@ class AuthFlowSync_Role_Mapping_Flow_Test extends WP_UnitTestCase {
 		'role_name'  => 'Gesperrt',
 	);
 
+	const GUEST = array(
+		'group_id'   => 40,
+		'group_name' => 'Gäste',
+		'role_class' => 'Group::Test::Gast',
+		'role_name'  => 'Gast',
+	);
+
 	const UNMAPPED = array(
 		'group_id'   => 99,
 		'group_name' => 'Elsewhere',
@@ -95,8 +102,14 @@ class AuthFlowSync_Role_Mapping_Flow_Test extends WP_UnitTestCase {
 					array(
 						'group'    => '30',
 						'role'     => '*',
-						'wp_role'  => 'none',
+						'wp_role'  => AuthFlowSync_Auth_Flow::ROLE_DECLINE,
 						'priority' => 1,
+					),
+					array(
+						'group'    => '40',
+						'role'     => '*',
+						'wp_role'  => AuthFlowSync_Auth_Flow::ROLE_NO_ROLE,
+						'priority' => 0,
 					),
 				),
 			),
@@ -320,5 +333,80 @@ class AuthFlowSync_Role_Mapping_Flow_Test extends WP_UnitTestCase {
 		$user = $this->login_existing( $this->linked_user( '3005', 'subscriber' ), $this->claim( '3005', array( self::LEADER ) ) );
 		$this->assertWPError( $this->wrapper->refused );
 		$this->assertNotContains( 'administrator', $user->roles );
+	}
+
+	// ── "No role" ─────────────────────────────────────────────────────────────
+
+	/**
+	 * C → I: "No role" creates an account without any role (not the default
+	 * role).
+	 */
+	public function test_new_user_mapped_to_no_role_gets_account_without_role() {
+		$user = $this->wrapper->create_new_user( '4001', $this->claim( '4001', array( self::GUEST ) ) );
+
+		$this->assertInstanceOf( WP_User::class, $user );
+		$this->assertSame( array(), array_values( ( new WP_User( $user->ID ) )->roles ) );
+	}
+
+	/**
+	 * F → O: "No role" removes the roles of an existing user and logs them in.
+	 */
+	public function test_existing_user_mapped_to_no_role_loses_roles_and_logs_in() {
+		$user = $this->login_existing( $this->linked_user( '4002', 'editor' ), $this->claim( '4002', array( self::GUEST ) ) );
+
+		$this->assertNull( $this->wrapper->refused );
+		$this->assertSame( array(), array_values( $user->roles ) );
+	}
+
+	/**
+	 * A real role beats "No role" when both match.
+	 */
+	public function test_role_and_no_role_give_the_role() {
+		$user = $this->login_existing( $this->linked_user( '4003', 'subscriber' ), $this->claim( '4003', array( self::GUEST, self::LEADER ) ) );
+
+		$this->assertNull( $this->wrapper->refused );
+		$this->assertSame( array( 'editor' ), array_values( $user->roles ) );
+	}
+
+	/**
+	 * "Decline login" beats every other matching rule.
+	 */
+	public function test_decline_beats_other_rules() {
+		$result = $this->wrapper->create_new_user( '4004', $this->claim( '4004', array( self::LEADER, self::GUEST, self::BLOCKED ) ) );
+
+		$this->assertWPError( $result );
+	}
+
+	/**
+	 * An administrator mapped to "No role" keeps Administrator.
+	 */
+	public function test_privileged_user_mapped_to_no_role_keeps_privileged_role() {
+		$admin = $this->linked_user( '4005', 'administrator' );
+		$admin->add_role( 'author' );
+
+		$user = $this->login_existing( $admin, $this->claim( '4005', array( self::GUEST ) ) );
+
+		$this->assertNull( $this->wrapper->refused );
+		$this->assertSame( array( 'administrator' ), array_values( $user->roles ) );
+	}
+
+	/**
+	 * Fresh install: one catch-all rule to "No role".
+	 */
+	public function test_default_rule_is_catch_all_no_role() {
+		delete_option( AuthFlowSync_Oidc_Option_Settings::OPTION_NAME );
+		$settings = new AuthFlowSync_Option_Settings();
+
+		$this->assertSame(
+			array(
+				array(
+					'group'    => '*',
+					'role'     => '*',
+					'wp_role'  => AuthFlowSync_Auth_Flow::ROLE_NO_ROLE,
+					'priority' => 1,
+				),
+			),
+			$settings->hitobito_role_mappings
+		);
 	}
 }

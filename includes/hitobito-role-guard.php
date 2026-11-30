@@ -89,19 +89,31 @@ final class AuthFlowSync_Role_Guard {
 	}
 
 	/**
-	 * Whether a rule may map to this value: "None", or an existing role that
-	 * is not privileged.
+	 * Whether a rule may map to this value: "Decline login", "No role", or
+	 * an existing role that is not privileged.
 	 *
-	 * @param string $slug Role slug or AuthFlowSync_Auth_Flow::ROLE_NONE.
+	 * @param string $slug Role slug, AuthFlowSync_Auth_Flow::ROLE_DECLINE or ROLE_NO_ROLE.
 	 *
 	 * @return bool
 	 */
 	public static function is_assignable( $slug ) {
-		if ( AuthFlowSync_Auth_Flow::ROLE_NONE === $slug ) {
+		if ( self::is_special_target( $slug ) ) {
 			return true;
 		}
 
 		return is_string( $slug ) && '' !== $slug && null !== get_role( $slug ) && ! self::is_privileged_role( $slug );
+	}
+
+	/**
+	 * Whether a rule target is one of the two special values ("Decline login",
+	 * "No role") rather than a WordPress role.
+	 *
+	 * @param string $slug Rule target.
+	 *
+	 * @return bool
+	 */
+	public static function is_special_target( $slug ) {
+		return in_array( $slug, array( AuthFlowSync_Auth_Flow::ROLE_DECLINE, AuthFlowSync_Auth_Flow::ROLE_NO_ROLE ), true );
 	}
 
 	/**
@@ -142,7 +154,7 @@ final class AuthFlowSync_Role_Guard {
 		$roles = self::privileged_roles( $current_roles );
 
 		foreach ( $target_roles as $role ) {
-			if ( AuthFlowSync_Auth_Flow::ROLE_NONE !== $role && self::is_assignable( $role ) && ! in_array( $role, $roles, true ) ) {
+			if ( ! self::is_special_target( $role ) && self::is_assignable( $role ) && ! in_array( $role, $roles, true ) ) {
 				$roles[] = $role;
 			}
 		}

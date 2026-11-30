@@ -136,6 +136,7 @@ trait AuthFlowSync_Settings_Page_Users {
                     <?php endforeach; ?>
                 </tbody>
             </table>
+            <input type="hidden" name="<?php print esc_attr( $option_name . '[hitobito_role_mappings_submitted]' ); ?>" value="1">
             <p>
                 <button type="button" class="button" id="hitobito-add-role-mapping">
                     <?php esc_html_e( 'Add mapping', 'authflowsync-hitobito' ); ?>
@@ -227,19 +228,20 @@ trait AuthFlowSync_Settings_Page_Users {
             </td>
             <td>
                 <select name="<?php print esc_attr( $base_name . '[' . $index . '][wp_role]' ); ?>">
-                    <?php foreach ( $role_choices as $value => $label ) : ?>
-                        <?php $privileged = AuthFlowSync_Role_Guard::is_privileged_role( (string) $value ); ?>
-                        <option value="<?php print esc_attr( $value ); ?>"
-                            <?php selected( $value, $wp_role_value ); ?>
-                            <?php disabled( $privileged ); ?>
-                            <?php echo $privileged ? 'data-privileged="1"' : ''; ?>><?php
-                            print esc_html(
-                                $privileged
-                                    /* translators: %s: role name */
-                                    ? sprintf( __( '%s (admin rights, cannot be assigned)', 'authflowsync-hitobito' ), $label )
-                                    : $label
-                            );
-                        ?></option>
+                    <?php foreach ( $this->group_role_choices( $role_choices ) as $group_label => $options ) : ?>
+                        <?php if ( '' !== $group_label ) : ?>
+                        <optgroup label="<?php print esc_attr( $group_label ); ?>">
+                        <?php endif; ?>
+                        <?php foreach ( $options as $value => $label ) : ?>
+                            <?php $privileged = AuthFlowSync_Role_Guard::is_privileged_role( (string) $value ); ?>
+                            <option value="<?php print esc_attr( $value ); ?>"
+                                <?php selected( $value, $wp_role_value ); ?>
+                                <?php disabled( $privileged ); ?>
+                                <?php echo $privileged ? 'data-privileged="1"' : ''; ?>><?php print esc_html( $label ); ?></option>
+                        <?php endforeach; ?>
+                        <?php if ( '' !== $group_label ) : ?>
+                        </optgroup>
+                        <?php endif; ?>
                     <?php endforeach; ?>
                 </select>
                 <?php if ( $stored_privileged ) : ?>
@@ -279,8 +281,9 @@ trait AuthFlowSync_Settings_Page_Users {
 
         $roles   = function_exists( 'get_editable_roles' ) ? get_editable_roles() : array();
         $choices = array(
-            '' => __( 'Select a role…', 'authflowsync-hitobito' ),
-            $this->get_role_none_value() => __( 'No role (None)', 'authflowsync-hitobito' ),
+            ''                                   => __( 'Select…', 'authflowsync-hitobito' ),
+            AuthFlowSync_Auth_Flow::ROLE_NO_ROLE => __( 'No role (can log in, no rights)', 'authflowsync-hitobito' ),
+            AuthFlowSync_Auth_Flow::ROLE_DECLINE => __( 'Decline login (no account)', 'authflowsync-hitobito' ),
         );
 
         // Assignable roles first, privileged ones (shown greyed out) last.
@@ -311,10 +314,46 @@ trait AuthFlowSync_Settings_Page_Users {
     /**
      * Resolve the special "deny access" role value.
      *
+     * @deprecated Use AuthFlowSync_Auth_Flow::ROLE_DECLINE.
+     *
      * @return string
      */
     protected function get_role_none_value() {
-        return defined( 'AuthFlowSync_Auth_Flow::ROLE_NONE' ) ? constant( 'AuthFlowSync_Auth_Flow::ROLE_NONE' ) : 'none';
+        return AuthFlowSync_Auth_Flow::ROLE_DECLINE;
+    }
+
+    /**
+     * Sort the dropdown choices into labelled groups: the placeholder (no
+     * group), the two special targets, WordPress roles, and roles with admin
+     * rights (shown, but disabled).
+     *
+     * @param array<string,string> $role_choices Value => label.
+     *
+     * @return array<string,array<string,string>> Group label => (value => label).
+     */
+    protected function group_role_choices( array $role_choices ) {
+        $groups = array(
+            ''                                                     => array(),
+            __( 'Login', 'authflowsync-hitobito' )                 => array(),
+            __( 'WordPress role', 'authflowsync-hitobito' )        => array(),
+            __( 'Not assignable (admin rights)', 'authflowsync-hitobito' ) => array(),
+        );
+        $keys = array_keys( $groups );
+
+        foreach ( $role_choices as $value => $label ) {
+            $value = (string) $value;
+            if ( '' === $value ) {
+                $groups[ $keys[0] ][ $value ] = $label;
+            } elseif ( AuthFlowSync_Role_Guard::is_special_target( $value ) ) {
+                $groups[ $keys[1] ][ $value ] = $label;
+            } elseif ( AuthFlowSync_Role_Guard::is_privileged_role( $value ) ) {
+                $groups[ $keys[3] ][ $value ] = $label;
+            } else {
+                $groups[ $keys[2] ][ $value ] = $label;
+            }
+        }
+
+        return array_filter( $groups );
     }
 
     /**

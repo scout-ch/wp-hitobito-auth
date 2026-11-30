@@ -127,9 +127,24 @@ class AuthFlowSync_Auth_Flow {
 	const META_HITOBITO_ID = 'authflowsync-subject-identity';
 
 	/**
-	 * Flag representing "no role" in mapping definitions.
+	 * Rule target "Decline login": no account is created, an existing user's
+	 * login is refused and their roles stay as they are. Stored as 'none'
+	 * (its value before "No role" existed), so saved rules keep their meaning.
 	 */
-	const ROLE_NONE = 'none';
+	const ROLE_DECLINE = 'none';
+
+	/**
+	 * Old name of ROLE_DECLINE.
+	 *
+	 * @deprecated Use ROLE_DECLINE.
+	 */
+	const ROLE_NONE = self::ROLE_DECLINE;
+
+	/**
+	 * Rule target "No role": the person gets an account (or keeps theirs)
+	 * without any WordPress role, so they can log in but have no rights.
+	 */
+	const ROLE_NO_ROLE = 'no_role';
 
 	/**
 	 * @var AuthFlowSync_Oidc_Option_Settings
@@ -241,8 +256,8 @@ class AuthFlowSync_Auth_Flow {
 				$priority = isset( $mapping['priority'] ) ? intval( $mapping['priority'] ) : 0;
 				$entry    = array_merge( $mapping, array( 'matched_role' => $hitobito_role ) );
 
-				// ROLE_NONE uses a special key so it is never deduped away.
-				$dedup_key = ( self::ROLE_NONE === $wp_role ) ? '__none__' . $priority : $wp_role;
+				// ROLE_DECLINE uses a special key so it is never deduped away.
+				$dedup_key = ( self::ROLE_DECLINE === $wp_role ) ? '__none__' . $priority : $wp_role;
 
 				if ( ! isset( $matched[ $dedup_key ] ) || $priority > intval( $matched[ $dedup_key ]['priority'] ) ) {
 					$matched[ $dedup_key ] = $entry;
@@ -268,9 +283,10 @@ class AuthFlowSync_Auth_Flow {
 	/**
 	 * Extract the target WP roles from a set of resolved mappings.
 	 *
-	 * If any mapping resolves to ROLE_NONE the user is explicitly denied —
+	 * If any mapping resolves to ROLE_DECLINE the user is explicitly denied —
 	 * returns a WP_Error.  Otherwise returns a deduplicated array of WP role
-	 * slugs (primary role first, sorted by priority).
+	 * slugs (primary role first, sorted by priority). ROLE_NO_ROLE adds no
+	 * role, so mappings that all resolve to it give an empty array.
 	 *
 	 * @param array $mappings Result of resolve_role_mappings().
 	 *
@@ -282,14 +298,14 @@ class AuthFlowSync_Auth_Flow {
 		foreach ( $mappings as $mapping ) {
 			$wp_role = isset( $mapping['wp_role'] ) ? $mapping['wp_role'] : '';
 
-			if ( self::ROLE_NONE === $wp_role ) {
+			if ( self::ROLE_DECLINE === $wp_role ) {
 				return new WP_Error(
-					'hitobito-mapping-none',
-					__( 'Role mapping resolved to "None". Access denied.', 'authflowsync-hitobito' )
+					'hitobito-mapping-decline',
+					__( 'Role mapping resolved to "Decline login". Access denied.', 'authflowsync-hitobito' )
 				);
 			}
 
-			if ( '' !== $wp_role && ! in_array( $wp_role, $roles, true ) ) {
+			if ( '' !== $wp_role && self::ROLE_NO_ROLE !== $wp_role && ! in_array( $wp_role, $roles, true ) ) {
 				$roles[] = $wp_role;
 			}
 		}
@@ -490,12 +506,9 @@ class AuthFlowSync_Auth_Flow {
 			$target_roles = $this->target_roles_from_mappings( $mappings );
 			if ( is_wp_error( $target_roles ) ) {
 				$refusal = $target_roles;
-			} elseif ( empty( $target_roles ) ) {
-				$refusal = new WP_Error(
-					'hitobito-mapping-missing-role',
-					__( 'New users require a valid role mapping.', 'authflowsync-hitobito' )
-				);
 			}
+			// An empty list is fine: every matching rule says "No role", so the
+			// account is created without a role.
 		}
 
 		if ( null === $refusal ) {
@@ -537,6 +550,10 @@ class AuthFlowSync_Auth_Flow {
 		$target_roles = $this->target_roles_from_mappings( $mappings );
 		if ( ! is_wp_error( $target_roles ) && ! empty( $target_roles ) ) {
 			$user_data['role'] = $target_roles[0];
+		} elseif ( ! is_wp_error( $target_roles ) && ! empty( $mappings ) ) {
+			// Only "No role" rules matched: an account without a role, not
+			// wp_insert_user()'s default role.
+			$user_data['role'] = '';
 		}
 
 		// Same map as action_update_user_fields(), plus user_login - safe to set

@@ -151,4 +151,46 @@ class AuthFlowSync_Role_Guard_Test extends WP_UnitTestCase {
 		preg_match( '/<select.*?<\/select>/s', $html, $select );
 		$this->assertLessThan( strpos( $select[0], 'value="administrator"' ), strpos( $select[0], 'value="editor"' ) );
 	}
+
+	/**
+	 * Removing every rule and saving stores no rules (instead of keeping the
+	 * old ones or bringing the default back).
+	 */
+	public function test_save_with_all_rules_removed_stores_none() {
+		$page    = $this->make_page(
+			array(
+				'endpoint_url'           => 'pbs_prod',
+				'hitobito_role_mappings' => array(
+					array( 'group' => '10', 'role' => '*', 'wp_role' => 'editor', 'priority' => 1 ),
+				),
+			)
+		);
+		$options = $page->sanitize_settings(
+			array(
+				'endpoint_url'                     => 'pbs_prod',
+				'hitobito_role_mappings_submitted' => '1',
+			)
+		);
+
+		$this->assertSame( array(), $options['hitobito_role_mappings'] );
+		$this->assertArrayNotHasKey( 'hitobito_role_mappings_submitted', $options );
+	}
+
+	/**
+	 * The dropdown groups its choices: Login (No role, Decline login),
+	 * WordPress roles, and roles with admin rights.
+	 */
+	public function test_dropdown_groups() {
+		$page = $this->make_page( array( 'endpoint_url' => 'pbs_prod' ) );
+
+		ob_start();
+		$page->do_role_mappings( array( 'key' => 'hitobito_role_mappings', 'description' => '' ) );
+		$html = ob_get_clean();
+		preg_match( '/<select.*?<\/select>/s', $html, $select );
+
+		$this->assertMatchesRegularExpression( '/<optgroup label="Login">.*value="no_role".*value="none".*<\/optgroup>/s', $select[0] );
+		$this->assertMatchesRegularExpression( '/<optgroup label="WordPress role">.*value="editor".*<\/optgroup>/s', $select[0] );
+		$this->assertMatchesRegularExpression( '/<optgroup label="Not assignable \(admin rights\)">.*value="administrator".*<\/optgroup>/s', $select[0] );
+		$this->assertStringContainsString( 'selected', substr( $select[0], strpos( $select[0], 'value="no_role"' ), 80 ), 'the default rule selects No role' );
+	}
 }

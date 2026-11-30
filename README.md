@@ -21,18 +21,18 @@ flowchart TD
     R -->|Existing user| F{"Role mapping<br>resolved?"}
 
     C -->|No mapping found| G["Deny — creation blocked<br>(no matching mapping)"]
-    C -->|Mapped to 'None'| H["Deny — access denied<br>(mapped to None)"]
-    C -->|Valid role| I["Create WP user<br>with mapped role"]
+    C -->|Mapped to 'Decline login'| H["Deny — access denied<br>(no account created)"]
+    C -->|Mapped to a role<br>or 'No role'| I["Create WP user with the<br>mapped role(s) — none for 'No role'"]
 
     F -->|No mapping found| M["Strip all WP roles<br>except roles with admin rights"] --> X1{"User keeps a role<br>with admin rights?"}
     X1 -->|No| N["Deny — no matching mapping<br>(roles cleared)"]
     X1 -->|Yes| P
 
-    F -->|Mapped to 'None'| X2{"User has a role<br>with admin rights?"}
-    X2 -->|No| K["Deny — access denied<br>(mapped to None,<br>roles unchanged)"]
+    F -->|Mapped to 'Decline login'| X2{"User has a role<br>with admin rights?"}
+    X2 -->|No| K["Deny — access denied<br>(roles unchanged)"]
     X2 -->|Yes| E["Keep current<br>WP role(s)"]
 
-    F -->|Valid role| O["Apply mapped role(s),<br>keep roles with admin rights"] --> P["Logged in"]
+    F -->|Mapped to a role<br>or 'No role'| O["Apply mapped role(s) — none for 'No role' —<br>keep roles with admin rights"] --> P["Logged in"]
 
     I --> P
     E --> P
@@ -42,6 +42,11 @@ flowchart TD
     K --> Q
     N --> Q
 ```
+
+Rule targets besides WordPress roles: **No role** gives an account without any role (the
+person can log in but has no rights); **Decline login** refuses the login and never
+creates an account. If several rules match, Decline login wins, and a real role wins
+over No role. Fresh installs start with one rule, `*` / `*` → No role.
 
 A role has **admin rights** when it holds one of the capabilities in
 `AuthFlowSync_Role_Guard::PRIVILEGED_CAPABILITIES` (`includes/hitobito-role-guard.php`):

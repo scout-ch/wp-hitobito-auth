@@ -240,6 +240,16 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 			'identify_with_username' => false,      // Superseded by username_format             // (hidden always)
 
 			// ── Users tab ─────────────────────────────────────────────────────
+			// Fresh installs start with one catch-all rule: anyone not matched by
+			// a more specific rule above it gets an account without a role.
+			'hitobito_role_mappings'   => array(
+				array(
+					'group'    => '*',
+					'role'     => '*',
+					'wp_role'  => AuthFlowSync_Auth_Flow::ROLE_NO_ROLE,
+					'priority' => 1,
+				),
+			),
 			'link_existing_users'      => defined( 'AUTHFLOWSYNC_LINK_EXISTING_USERS' )      ? intval( AUTHFLOWSYNC_LINK_EXISTING_USERS )      : 0,
 			// Upstream 3.11.4. Hitobito sends no email_verified claim, and accounts are
 			// linked by Hitobito ID (Users tab), so this stays off and hidden.
