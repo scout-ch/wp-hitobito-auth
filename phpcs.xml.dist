@@ -102,6 +102,16 @@
 		</properties>
 	</rule>
 
+	<!--
+	Bundled upstream files (OpenID Connect Generic): the fork renames
+	(tools/upstream/fork-renames.tsv) make class names longer, which shifts the
+	@param type/name alignment in their docblocks. Re-aligning them would
+	conflict with every upstream merge, and the renames bring it back.
+	-->
+	<rule ref="Squiz.Commenting.FunctionComment.SpacingAfterParamType">
+		<exclude-pattern>includes/openid-connect-generic-*.php</exclude-pattern>
+	</rule>
+
 	<!-- Exclude test from Commenting Rules. -->
 	<rule ref="Squiz.Commenting">
 		<exclude-pattern>tests/</exclude-pattern>

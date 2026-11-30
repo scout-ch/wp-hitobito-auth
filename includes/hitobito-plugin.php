@@ -156,7 +156,12 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 
 		// ← fork: escaped for HTML output (WordPress.org review); the method stays raw for wp_redirect().
 		// ← Hitobito: same attribute restriction as the login button.
-		add_shortcode( 'authflowsync_auth_url', function ( $atts ) { return esc_url( $this->client_wrapper->get_authentication_url( AuthFlowSync_Login_Form::restrict_shortcode_atts( $atts ) ) ); } );
+		add_shortcode(
+			'authflowsync_auth_url',
+			function ( $atts ) {
+				return esc_url( $this->client_wrapper->get_authentication_url( AuthFlowSync_Login_Form::restrict_shortcode_atts( $atts ) ) );
+			}
+		);
 
 		add_action( 'authflowsync-cron-daily', array( $this, 'cron_states_garbage_collection' ) );
 
@@ -306,7 +311,7 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 		if ( file_exists( $auto_config_js ) ) {
 			wp_enqueue_script(
 				'authflowsync-auto-config',
-				plugins_url( 'includes/js/hitobito-auto-config.js', dirname( __FILE__ ) ),
+				plugins_url( 'includes/js/hitobito-auto-config.js', __DIR__ ),
 				array(),
 				filemtime( $auto_config_js ),
 				true

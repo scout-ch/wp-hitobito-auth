@@ -209,17 +209,17 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 			// shows only Hitobito URL, credentials and scope; the rest comes
 			// from Auto-configure and does not need hand-editing.
 			'simple_settings'        => 1,                                                       // iOS-style toggle for simple/advanced view
-			'endpoint_url'           => defined( 'AUTHFLOWSYNC_ENDPOINT_URL' )          ? AUTHFLOWSYNC_ENDPOINT_URL          : 'pbs_prod',  // Hitobito instance (key or URL); preselects the endpoints
-			'login_type'             => defined( 'AUTHFLOWSYNC_LOGIN_TYPE' )            ? AUTHFLOWSYNC_LOGIN_TYPE            : 'button',
-			'client_id'              => defined( 'AUTHFLOWSYNC_CLIENT_ID' )             ? AUTHFLOWSYNC_CLIENT_ID             : '',
-			'client_secret'          => defined( 'AUTHFLOWSYNC_CLIENT_SECRET' )         ? AUTHFLOWSYNC_CLIENT_SECRET         : '',
+			'endpoint_url'           => defined( 'AUTHFLOWSYNC_ENDPOINT_URL' ) ? AUTHFLOWSYNC_ENDPOINT_URL : 'pbs_prod',  // Hitobito instance (key or URL); preselects the endpoints
+			'login_type'             => defined( 'AUTHFLOWSYNC_LOGIN_TYPE' ) ? AUTHFLOWSYNC_LOGIN_TYPE : 'button',
+			'client_id'              => defined( 'AUTHFLOWSYNC_CLIENT_ID' ) ? AUTHFLOWSYNC_CLIENT_ID : '',
+			'client_secret'          => defined( 'AUTHFLOWSYNC_CLIENT_SECRET' ) ? AUTHFLOWSYNC_CLIENT_SECRET : '',
 			// Without `openid` Hitobito issues no authorization code and login
 			// fails with "Invalid token response"; `with_roles` adds roles[].
-			'scope'                  => defined( 'AUTHFLOWSYNC_CLIENT_SCOPE' )           ? AUTHFLOWSYNC_CLIENT_SCOPE          : 'openid with_roles',
-			'endpoint_login'         => defined( 'AUTHFLOWSYNC_ENDPOINT_LOGIN_URL' )    ? AUTHFLOWSYNC_ENDPOINT_LOGIN_URL    : '',           // (advanced)
+			'scope'                  => defined( 'AUTHFLOWSYNC_CLIENT_SCOPE' ) ? AUTHFLOWSYNC_CLIENT_SCOPE : 'openid with_roles',
+			'endpoint_login'         => defined( 'AUTHFLOWSYNC_ENDPOINT_LOGIN_URL' ) ? AUTHFLOWSYNC_ENDPOINT_LOGIN_URL : '',           // (advanced)
 			'endpoint_userinfo'      => defined( 'AUTHFLOWSYNC_ENDPOINT_USERINFO_URL' ) ? AUTHFLOWSYNC_ENDPOINT_USERINFO_URL : '',           // (advanced)
-			'endpoint_token'         => defined( 'AUTHFLOWSYNC_ENDPOINT_TOKEN_URL' )    ? AUTHFLOWSYNC_ENDPOINT_TOKEN_URL    : '',           // (advanced)
-			'endpoint_end_session'   => defined( 'AUTHFLOWSYNC_ENDPOINT_LOGOUT_URL' )   ? AUTHFLOWSYNC_ENDPOINT_LOGOUT_URL   : '',           // (advanced)
+			'endpoint_token'         => defined( 'AUTHFLOWSYNC_ENDPOINT_TOKEN_URL' ) ? AUTHFLOWSYNC_ENDPOINT_TOKEN_URL : '',           // (advanced)
+			'endpoint_end_session'   => defined( 'AUTHFLOWSYNC_ENDPOINT_LOGOUT_URL' ) ? AUTHFLOWSYNC_ENDPOINT_LOGOUT_URL : '',           // (advanced)
 			'endpoint_jwks'          => '',                                                      // (advanced) JWKS URI for JWT validation
 			// Upstream 3.11.3 takes these positionally; without defaults they
 			// arrive null and JWT validation fails silently.
@@ -236,13 +236,13 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 			'login_button_color_background_hover' => '',
 			'login_button_color_border_hover'     => '',
 			'login_button_color_icon_hover'       => '',
-			'acr_values'             => defined( 'AUTHFLOWSYNC_ACR_VALUES' )            ? AUTHFLOWSYNC_ACR_VALUES            : '',           // (advanced)
+			'acr_values'             => defined( 'AUTHFLOWSYNC_ACR_VALUES' ) ? AUTHFLOWSYNC_ACR_VALUES : '',           // (advanced)
 			'no_sslverify'           => 0,                                                       // (advanced)
 			'http_request_timeout'   => 5,                                                       // (advanced)
 			'alternate_redirect_uri' => 0,                                                       // (advanced)
 			'state_time_limit'       => 180,                                                     // (advanced)
 			'token_refresh_enable'   => 1,                                                       // (advanced)
-			'enable_pkce'            => defined( 'AUTHFLOWSYNC_ENABLE_PKCE' )           ? intval( AUTHFLOWSYNC_ENABLE_PKCE ) : 1, // Upstream 3.11.4 // (advanced)
+			'enable_pkce'            => defined( 'AUTHFLOWSYNC_ENABLE_PKCE' ) ? intval( AUTHFLOWSYNC_ENABLE_PKCE ) : 1, // Upstream 3.11.4 // (advanced)
 			'identity_key'           => 'sub',      // Hitobito userinfo returns "sub"           // (advanced)
 			'nickname_key'           => 'nickname', // Upstream fallback; never shown in UI      // (hidden always)
 			'identify_with_username' => false,      // Superseded by username_format             // (hidden always)
@@ -258,13 +258,13 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 					'priority' => 1,
 				),
 			),
-			'link_existing_users'      => defined( 'AUTHFLOWSYNC_LINK_EXISTING_USERS' )      ? intval( AUTHFLOWSYNC_LINK_EXISTING_USERS )      : 0,
+			'link_existing_users'      => defined( 'AUTHFLOWSYNC_LINK_EXISTING_USERS' ) ? intval( AUTHFLOWSYNC_LINK_EXISTING_USERS ) : 0,
 			// Upstream 3.11.4. Hitobito sends no email_verified claim, and accounts are
 			// linked by Hitobito ID (Users tab), so this stays off and hidden.
-			'link_unverified_users'    => defined( 'AUTHFLOWSYNC_LINK_UNVERIFIED_USERS' )    ? intval( AUTHFLOWSYNC_LINK_UNVERIFIED_USERS )    : 0,
+			'link_unverified_users'    => defined( 'AUTHFLOWSYNC_LINK_UNVERIFIED_USERS' ) ? intval( AUTHFLOWSYNC_LINK_UNVERIFIED_USERS ) : 0,
 			'create_if_does_not_exist' => defined( 'AUTHFLOWSYNC_CREATE_IF_DOES_NOT_EXIST' ) ? intval( AUTHFLOWSYNC_CREATE_IF_DOES_NOT_EXIST ) : 0,
-			'redirect_user_back'       => defined( 'AUTHFLOWSYNC_REDIRECT_USER_BACK' )       ? intval( AUTHFLOWSYNC_REDIRECT_USER_BACK )       : 0,
-			'redirect_on_logout'       => defined( 'AUTHFLOWSYNC_REDIRECT_ON_LOGOUT' )       ? intval( AUTHFLOWSYNC_REDIRECT_ON_LOGOUT )       : 1,
+			'redirect_user_back'       => defined( 'AUTHFLOWSYNC_REDIRECT_USER_BACK' ) ? intval( AUTHFLOWSYNC_REDIRECT_USER_BACK ) : 0,
+			'redirect_on_logout'       => defined( 'AUTHFLOWSYNC_REDIRECT_ON_LOGOUT' ) ? intval( AUTHFLOWSYNC_REDIRECT_ON_LOGOUT ) : 1,
 			// User field format strings — {placeholder} values from Hitobito userinfo claim.
 			// Pipe-separated alternatives: first non-empty result wins.
 			'username_format'           => 'Midata-{id}',
@@ -289,7 +289,7 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 			// exists for upstream compatibility and is synced from it on save.
 			'log_level'      => 1,
 			'enable_logging' => defined( 'AUTHFLOWSYNC_ENABLE_LOGGING' ) ? intval( AUTHFLOWSYNC_ENABLE_LOGGING ) : 1,
-			'log_limit'      => defined( 'AUTHFLOWSYNC_LOG_LIMIT' )      ? intval( AUTHFLOWSYNC_LOG_LIMIT )      : 1000,
+			'log_limit'      => defined( 'AUTHFLOWSYNC_LOG_LIMIT' ) ? intval( AUTHFLOWSYNC_LOG_LIMIT ) : 1000,
 
 		);
 	}

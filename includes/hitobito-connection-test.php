@@ -40,7 +40,7 @@ class AuthFlowSync_Connection_Test {
 	/**
 	 * Register hooks.
 	 *
-	 * @param AuthFlowSync_Client_Wrapper                $client_wrapper The client wrapper instance.
+	 * @param AuthFlowSync_Client_Wrapper       $client_wrapper The client wrapper instance.
 	 * @param AuthFlowSync_Oidc_Option_Settings $settings       The plugin settings.
 	 *
 	 * @return void
@@ -195,13 +195,13 @@ class AuthFlowSync_Connection_Test {
 		// here (no inline style or script tags, per the WordPress.org review).
 		wp_register_style(
 			'authflowsync-connection-test',
-			plugins_url( 'css/hitobito-connection-test.css', dirname( __FILE__ ) ),
+			plugins_url( 'css/hitobito-connection-test.css', __DIR__ ),
 			array(),
 			AuthFlowSync_Oidc::VERSION
 		);
 		wp_register_script(
 			'authflowsync-connection-test',
-			plugins_url( 'includes/js/hitobito-connection-test.js', dirname( __FILE__ ) ),
+			plugins_url( 'includes/js/hitobito-connection-test.js', __DIR__ ),
 			array(),
 			AuthFlowSync_Oidc::VERSION,
 			false

@@ -108,19 +108,22 @@ class AuthFlowSync_Client_Wrapper extends AuthFlowSync_Oidc_Client_Wrapper {
 		add_filter(
 			'authflowsync-user-creation-test',
 			array( $client_wrapper->auth_flow, 'filter_user_creation_test' ),
-			10, 2
+			10,
+			2
 		);
 
 		add_filter(
 			'authflowsync-alter-user-data',
 			array( $client_wrapper->auth_flow, 'filter_alter_user_data' ),
-			10, 2
+			10,
+			2
 		);
 
 		add_action(
 			'authflowsync-user-create',
 			array( $client_wrapper, 'on_user_create' ),
-			10, 2
+			10,
+			2
 		);
 
 		// Pre-computes formats into the claim before upstream reads nickname_key,
@@ -128,14 +131,16 @@ class AuthFlowSync_Client_Wrapper extends AuthFlowSync_Oidc_Client_Wrapper {
 		add_filter(
 			'authflowsync-alter-user-claim',
 			array( $client_wrapper, 'filter_alter_user_claim' ),
-			10, 1
+			10,
+			1
 		);
 
 		// Refreshes profile fields on every login, so local WP edits do not stick.
 		add_action(
 			'authflowsync-update-user-using-current-claim',
 			array( $client_wrapper->auth_flow, 'action_update_user_fields' ),
-			10, 2
+			10,
+			2
 		);
 
 		// Remember where a login started, for users who cannot use wp-admin
@@ -437,7 +442,7 @@ class AuthFlowSync_Client_Wrapper extends AuthFlowSync_Oidc_Client_Wrapper {
 	/**
 	 * Apply the decisions taken by the auth flow to the resolved user.
 	 *
-	 * @param WP_User                   $user   Target user object.
+	 * @param WP_User                       $user   Target user object.
 	 * @param AuthFlowSync_Auth_Flow_Result $result Flow decision result.
 	 *
 	 * @return void
@@ -488,9 +493,8 @@ class AuthFlowSync_Client_Wrapper extends AuthFlowSync_Oidc_Client_Wrapper {
 	 * @return WP_Error
 	 */
 	protected function flow_result_to_error( AuthFlowSync_Auth_Flow_Result $result ) {
-		$code = $result->error_code    ? $result->error_code    : 'hitobito-flow-denied';
+		$code = $result->error_code ? $result->error_code : 'hitobito-flow-denied';
 		$msg  = $result->error_message ? $result->error_message : __( 'Login denied by Hitobito role mapping.', 'authflowsync-hitobito' );
 		return new WP_Error( $code, $msg );
 	}
 }
-

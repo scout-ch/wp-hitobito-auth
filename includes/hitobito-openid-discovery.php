@@ -234,5 +234,3 @@ class AuthFlowSync_OpenID_Discovery {
 if ( is_admin() ) {
 	AuthFlowSync_OpenID_Discovery::register();
 }
-
-

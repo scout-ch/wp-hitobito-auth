@@ -143,7 +143,8 @@ class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 				</tr>
 			</thead>
 			<tbody>
-			<?php foreach ( $logs as $log ) :
+			<?php
+			foreach ( $logs as $log ) :
 				$type = isset( $log['type'] ) ? (string) $log['type'] : '';
 				$data = isset( $log['data'] ) ? $log['data'] : '';
 				$is_hitobito = $this->is_basic_type( $type );
@@ -212,10 +213,10 @@ class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 	 * @return string
 	 */
 	private function card_login( array $d ) {
-		$username     = isset( $d['username'] )     ? esc_html( $d['username'] )  : '—';
-		$hid          = isset( $d['hitobito_id'] )  ? esc_html( $d['hitobito_id'] ) : '';
+		$username     = isset( $d['username'] ) ? esc_html( $d['username'] ) : '—';
+		$hid          = isset( $d['hitobito_id'] ) ? esc_html( $d['hitobito_id'] ) : '';
 		$roles_before = isset( $d['roles_before'] ) ? array_values( (array) $d['roles_before'] ) : array();
-		$roles_after  = isset( $d['roles_after'] )  ? array_values( (array) $d['roles_after'] )  : array();
+		$roles_after  = isset( $d['roles_after'] ) ? array_values( (array) $d['roles_after'] ) : array();
 		$changed      = ! empty( $d['roles_changed'] );
 		$all_removed  = $changed && empty( $roles_after );
 		$privileged   = ! empty( $d['privileged_user'] );
@@ -230,7 +231,10 @@ class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 		<div class="hitobito-log-card">
 			<div class="hlc-headline">
 				<span class="hlc-username"><?php echo $username; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_html()'d above. ?></span>
-				<?php if ( $hid ) : ?><span class="hlc-id">(Hitobito #<?php echo $hid; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_html()'d above. ?>)</span><?php endif; ?>
+				<?php
+				if ( $hid ) :
+					?>
+					<span class="hlc-id">(Hitobito #<?php echo $hid; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_html()'d above. ?>)</span><?php endif; ?>
 				<?php if ( $all_removed ) : ?>
 					<span class="hlc-badge-warn">Login — all roles removed</span>
 				<?php elseif ( $changed ) : ?>
@@ -255,7 +259,8 @@ class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 					</tr>
 				</thead>
 				<tbody>
-				<?php foreach ( $all_roles as $role ) :
+				<?php
+				foreach ( $all_roles as $role ) :
 					$had    = isset( $was_set[ $role ] );
 					$has    = isset( $is_set[ $role ] );
 					$status = ( $had && $has ) ? 'kept' : ( ( $had && ! $has ) ? 'removed' : 'added' );
@@ -307,16 +312,19 @@ class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 	 * @return string
 	 */
 	private function card_new_user( array $d ) {
-		$username = isset( $d['username'] )    ? esc_html( $d['username'] )    : '—';
+		$username = isset( $d['username'] ) ? esc_html( $d['username'] ) : '—';
 		$hid      = isset( $d['hitobito_id'] ) ? esc_html( $d['hitobito_id'] ) : '';
-		$roles    = isset( $d['roles'] )       ? (array) $d['roles']           : array();
+		$roles    = isset( $d['roles'] ) ? (array) $d['roles'] : array();
 
 		ob_start();
 		?>
 		<div class="hitobito-log-card">
 			<div class="hlc-headline">
 				<span class="hlc-username"><?php echo $username; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_html()'d above. ?></span>
-				<?php if ( $hid ) : ?><span class="hlc-id">(Hitobito #<?php echo $hid; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_html()'d above. ?>)</span><?php endif; ?>
+				<?php
+				if ( $hid ) :
+					?>
+					<span class="hlc-id">(Hitobito #<?php echo $hid; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_html()'d above. ?>)</span><?php endif; ?>
 				<span class="hlc-badge-new">New user</span>
 			</div>
 			<?php if ( ! empty( $roles ) ) : ?>
@@ -341,9 +349,9 @@ class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 	 * @return string
 	 */
 	private function card_denied( array $d ) {
-		$username = isset( $d['username'] )   ? esc_html( $d['username'] )   : '—';
+		$username = isset( $d['username'] ) ? esc_html( $d['username'] ) : '—';
 		$code     = isset( $d['error_code'] ) ? esc_html( $d['error_code'] ) : '';
-		$reason   = isset( $d['reason'] )     ? esc_html( $d['reason'] )     : '';
+		$reason   = isset( $d['reason'] ) ? esc_html( $d['reason'] ) : '';
 
 		ob_start();
 		?>
@@ -384,9 +392,10 @@ class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 			</div>
 			<?php if ( ! empty( $changes ) ) : ?>
 			<table>
-				<?php foreach ( $changes as $field => $change ) :
+				<?php
+				foreach ( $changes as $field => $change ) :
 					$from = isset( $change['from'] ) ? esc_html( $change['from'] ) : '';
-					$to   = isset( $change['to'] )   ? esc_html( $change['to'] )   : '';
+					$to   = isset( $change['to'] ) ? esc_html( $change['to'] ) : '';
 					?>
 				<tr class="hlc-field-change">
 					<td><?php echo esc_html( $field ); ?></td>

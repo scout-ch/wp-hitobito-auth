@@ -271,9 +271,12 @@ class AuthFlowSync_Auth_Flow {
 
 		// Sort by priority descending.
 		$results = array_values( $matched );
-		usort( $results, function ( $a, $b ) {
-			return intval( $b['priority'] ) - intval( $a['priority'] );
-		} );
+		usort(
+			$results,
+			function ( $a, $b ) {
+				return intval( $b['priority'] ) - intval( $a['priority'] );
+			}
+		);
 
 		$results = apply_filters( 'authflowsync_flow_role_mappings', $results, $user_claim );
 
@@ -381,8 +384,8 @@ class AuthFlowSync_Auth_Flow {
 	 * @return bool
 	 */
 	protected function does_mapping_match_role( array $mapping, array $role ) {
-		$group_id   = isset( $role['group_id'] )   ? (string) $role['group_id']   : '';
-		$role_class = isset( $role['role_class'] )  ? (string) $role['role_class'] : '';
+		$group_id   = isset( $role['group_id'] ) ? (string) $role['group_id'] : '';
+		$role_class = isset( $role['role_class'] ) ? (string) $role['role_class'] : '';
 
 		$group_match = $this->matches_group_list( $mapping['group'], $group_id );
 		$role_match  = $this->matches_role_pattern_list( $mapping['role'], $role_class );
@@ -726,7 +729,10 @@ class AuthFlowSync_Auth_Flow {
 				}
 				$old_val = $before[ $field ] ?? '';
 				if ( $old_val !== (string) $new_val ) {
-					$changes[ $field ] = array( 'from' => $old_val, 'to' => (string) $new_val );
+					$changes[ $field ] = array(
+						'from' => $old_val,
+						'to' => (string) $new_val,
+					);
 				}
 			}
 

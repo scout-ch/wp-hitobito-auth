@@ -145,7 +145,7 @@ class AuthFlowSync_Login_Form extends AuthFlowSync_Oidc_Login_Form {
 
 		wp_register_style(
 			self::STYLE_HANDLE,
-			plugins_url( 'css/login-button.css', dirname( __FILE__ ) ),
+			plugins_url( 'css/login-button.css', __DIR__ ),
 			array(),
 			AuthFlowSync_Oidc::VERSION
 		);
