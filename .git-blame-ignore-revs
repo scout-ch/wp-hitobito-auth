@@ -1,0 +1,6 @@
+# Formatting-only commits, skipped by `git blame` (GitHub does this
+# automatically; locally: git config blame.ignoreRevsFile .git-blame-ignore-revs).
+# The hash changes if the commit is rebased: update it then.
+
+# Apply phpcbf (WordPress Coding Standards)
+770089dbea2cd2481e46cbdbc118b5e08c4d2463
