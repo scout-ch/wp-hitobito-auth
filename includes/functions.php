@@ -2,14 +2,14 @@
 /**
  * Global OIDCG functions.
  *
- * @package   Hitobito Auth
+ * @package   AuthFlowSync_Oidc
  * @author    Jonathan Daggerhart <jonathan@daggerhart.com>
- * @copyright 2015-2020 daggerhart
+ * @copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
  * @license   http://www.gnu.org/licenses/gpl-2.0.txt GPL-2.0+
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
-    exit;
+	exit;
 }
 
 /**
@@ -17,8 +17,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return string
  */
-function oidcg_get_authentication_url() {
-	return \OpenID_Connect_Generic::instance()->client_wrapper->get_authentication_url();
+function authflowsync_get_authentication_url() {
+	return \AuthFlowSync_Oidc::instance()->client_wrapper->get_authentication_url();
 }
 
 /**
@@ -29,6 +29,6 @@ function oidcg_get_authentication_url() {
  *
  * @return WP_Error|array
  */
-function oidcg_refresh_user_claim( $user, $token_response ) {
-	return \OpenID_Connect_Generic::instance()->client_wrapper->refresh_user_claim( $user, $token_response );
+function authflowsync_refresh_user_claim( $user, $token_response ) {
+	return \AuthFlowSync_Oidc::instance()->client_wrapper->refresh_user_claim( $user, $token_response );
 }

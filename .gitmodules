@@ -1,0 +1,3 @@
+[submodule "tools/hitobito-group-explorer"]
+	path = tools/hitobito-group-explorer
+	url = https://codeberg.org/pfadilaupen/hitobito-group-explorer.git

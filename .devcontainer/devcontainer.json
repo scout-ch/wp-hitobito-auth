@@ -1,0 +1,50 @@
+// For format details, https://containers.dev/implementors/json_reference/.
+{
+  "name": "WordPress Development Environment",
+  "dockerComposeFile": "../docker-compose.yml",
+  "service": "app",
+  "mounts": [
+    "source=dind-var-lib-docker,target=/var/lib/docker,type=volume"
+  ],
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+
+  "customizations": {
+    "vscode": {
+      "settings": {},
+      "extensions": [
+        "ms-azuretools.vscode-docker"
+      ]
+    }
+  },
+
+  "features": {},
+
+  "forwardPorts": [8080, 8081, 8026, 3306],
+
+  "portsAttributes": {
+    "8080": {
+      "label": "WordPress Development/Testing Site"
+    },
+    "8081": {
+      "label": "phpMyAdmin"
+    },
+    "8026": {
+      "label": "MailHog"
+    },
+    "3306": {
+      "label": "MariaDB"
+    }
+  },
+
+  // Run after the container is created (as wp_php)
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+
+  // Run after the container has started (activates your plugin)
+  "postStartCommand": "bash .devcontainer/activate.sh",
+
+  "remoteUser": "wp_php",
+
+  "remoteEnv": {
+    "LOCAL_WORKSPACE_FOLDER": "${localWorkspaceFolder}"
+  }
+}

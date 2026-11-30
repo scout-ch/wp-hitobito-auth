@@ -1,0 +1,45 @@
+# Upstream tooling this fork deliberately does not use, removed from the
+# working tree and re-removed after every `upstream.sh merge`.
+#
+# Without this list, `cmd_merge`'s own conflict-handling policy would bring
+# these straight back: when a merge finds a file this fork deleted but
+# upstream went on to modify, it treats that as a "restore, don't fight it"
+# case rather than a conflict (see the comment above `restored=` in
+# cmd_merge) - a deliberate choice so nobody has to re-delete upstream's CI
+# config/build scaffolding by hand on every single release. That policy is
+# right for files nobody has an opinion on, but wrong for tooling we have
+# explicitly decided not to carry - so those live here instead, checked
+# every time cmd_patch runs (i.e. automatically at the end of every merge).
+#
+# None of this affects what actually ships: everything below is already
+# `export-ignore`d in .gitattributes, so it was never in a release zip
+# either way. This is a repository-tidiness policy, not a functional one.
+#
+# Format: one path per line, relative to the repo root. '#' comments and
+# blank lines are ignored.
+
+package.json
+package-lock.json
+codecov.yml
+Gruntfile.js
+.nvmrc
+.vscode/tasks.json
+.github/dependabot.yml
+# Upstream's GitHub community files. Since this fork lives on GitHub too,
+# they would apply to its repository: CODEOWNERS would name upstream's
+# maintainers, the templates point to upstream's support channels.
+.github/CODEOWNERS
+.github/CONTRIBUTING.md
+.github/PULL_REQUEST_TEMPLATE.md
+.github/ISSUE_TEMPLATE/config.yml
+.github/ISSUE_TEMPLATE/1-Security-issue.md
+.github/ISSUE_TEMPLATE/2-Support.md
+.github/ISSUE_TEMPLATE/3-Bug-report.md
+.github/ISSUE_TEMPLATE/4-Enhancement.md
+.github/ISSUE_TEMPLATE/5-Feature-request.md
+.github/workflows/i18n.yml
+.github/workflows/linting.yml
+.github/workflows/pr-unit-testing.yml
+.github/workflows/release.yml
+.github/workflows/static-analysis.yml
+.github/workflows/unit-testing.yml

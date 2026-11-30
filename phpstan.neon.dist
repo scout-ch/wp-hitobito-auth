@@ -1,0 +1,36 @@
+parameters:
+  level: 5
+  inferPrivatePropertyTypeFromConstructor: true
+
+  bootstrapFiles:
+    - tests/phpstan-bootstrap.php
+
+  paths:
+    - openid-connect-generic.php
+    - includes/
+    - ./
+
+  excludePaths:
+    analyse:
+      - node_modules/
+      - scripts/
+      - tests/
+      - vendor/
+    analyseAndScan:
+      - tools/
+
+  dynamicConstantNames:
+    - DOING_AJAX
+
+  ignoreErrors:
+    # Uses func_get_args()
+    #- '#^Function apply_filters(_ref_array)? invoked with [34567] parameters, 2 required\.$#'
+    # Ignore cookie_redirect_key deprecation errors.
+    - '/^Fetching deprecated class constant COOKIE_REDIRECT_KEY of class AuthFlowSync_Oidc_Client_Wrapper/'
+    # Late static binding is the point: the Hitobito subclasses must be the
+    # ones instantiated (see fork-invariants.tsv and UPGRADING.md).
+    - '/^Unsafe usage of new static\(\)\.$/'
+    # add_action( 'plugins_loaded', array( ..., 'instance' ) ): the return value is ignored.
+    - '/^Action callback returns AuthFlowSync_Oidc but should not return anything\.$/'
+
+  treatPhpDocTypesAsCertain: false

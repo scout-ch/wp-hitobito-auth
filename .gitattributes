@@ -1,0 +1,68 @@
+# Ensure shell scripts always use LF line endings (never CRLF)
+*.sh text eol=lf
+
+# Upstream sync tooling data files. These are parsed by shell scripts, and the
+# last field of a fork-invariants.tsv row is replacement text written straight
+# into PHP source — a CRLF checkout would smuggle a carriage return into it.
+# Pinning to LF also stops UPSTREAM_VERSION showing as permanently modified
+# on Windows checkouts, where the script rewrites it with LF.
+tools/upstream/UPSTREAM_VERSION text eol=lf
+tools/upstream/fork-invariants.tsv text eol=lf
+tools/upstream/fork-renames.tsv text eol=lf
+
+# PHP and JS use auto line ending normalization
+*.php text=auto
+*.js text=auto
+*.json text=auto
+
+# ── Release archive contents ─────────────────────────────────────────────────
+# `git archive` honours export-ignore, so these rules ARE the packaging spec:
+# what is left is exactly what ships to a WordPress site. Everything below is
+# development scaffolding a site owner has no use for.
+#
+# Note vendor/ is deliberately NOT excluded — firebase/php-jwt is a runtime
+# dependency and the plugin cannot verify a login token without it.
+#
+# Build and inspect locally with:
+#   git archive --prefix=authflowsync-hitobito/ -o /tmp/plugin.zip HEAD
+/.devcontainer/ export-ignore
+/.forgejo/ export-ignore
+/.github/ export-ignore
+/.vscode/ export-ignore
+/.gitpod.yml export-ignore
+/.gitmodules export-ignore
+/tests/ export-ignore
+/tools/ export-ignore
+/docker-compose.yml export-ignore
+/UPGRADING.md export-ignore
+/HOWTO.md export-ignore
+/CHANGELOG.md export-ignore
+/README.md export-ignore
+/SECURITY.md export-ignore
+/codecov.yml export-ignore
+/wp-cli.yml export-ignore
+
+# WordPress.org directory art (banners, icons, screenshots). Not part of the
+# plugin: it goes into the SVN repo's top-level assets/ folder, not the zip.
+/.wordpress-org/ export-ignore
+# Source art for the above. Only assets/hitobito-group-explorer.html (added by
+# release.yml) is read at runtime.
+/assets/*.xcf export-ignore
+/assets/icon.jpg export-ignore
+
+# Ignored files during export.
+/.editorconfig export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/.npmrc export-ignore
+/.nvmrc export-ignore
+/.travis.yml export-ignore
+/Gruntfile.js export-ignore
+/docker-compose.override.yml export-ignore
+/grumphp.yml export-ignore
+/grumphp.yml.dist export-ignore
+/phpcs.xml.dist export-ignore
+/phpstan.neon.dist export-ignore
+/phpunit.xml.dist export-ignore
+/package.json export-ignore
+/package-lock.json export-ignore

@@ -1,0 +1,97 @@
+# Fork invariants — edits this fork MUST keep applied to upstream files.
+#
+# The Hitobito layer works by subclassing upstream classes (see UPGRADING.md).
+# That only works because a handful of upstream members were widened from
+# `private` to `protected`, and two factory calls were changed from `self` to
+# `static`. Every upstream merge can silently reintroduce upstream's version of
+# those lines — and the failure is quiet: PHP fatals at runtime, or the parent
+# class gets instantiated instead of the Hitobito subclass.
+#
+#   upstream.sh doctor   fails if any upstream text below is present again
+#   upstream.sh patch    rewrites upstream text -> fork text
+#   upstream.sh learn    regenerates this file from the current fork delta
+#
+# Format, tab-separated:   <path>  <upstream text>  <fork text>
+# Matching is literal substring, not regex.
+#
+# NOTE: `new self(` in client-wrapper.php and login-form.php is deliberately
+# NOT listed. Those are worked around by overriding register() in
+# AuthFlowSync_Client_Wrapper / AuthFlowSync_Login_Form instead of editing upstream.
+#
+# NOTE: whole upstream files this fork wants gone (not a text edit within a
+# kept file) live separately in pruned-upstream-tooling.txt - a merge
+# restoring one of those isn't a private/protected-style invariant break,
+# it needs `git rm`, not a text substitution. Also handled by `patch`.
+
+openid-connect-generic.php	private $settings;	protected $settings;
+openid-connect-generic.php	private $logger;	protected $logger;
+openid-connect-generic.php	private $client;	protected $client;
+openid-connect-generic.php	self::bootstrap();	static::bootstrap();
+
+includes/openid-connect-generic-client-wrapper.php	private $settings;	protected $settings;
+includes/openid-connect-generic-client-wrapper.php	private $logger;	protected $logger;
+
+includes/openid-connect-generic-login-form.php	private $settings;	protected $settings;
+includes/openid-connect-generic-login-form.php	private $client_wrapper;	protected $client_wrapper;
+
+includes/openid-connect-generic-option-settings.php	private $values;	protected $values;
+includes/openid-connect-generic-option-settings.php	private $default_settings;	protected $default_settings;
+includes/openid-connect-generic-option-settings.php	private $environment_settings = array(	protected $environment_settings = array(
+
+includes/openid-connect-generic-option-logger.php	private $default_message_type = 'none';	protected $default_message_type = 'none';
+includes/openid-connect-generic-option-logger.php	private $log_limit = 1000;	protected $log_limit = 1000;
+includes/openid-connect-generic-option-logger.php	private $logging_enabled = true;	protected $logging_enabled = true;
+includes/openid-connect-generic-option-logger.php	private $logs;	protected $logs;
+includes/openid-connect-generic-option-logger.php	private function make_message(	protected function make_message(
+includes/openid-connect-generic-option-logger.php	private function upkeep_logs(	protected function upkeep_logs(
+includes/openid-connect-generic-option-logger.php	private function save_logs(	protected function save_logs(
+
+includes/openid-connect-generic-settings-page.php	private $settings;	protected $settings;
+includes/openid-connect-generic-settings-page.php	private $logger;	protected $logger;
+includes/openid-connect-generic-settings-page.php	private $settings_fields = array();	protected $settings_fields = array();
+includes/openid-connect-generic-settings-page.php	private $options_page_name = 'openid-connect-generic-settings';	protected $options_page_name = 'authflowsync-settings';
+includes/openid-connect-generic-settings-page.php	private $settings_field_group;	protected $settings_field_group;
+includes/openid-connect-generic-settings-page.php	private function get_settings_fields(	protected function get_settings_fields(
+includes/openid-connect-generic-settings-page.php	new self( $settings, $logger )	new static( $settings, $logger )
+
+# Copyright / changed-file notices (GPL-2.0 section 2a: keep the original
+# notices, and state that the file was changed). Every path below is an
+# upstream file this fork modifies, so each must say so in its own header.
+#
+# Note the shape of the replacement: it rewrites "daggerhart" rather than
+# appending after it. An appended notice would make the fork text CONTAIN the
+# upstream text, so `doctor` would report a violation forever and `patch`
+# would append the notice again on every run.
+openid-connect-generic.php	@copyright 2015-2023 daggerhart	@copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
+includes/functions.php	@copyright 2015-2020 daggerhart	@copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
+includes/openid-connect-generic-client-wrapper.php	@copyright 2015-2020 daggerhart	@copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
+includes/openid-connect-generic-client.php	@copyright 2015-2020 daggerhart	@copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
+includes/openid-connect-generic-jwt-validator.php	@copyright 2015-2020 daggerhart	@copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
+includes/openid-connect-generic-login-form.php	@copyright 2015-2020 daggerhart	@copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
+includes/openid-connect-generic-option-logger.php	@copyright 2015-2023 daggerhart	@copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
+includes/openid-connect-generic-option-settings.php	@copyright 2015-2023 daggerhart	@copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
+includes/openid-connect-generic-settings-page.php	@copyright 2015-2023 daggerhart	@copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
+
+# WordPress.org review: shortcode output must be escaped for HTML, i.e.
+# esc_url() rather than esc_url_raw(). get_authentication_url() itself must
+# stay raw: wp_redirect() uses it too, and esc_url() would turn & into &#038;.
+openid-connect-generic.php	add_shortcode( 'openid_connect_generic_auth_url', array( $this->client_wrapper, 'get_authentication_url' ) );	add_shortcode( 'authflowsync_auth_url', function ( $atts ) { return esc_url( $this->client_wrapper->get_authentication_url( $atts ) ); } );
+includes/openid-connect-generic-login-form.php	$href = esc_url_raw( $href );	$href = esc_url( $href );
+
+# WordPress.org review: no global PHP setting changes. Xdebug output depth is
+# a developer preference, not something the log table needs.
+includes/openid-connect-generic-option-logger.php	ini_set( 'xdebug.var_display_max_depth', '-1' );	// ← fork: Xdebug depth override removed (WordPress.org review: no global PHP setting changes).
+
+# WordPress.org review: bundled libraries must be current. php-jwt 7.x needs
+# PHP 8.0 (the bundled vendor/ already required 8.0 via platform_check.php).
+# After `patch` rewrites these, refresh vendor/ - see UPGRADING.md.
+composer.json	"firebase/php-jwt": "^6.10"	"firebase/php-jwt": "^7.2"
+composer.json	"php": ">=7.4",	"php": ">=8.0",
+
+# WordPress.org plugin check (error): parse_url() -> wp_parse_url(), same
+# arguments and return values.
+includes/openid-connect-generic-client-wrapper.php	$host = parse_url( $this->settings->endpoint_end_session, PHP_URL_HOST );	$host = wp_parse_url( $this->settings->endpoint_end_session, PHP_URL_HOST );
+includes/openid-connect-generic-client-wrapper.php	$query = parse_url( $url, PHP_URL_QUERY );	$query = wp_parse_url( $url, PHP_URL_QUERY );
+includes/openid-connect-generic-client-wrapper.php	} else if ( ! parse_url( $redirect_url, PHP_URL_HOST ) ) {	} else if ( ! wp_parse_url( $redirect_url, PHP_URL_HOST ) ) {
+includes/openid-connect-generic-client.php	$parsed_url = parse_url( $this->endpoint_token );	$parsed_url = wp_parse_url( $this->endpoint_token );
+includes/openid-connect-generic-client.php	$parsed_url = parse_url( $this->endpoint_userinfo );	$parsed_url = wp_parse_url( $this->endpoint_userinfo );

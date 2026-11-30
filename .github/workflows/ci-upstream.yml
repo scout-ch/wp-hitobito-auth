@@ -1,0 +1,60 @@
+# Upstream sync guards (tools/upstream/upstream.sh, see UPGRADING.md).
+#
+#   fork-invariants  doctor + verify on every push to main and every PR:
+#                    the private->protected / self->static edits, renames,
+#                    text domain, ABSPATH guards, class overrides and
+#                    coexistence with a pristine upstream release.
+#   upstream-release-check
+#                    Mondays 06:00 UTC (or by hand): fails when
+#                    oidc-wp/openid-connect-generic has published a release
+#                    that is not merged yet. A red run is the notification.
+#
+# GitHub only runs `schedule` on the default branch, and disables scheduled
+# workflows in public repositories after 60 days without repository activity
+# (Actions tab -> re-enable). No secrets are used.
+
+name: upstream
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fork-invariants:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check fork invariants
+        run: bash tools/upstream/upstream.sh doctor
+
+      # verify loads the PHP with WordPress stubbed and, for the coexistence
+      # check, a pristine upstream release fetched from GitHub. No dev
+      # dependencies needed; phpcs (step 4) is skipped with a warning.
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.1'
+          coverage: none
+
+      - name: Load the PHP (syntax, overrides, runtime deps, coexistence)
+        run: bash tools/upstream/upstream.sh verify
+
+  upstream-release-check:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check for new upstream releases
+        run: bash tools/upstream/upstream.sh check

@@ -1,0 +1,179 @@
+/**
+ * Hitobito Settings Page Styles
+ *
+ * iOS-style toggle switch and connection tab improvements
+ */
+
+/* ── iOS-Style Toggle Switch ────────────────────────────────────────────────── */
+
+.hitobito-ios-toggle-wrapper {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 12px 0;
+}
+
+.hitobito-ios-toggle-wrapper label {
+	margin: 0;
+	font-weight: 500;
+	cursor: pointer;
+	user-select: none;
+}
+
+/* Hidden checkbox input */
+.hitobito-ios-toggle {
+	display: none !important; /* Force hide the checkbox */
+	position: absolute !important;
+	opacity: 0 !important;
+	pointer-events: none !important;
+}
+
+/* Toggle switch container - Made smaller */
+.hitobito-toggle-switch {
+	position: relative;
+	display: inline-block;
+	width: 40px; /* Reduced from 50px */
+	height: 22px; /* Reduced from 28px */
+	background-color: #ccc;
+	border-radius: 11px; /* Half of height */
+	cursor: pointer;
+	transition: background-color 0.3s ease;
+	box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.1);
+	flex-shrink: 0; /* Prevent shrinking */
+}
+
+/* Toggle switch knob - Made smaller */
+.hitobito-toggle-switch::after {
+	content: '';
+	position: absolute;
+	width: 18px; /* Reduced from 24px */
+	height: 18px; /* Reduced from 24px */
+	border-radius: 50%;
+	background-color: white;
+	top: 2px;
+	left: 2px;
+	transition: left 0.3s ease;
+	box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+/* Checked state */
+.hitobito-ios-toggle:checked + .hitobito-toggle-switch {
+	background-color: #34c759;
+}
+
+.hitobito-ios-toggle:checked + .hitobito-toggle-switch::after {
+	left: 20px; /* Adjusted for smaller size (40px - 18px - 2px) */
+}
+
+/* Hover state */
+.hitobito-toggle-switch:hover {
+	box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+/* Focus state for accessibility */
+.hitobito-ios-toggle:focus + .hitobito-toggle-switch {
+	outline: 2px solid #0073aa;
+	outline-offset: 2px;
+}
+
+/* ── Connection Tab Fields ──────────────────────────────────────────────────── */
+
+.hitobito-select-custom-wrapper {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	flex-wrap: wrap;
+	margin-bottom: 8px;
+}
+
+.hitobito-select-custom-wrapper select {
+	flex: 0 0 auto;
+	min-width: 200px;
+}
+
+.hitobito-select-custom-input {
+	flex: 1;
+	min-width: 260px;
+}
+
+#hitobito-fetch-config-btn {
+	flex: 0 0 auto;
+	white-space: nowrap;
+	margin-left: 4px;
+}
+
+#hitobito-config-status {
+	margin-top: 8px;
+	min-height: 20px;
+	font-size: 13px;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+#hitobito-config-status span {
+	word-break: break-word;
+}
+
+#hitobito-config-status .spinner {
+	float: none;
+	width: 16px;
+	height: 16px;
+	margin: 0;
+}
+
+/* Success message */
+.hitobito-config-success {
+	color: #08a231;
+}
+
+/* Error message */
+.hitobito-config-error {
+	color: #d63638;
+}
+
+/* Loading state */
+.hitobito-config-loading {
+	color: #666;
+}
+
+/* ── Responsive Design ──────────────────────────────────────────────────────── */
+
+@media ( max-width: 768px ) {
+	.hitobito-select-custom-wrapper {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.hitobito-select-custom-wrapper select,
+	.hitobito-select-custom-input,
+	#hitobito-fetch-config-btn {
+		width: 100%;
+		margin-left: 0;
+	}
+
+	.hitobito-ios-toggle-wrapper {
+		flex-wrap: wrap;
+	}
+}
+
+/* ── Accessibility ────────────────────────────────────────────────────────────── */
+
+.hitobito-toggle-switch:focus-visible {
+	outline: 2px solid #0073aa;
+	outline-offset: 2px;
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	.hitobito-toggle-switch,
+	.hitobito-toggle-switch::after {
+		transition: none;
+	}
+}
+
+/* Settings page layout (formerly an inline <style> block). */
+#hitobito-settings-form .form-table th { padding-left: 16px; padding-right: 16px; }
+#hitobito-settings-form .form-table td { padding-right: 16px; }
+.hitobito-tab-panel > h2                    { padding-left: 16px; }
+.hitobito-tab-panel .hitobito-format-group  { padding-left: 16px; }
+#hitobito-settings-footer                   { padding-left: 16px; padding-right: 16px; }
