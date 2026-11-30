@@ -1,0 +1,259 @@
+<?php
+/**
+ * Class AuthFlowSync_Role_Mapping_Flow_Test
+ *
+ * @package AuthFlow Sync for Hitobito
+ */
+
+/**
+ * Client wrapper that records a refused login instead of redirecting and
+ * exiting, so a test can look at the outcome.
+ */
+class AuthFlowSync_Test_Recording_Client_Wrapper extends AuthFlowSync_Client_Wrapper {
+
+	/**
+	 * The error the login was refused with, if any.
+	 *
+	 * @var WP_Error|null
+	 */
+	public $refused = null;
+
+	/**
+	 * Record instead of redirect + exit.
+	 *
+	 * @param WP_Error $error The error.
+	 *
+	 * @return void
+	 */
+	public function error_redirect( $error ) {
+		$this->refused = $error;
+	}
+}
+
+/**
+ * One test per path of the login flow diagram in README.md. The test names
+ * carry the diagram's node letters.
+ */
+class AuthFlowSync_Role_Mapping_Flow_Test extends WP_UnitTestCase {
+
+	const LEADER = array(
+		'group_id'   => 10,
+		'group_name' => 'Pfadi Test',
+		'role_class' => 'Group::Abteilung::Abteilungsleitung',
+		'role_name'  => 'Abteilungsleitung',
+	);
+
+	const BLOCKED = array(
+		'group_id'   => 30,
+		'group_name' => 'Gesperrt',
+		'role_class' => 'Group::Test::Gesperrt',
+		'role_name'  => 'Gesperrt',
+	);
+
+	const UNMAPPED = array(
+		'group_id'   => 99,
+		'group_name' => 'Elsewhere',
+		'role_class' => 'Group::Test::Other',
+		'role_name'  => 'Other',
+	);
+
+	/**
+	 * @var AuthFlowSync_Test_Recording_Client_Wrapper
+	 */
+	private $wrapper;
+
+	/**
+	 * Fresh settings and a wrapper registered on them. WP_UnitTestCase restores
+	 * all hooks after each test.
+	 *
+	 * @return void
+	 */
+	public function setUp(): void {
+		parent::setUp();
+		$this->wrapper = $this->make_wrapper( array() );
+	}
+
+	/**
+	 * Build a recording wrapper on the given settings, with only its own
+	 * Hitobito hooks registered.
+	 *
+	 * @param array<string,mixed> $overrides Settings on top of the defaults below.
+	 *
+	 * @return AuthFlowSync_Test_Recording_Client_Wrapper
+	 */
+	private function make_wrapper( array $overrides ) {
+		$values = array_merge(
+			array(
+				'create_if_does_not_exist' => 1,
+				'hitobito_role_mappings'   => array(
+					array(
+						'group'    => '10',
+						'role'     => '*',
+						'wp_role'  => 'editor',
+						'priority' => 2,
+					),
+					array(
+						'group'    => '30',
+						'role'     => '*',
+						'wp_role'  => 'none',
+						'priority' => 1,
+					),
+				),
+			),
+			$overrides
+		);
+		update_option( AuthFlowSync_Oidc_Option_Settings::OPTION_NAME, $values );
+
+		foreach ( array(
+			'authflowsync-user-creation-test',
+			'authflowsync-alter-user-data',
+			'authflowsync-user-create',
+			'authflowsync-alter-user-claim',
+			'authflowsync-update-user-using-current-claim',
+		) as $hook ) {
+			remove_all_filters( $hook );
+		}
+
+		$settings = new AuthFlowSync_Option_Settings();
+		$logger   = new AuthFlowSync_Option_Logger( AuthFlowSync_Option_Logger::LEVEL_OFF, 10 );
+		$client   = $this->createMock( AuthFlowSync_Oidc_Client::class );
+
+		return AuthFlowSync_Test_Recording_Client_Wrapper::register( $client, $settings, $logger );
+	}
+
+	/**
+	 * A Hitobito user claim.
+	 *
+	 * @param string             $id    Hitobito person id.
+	 * @param array<int,array>   $roles Hitobito roles.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function claim( $id, array $roles ) {
+		return array(
+			'sub'        => $id,
+			'id'         => (int) $id,
+			'first_name' => 'Test',
+			'last_name'  => 'Person' . $id,
+			'nickname'   => 'Nick' . $id,
+			'email'      => 'p' . $id . '@example.test',
+			'roles'      => $roles,
+		);
+	}
+
+	/**
+	 * An existing WordPress user linked to a Hitobito id.
+	 *
+	 * @param string $id   Hitobito person id.
+	 * @param string $role WordPress role.
+	 *
+	 * @return WP_User
+	 */
+	private function linked_user( $id, $role ) {
+		$user = self::factory()->user->create_and_get( array( 'role' => $role ) );
+		update_user_meta( $user->ID, AuthFlowSync_Auth_Flow::META_HITOBITO_ID, $id );
+		return $user;
+	}
+
+	/**
+	 * Run the existing-user login and return the reloaded user.
+	 *
+	 * @param WP_User             $user  The user.
+	 * @param array<string,mixed> $claim Hitobito claim.
+	 *
+	 * @return WP_User
+	 */
+	private function login_existing( WP_User $user, array $claim ) {
+		$this->wrapper->login_user( $user, array( 'expires_in' => 300 ), array(), $claim, $claim['sub'] );
+		WP_Session_Tokens::get_instance( $user->ID )->destroy_all();
+		wp_clear_auth_cookie();
+		return new WP_User( $user->ID );
+	}
+
+	// ── New user (diagram C) ─────────────────────────────────────────────────
+
+	/**
+	 * C → I: a valid mapping creates the user with the mapped role.
+	 */
+	public function test_C_I_new_user_with_valid_mapping_is_created_with_that_role() {
+		$user = $this->wrapper->create_new_user( '1001', $this->claim( '1001', array( self::LEADER ) ) );
+
+		$this->assertInstanceOf( WP_User::class, $user );
+		$this->assertSame( array( 'editor' ), array_values( $user->roles ) );
+		$this->assertSame( 'Midata-1001', $user->user_login );
+	}
+
+	/**
+	 * C → G: no matching mapping, so no account is created.
+	 */
+	public function test_C_G_new_user_without_matching_mapping_is_refused() {
+		$result = $this->wrapper->create_new_user( '1002', $this->claim( '1002', array( self::UNMAPPED ) ) );
+
+		$this->assertWPError( $result );
+		$this->assertFalse( get_user_by( 'login', 'Midata-1002' ), 'No account may be created' );
+	}
+
+	/**
+	 * C → G: no Hitobito roles at all, so no account is created.
+	 */
+	public function test_C_G_new_user_without_any_role_is_refused() {
+		$result = $this->wrapper->create_new_user( '1004', $this->claim( '1004', array() ) );
+
+		$this->assertWPError( $result );
+		$this->assertFalse( get_user_by( 'login', 'Midata-1004' ), 'No account may be created' );
+	}
+
+	/**
+	 * C → H: a mapping to "None" refuses the account.
+	 */
+	public function test_C_H_new_user_mapped_to_none_is_refused() {
+		$result = $this->wrapper->create_new_user( '1003', $this->claim( '1003', array( self::LEADER, self::BLOCKED ) ) );
+
+		$this->assertWPError( $result );
+		$this->assertFalse( get_user_by( 'login', 'Midata-1003' ), 'No account may be created' );
+	}
+
+	/**
+	 * Account creation switched off: refused even with a valid mapping.
+	 */
+	public function test_new_user_is_refused_when_creation_is_disabled() {
+		$this->wrapper = $this->make_wrapper( array( 'create_if_does_not_exist' => 0 ) );
+
+		$result = $this->wrapper->create_new_user( '1005', $this->claim( '1005', array( self::LEADER ) ) );
+
+		$this->assertWPError( $result );
+		$this->assertFalse( get_user_by( 'login', 'Midata-1005' ) );
+	}
+
+	// ── Existing user (diagram F) ────────────────────────────────────────────
+
+	/**
+	 * F → O → P: a valid mapping replaces the user's roles and logs in.
+	 */
+	public function test_F_O_existing_user_gets_mapped_role() {
+		$user = $this->login_existing( $this->linked_user( '2001', 'subscriber' ), $this->claim( '2001', array( self::LEADER ) ) );
+
+		$this->assertNull( $this->wrapper->refused );
+		$this->assertSame( array( 'editor' ), array_values( $user->roles ) );
+	}
+
+	/**
+	 * F → K: a mapping to "None" refuses the login and leaves the roles alone.
+	 */
+	public function test_F_K_existing_user_mapped_to_none_is_refused_roles_unchanged() {
+		$user = $this->login_existing( $this->linked_user( '2002', 'author' ), $this->claim( '2002', array( self::BLOCKED ) ) );
+
+		$this->assertWPError( $this->wrapper->refused );
+		$this->assertSame( array( 'author' ), array_values( $user->roles ) );
+	}
+
+	/**
+	 * F → M → N: no matching mapping strips all roles and refuses the login.
+	 */
+	public function test_F_M_N_existing_user_without_mapping_is_stripped_and_refused() {
+		$user = $this->login_existing( $this->linked_user( '2003', 'editor' ), $this->claim( '2003', array( self::UNMAPPED ) ) );
+
+		$this->assertWPError( $this->wrapper->refused );
+		$this->assertSame( array(), array_values( $user->roles ) );
+	}
+}

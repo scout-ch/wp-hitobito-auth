@@ -503,6 +503,11 @@ class AuthFlowSync_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 
 		$client_wrapper = new AuthFlowSync_Oidc_Client_Wrapper( $client, $settings, $logger );
 
+		// This tests upstream's storage of the subject identity. The claim has
+		// no Hitobito roles, so the plugin's creation test (registered on the
+		// bootstrapped instance) would refuse the account; take it out.
+		remove_all_filters( 'authflowsync-user-creation-test' );
+
 		$subject_identity = 'test_subject_123';
 		$user_claim = array(
 			'email'              => 'newuser@example.com',
