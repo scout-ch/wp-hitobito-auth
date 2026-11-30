@@ -409,4 +409,88 @@ class AuthFlowSync_Role_Mapping_Flow_Test extends WP_UnitTestCase {
 			$settings->hitobito_role_mappings
 		);
 	}
+
+	// ── Redirect after login ─────────────────────────────────────────────────
+
+	/**
+	 * Store a login state as upstream does, run the existing-user login with
+	 * it, and return where the login redirects to.
+	 *
+	 * @param WP_User             $user        The user.
+	 * @param array<string,mixed> $claim       Hitobito claim.
+	 * @param string              $redirect_to Redirect target stored at login start.
+	 * @param string|null         $origin      Origin stored at login start (null: none).
+	 *
+	 * @return string
+	 */
+	private function redirect_after_login( WP_User $user, array $claim, $redirect_to, $origin ) {
+		$state = 'teststate' . wp_rand();
+		$data  = array( 'redirect_to' => $redirect_to );
+		if ( null !== $origin ) {
+			$data['origin'] = $origin;
+		}
+		set_transient( 'authflowsync-state--' . $state, array( $state => $data ), 300 );
+		$_GET['state'] = $state;
+
+		$this->login_existing( $user, $claim );
+		unset( $_GET['state'] );
+
+		$object = get_transient( 'authflowsync-state--' . $state );
+		return $object[ $state ]['redirect_to'];
+	}
+
+	/**
+	 * "No role" cannot use wp-admin: sent back to where the login started.
+	 */
+	public function test_no_role_user_is_sent_back_instead_of_wp_admin() {
+		$origin = home_url( '/members/' );
+		$target = $this->redirect_after_login( $this->linked_user( '5001', 'editor' ), $this->claim( '5001', array( self::GUEST ) ), admin_url(), $origin );
+
+		$this->assertSame( $origin, $target );
+	}
+
+	/**
+	 * Without a stored origin (or an unusable one) the home page is used.
+	 */
+	public function test_no_role_user_without_origin_goes_home() {
+		$this->assertSame( home_url(), $this->redirect_after_login( $this->linked_user( '5002', 'editor' ), $this->claim( '5002', array( self::GUEST ) ), admin_url(), null ) );
+		$this->assertSame( home_url(), $this->redirect_after_login( $this->linked_user( '5003', 'editor' ), $this->claim( '5003', array( self::GUEST ) ), admin_url(), admin_url( 'profile.php' ) ) );
+		$this->assertSame( home_url(), $this->redirect_after_login( $this->linked_user( '5004', 'editor' ), $this->claim( '5004', array( self::GUEST ) ), admin_url(), 'https://evil.example/' ) );
+	}
+
+	/**
+	 * A target that is already a page of the site is kept.
+	 */
+	public function test_no_role_user_keeps_a_site_page_target() {
+		$page = home_url( '/news/' );
+		$this->assertSame( $page, $this->redirect_after_login( $this->linked_user( '5005', 'editor' ), $this->claim( '5005', array( self::GUEST ) ), $page, home_url( '/other/' ) ) );
+	}
+
+	/**
+	 * Users who can use wp-admin keep the wp-admin target.
+	 */
+	public function test_user_with_admin_access_keeps_wp_admin_target() {
+		$this->assertSame( admin_url(), $this->redirect_after_login( $this->linked_user( '5006', 'subscriber' ), $this->claim( '5006', array( self::LEADER ) ), admin_url(), home_url( '/members/' ) ) );
+	}
+
+	/**
+	 * The origin stored at login start: the target if it is a site page,
+	 * else the referring page of the site, else the home page.
+	 */
+	public function test_login_origin_is_remembered() {
+		$page = home_url( '/members/' );
+
+		$this->assertSame( $page, $this->wrapper->filter_remember_login_origin( array( 's' => array( 'redirect_to' => $page ) ) )['s']['origin'] );
+
+		$_SERVER['HTTP_REFERER'] = home_url( '/from-here/' );
+		$this->assertSame( home_url( '/from-here/' ), $this->wrapper->filter_remember_login_origin( array( 's' => array( 'redirect_to' => admin_url() ) ) )['s']['origin'] );
+
+		$_SERVER['HTTP_REFERER'] = admin_url( 'edit.php' );
+		$this->assertSame( home_url(), $this->wrapper->filter_remember_login_origin( array( 's' => array( 'redirect_to' => admin_url() ) ) )['s']['origin'] );
+
+		$_SERVER['HTTP_REFERER'] = 'https://evil.example/';
+		$this->assertSame( home_url(), $this->wrapper->filter_remember_login_origin( array( 's' => array( 'redirect_to' => admin_url() ) ) )['s']['origin'] );
+
+		unset( $_SERVER['HTTP_REFERER'] );
+	}
 }

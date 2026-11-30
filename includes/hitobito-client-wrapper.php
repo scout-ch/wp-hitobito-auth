@@ -138,6 +138,10 @@ class AuthFlowSync_Client_Wrapper extends AuthFlowSync_Oidc_Client_Wrapper {
 			10, 2
 		);
 
+		// Remember where a login started, for users who cannot use wp-admin
+		// (see send_back_users_without_admin_access()).
+		add_filter( 'authflowsync-new-state-value', array( $client_wrapper, 'filter_remember_login_origin' ), 10, 1 );
+
 		// Test Connection: a real OAuth round-trip that stops once a token is
 		// obtained - never creates or logs in a user.
 		if ( is_admin() ) {
@@ -213,6 +217,116 @@ class AuthFlowSync_Client_Wrapper extends AuthFlowSync_Oidc_Client_Wrapper {
 		}
 
 		parent::login_user( $user, $token_response, $id_token_claim, $user_claim, $subject_identity );
+
+		$this->send_back_users_without_admin_access( $user );
+	}
+
+	// ── Redirect after login ──────────────────────────────────────────────────
+
+	/**
+	 * Filter callback: authflowsync-new-state-value.
+	 *
+	 * Stores where the login started ("origin") next to the redirect target:
+	 * the target itself when it is a page of the site, otherwise the page the
+	 * visitor came from (same site only), otherwise the home page.
+	 *
+	 * @param array<string,array<string,mixed>> $state_value State => state data.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	public function filter_remember_login_origin( $state_value ) {
+		if ( ! is_array( $state_value ) ) {
+			return $state_value;
+		}
+
+		foreach ( $state_value as $state => $data ) {
+			if ( ! is_array( $data ) ) {
+				continue;
+			}
+			$redirect_to = isset( $data['redirect_to'] ) && is_string( $data['redirect_to'] ) ? $data['redirect_to'] : '';
+			$origin      = home_url();
+			if ( '' !== $redirect_to && $this->is_site_page( $redirect_to ) ) {
+				$origin = $redirect_to;
+			} else {
+				$referer = wp_get_referer();
+				if ( is_string( $referer ) && $this->is_site_page( $referer ) ) {
+					$origin = $referer;
+				}
+			}
+			$state_value[ $state ]['origin'] = $origin;
+		}
+
+		return $state_value;
+	}
+
+	/**
+	 * Send a user who cannot use wp-admin back to where the login started,
+	 * instead of to wp-admin (where WordPress would only show "Sorry, you are
+	 * not allowed to access this page").
+	 *
+	 * Applies to users without the `read` capability, e.g. "No role" from the
+	 * role mapping, and only when the target is in wp-admin. Everyone else
+	 * keeps the target, so the "Redirect Back to Origin Page" setting works as
+	 * before. Changes the redirect stored with the login state, which upstream
+	 * reads right after login_user().
+	 *
+	 * @param WP_User $user The user who just logged in.
+	 *
+	 * @return void
+	 */
+	protected function send_back_users_without_admin_access( WP_User $user ) {
+		if ( user_can( $user, 'read' ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the state was checked by the login callback; read-only lookup.
+		$state = isset( $_GET['state'] ) && is_string( $_GET['state'] ) ? sanitize_text_field( wp_unslash( $_GET['state'] ) ) : '';
+		if ( '' === $state ) {
+			return;
+		}
+
+		$key    = 'authflowsync-state--' . $state;
+		$object = get_transient( $key );
+		if ( ! is_array( $object ) || empty( $object[ $state ] ) || ! is_array( $object[ $state ] ) ) {
+			return;
+		}
+
+		$target = isset( $object[ $state ]['redirect_to'] ) && is_string( $object[ $state ]['redirect_to'] ) ? $object[ $state ]['redirect_to'] : '';
+		if ( '' === $target || $this->is_site_page( $target ) ) {
+			return;
+		}
+
+		$origin = isset( $object[ $state ]['origin'] ) && is_string( $object[ $state ]['origin'] ) ? $object[ $state ]['origin'] : '';
+		if ( '' === $origin || ! $this->is_site_page( $origin ) ) {
+			$origin = home_url();
+		}
+
+		$object[ $state ]['redirect_to'] = $origin;
+		set_transient( $key, $object, MINUTE_IN_SECONDS );
+	}
+
+	/**
+	 * Whether a URL is a page of this site that is not in wp-admin and not
+	 * the login page, i.e. somewhere a user without admin access can go.
+	 *
+	 * @param string $url URL.
+	 *
+	 * @return bool
+	 */
+	protected function is_site_page( $url ) {
+		if ( wp_validate_redirect( $url, '' ) !== $url ) {
+			return false;
+		}
+
+		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+		foreach ( array( admin_url(), network_admin_url(), wp_login_url() ) as $blocked ) {
+			$blocked_path = (string) wp_parse_url( $blocked, PHP_URL_PATH );
+			if ( '' !== $blocked_path && 0 === strpos( $path, $blocked_path ) ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**

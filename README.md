@@ -47,6 +47,8 @@ Rule targets besides WordPress roles: **No role** gives an account without any r
 person can log in but has no rights); **Decline login** refuses the login and never
 creates an account. If several rules match, Decline login wins, and a real role wins
 over No role. Fresh installs start with one rule, `*` / `*` → No role.
+After logging in, someone without access to the dashboard (no `read` capability, e.g. No
+role) is sent back to the page they came from, or the home page, instead of to wp-admin.
 
 A role has **admin rights** when it holds one of the capabilities in
 `AuthFlowSync_Role_Guard::PRIVILEGED_CAPABILITIES` (`includes/hitobito-role-guard.php`):
