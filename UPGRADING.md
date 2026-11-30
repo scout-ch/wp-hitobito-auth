@@ -299,8 +299,9 @@ and `Stable tag:` in `readme.txt` (`check-version` fails on any mismatch),
 add the changelog entry, then `git tag v<version> && git push origin v<version>`.
 
 Pre-releases: tag `v<X.Y.Z>-alpha.N`, `-beta.N` or `-rc.N` (e.g. `v0.4.0-rc.1`).
-`Version:` and `const VERSION` carry the full version (`0.4.0-rc.1`); `Stable tag:`
-stays at the last stable release (`check-version` refuses a pre-release there).
+`Version:`, `const VERSION` and `Stable tag:` carry the full version (`0.4.0-rc.1`):
+Plugin Check reports `Stable tag` != `Version` as an error. Harmless, since a
+pre-release never reaches WordPress.org; the next stable release sets all three again.
 The result is a GitHub Release marked *Pre-release* (never *Latest*), with the zip
 for testers; the `wporg` job is skipped, because everything in WordPress.org SVN
 reaches every site. PHP's `version_compare()` orders `0.4.0-rc.1` before `0.4.0`.

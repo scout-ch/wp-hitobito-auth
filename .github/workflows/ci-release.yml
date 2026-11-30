@@ -7,9 +7,9 @@
 # Tags: v<major>.<minor>.<patch>, optionally -alpha.N, -beta.N or -rc.N. A
 # suffix makes it a pre-release: a GitHub Release marked "Pre-release" (never
 # "Latest"), NOT deployed to WordPress.org (it has no pre-release channel;
-# anything in SVN reaches every site). The plugin header and const VERSION
-# carry the full version (0.4.0-rc.1, so testers see it in wp-admin);
-# readme.txt's Stable tag stays at the last stable release.
+# anything in SVN reaches every site). The plugin header, const VERSION and
+# readme.txt's Stable tag carry the full version (0.4.0-rc.1, so testers see it
+# in wp-admin; Plugin Check errors on Stable tag != Version).
 #
 # Run by hand (Actions -> release -> Run workflow) it is a dry run, on any
 # branch or tag: build, check and upload the zip as a workflow artifact,
@@ -42,7 +42,7 @@
 #
 # Jobs, in order (a job whose `needs:` failed is skipped, not run):
 #   check-version -> tag format; tag == plugin header Version == const VERSION
-#                    (== readme Stable tag, stable releases only); newer than every
+#                    == readme Stable tag; newer than every
 #                    existing v* tag (tools/release/check-version-order.py)
 #   tests         -> ci-tests.yml (PHPUnit, PHPStan, Plugin Check)
 #   build         -> zip, archive check, Plugin Check on the zip, fork invariants
@@ -94,19 +94,16 @@ jobs:
           fi
           case "$VERSION" in *-*) PRERELEASE=true ;; *) PRERELEASE=false ;; esac
           echo "version=$VERSION prerelease=$PRERELEASE header=$HEADER const=$CONST readme=$README"
-          EXPECT=("$HEADER" "$CONST")
-          # Stable tag is what WordPress.org serves; a pre-release leaves it alone.
-          [ "$PRERELEASE" = true ] || EXPECT+=("$README")
+          # Stable tag too, also for pre-releases: Plugin Check (and upstream.sh
+          # verify) fail on Stable tag != Version, and a pre-release never
+          # reaches WordPress.org, so its Stable tag serves nothing there.
+          EXPECT=("$HEADER" "$CONST" "$README")
           for v in "${EXPECT[@]}"; do
             if [ "$v" != "$VERSION" ]; then
               echo "::error::version mismatch: expected $VERSION, sources say header=$HEADER const=$CONST readme=$README"
               exit 1
             fi
           done
-          if [ "$PRERELEASE" = true ] && [ "$README" = "$VERSION" ]; then
-            echo "::error::readme.txt Stable tag must not be a pre-release ($README); keep the last stable version"
-            exit 1
-          fi
           # Versions only go up: a lower tag after a higher one would never reach
           # sites (WordPress updates by version_compare). Self-test first, so a
           # broken comparison can't wave a release through.
