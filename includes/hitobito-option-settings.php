@@ -45,6 +45,14 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 
 		parent::__construct( $defaults, $granular_defaults );
 
+		// The parent fills in defaults with array_replace_recursive(), which
+		// merges lists row by row: a stored empty rule list would get the
+		// default rule back. A stored list replaces the default as a whole.
+		$stored = get_option( self::OPTION_NAME );
+		if ( is_array( $stored ) && isset( $stored['hitobito_role_mappings'] ) && is_array( $stored['hitobito_role_mappings'] ) ) {
+			$this->values['hitobito_role_mappings'] = $stored['hitobito_role_mappings'];
+		}
+
 		$this->apply_instance_endpoints();
 	}
 

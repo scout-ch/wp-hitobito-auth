@@ -78,6 +78,48 @@ final class AuthFlowSync_Role_Guard {
 	}
 
 	/**
+	 * What a rule to this target hands out, for the settings page warnings:
+	 *
+	 * - none:   "No role", "Decline login", unknown roles (ignored at login).
+	 * - low:    can read, at most write drafts (Subscriber, Contributor).
+	 * - medium: can publish their own content or upload files (Author).
+	 * - high:   can edit or publish other people's content, or post
+	 *           unfiltered HTML (Editor).
+	 * - admin:  privileged, never assigned.
+	 *
+	 * @param string $slug Rule target.
+	 *
+	 * @return string
+	 */
+	public static function impact_of( $slug ) {
+		if ( ! is_string( $slug ) || '' === $slug || self::is_special_target( $slug ) ) {
+			return 'none';
+		}
+		if ( self::is_privileged_role( $slug ) ) {
+			return 'admin';
+		}
+
+		$role = get_role( $slug );
+		if ( ! $role ) {
+			return 'none';
+		}
+
+		$levels = array(
+			'high'   => array( 'unfiltered_html', 'edit_others_posts', 'edit_others_pages', 'publish_pages', 'delete_others_posts', 'moderate_comments', 'manage_categories' ),
+			'medium' => array( 'publish_posts', 'upload_files', 'edit_published_posts' ),
+		);
+		foreach ( $levels as $level => $caps ) {
+			foreach ( $caps as $cap ) {
+				if ( $role->has_cap( $cap ) ) {
+					return $level;
+				}
+			}
+		}
+
+		return 'low';
+	}
+
+	/**
 	 * Whether a role is privileged.
 	 *
 	 * @param string $slug Role slug.

@@ -237,6 +237,7 @@ trait AuthFlowSync_Settings_Page_Users {
                             <option value="<?php print esc_attr( $value ); ?>"
                                 <?php selected( $value, $wp_role_value ); ?>
                                 <?php disabled( $privileged ); ?>
+                                data-impact="<?php print esc_attr( AuthFlowSync_Role_Guard::impact_of( (string) $value ) ); ?>"
                                 <?php echo $privileged ? 'data-privileged="1"' : ''; ?>><?php print esc_html( $label ); ?></option>
                         <?php endforeach; ?>
                         <?php if ( '' !== $group_label ) : ?>
@@ -282,7 +283,7 @@ trait AuthFlowSync_Settings_Page_Users {
         $roles   = function_exists( 'get_editable_roles' ) ? get_editable_roles() : array();
         $choices = array(
             ''                                   => __( 'Select…', 'authflowsync-hitobito' ),
-            AuthFlowSync_Auth_Flow::ROLE_NO_ROLE => __( 'No role (can log in, no rights)', 'authflowsync-hitobito' ),
+            AuthFlowSync_Auth_Flow::ROLE_NO_ROLE => __( 'No role (no rights)', 'authflowsync-hitobito' ),
             AuthFlowSync_Auth_Flow::ROLE_DECLINE => __( 'Decline login (no account)', 'authflowsync-hitobito' ),
         );
 

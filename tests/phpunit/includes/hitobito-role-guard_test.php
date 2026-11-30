@@ -193,4 +193,45 @@ class AuthFlowSync_Role_Guard_Test extends WP_UnitTestCase {
 		$this->assertMatchesRegularExpression( '/<optgroup label="Not assignable \(admin rights\)">.*value="administrator".*<\/optgroup>/s', $select[0] );
 		$this->assertStringContainsString( 'selected', substr( $select[0], strpos( $select[0], 'value="no_role"' ), 80 ), 'the default rule selects No role' );
 	}
+
+	/**
+	 * Impact levels used by the tiered warnings.
+	 */
+	public function test_impact_levels() {
+		$this->assertSame( 'none', AuthFlowSync_Role_Guard::impact_of( AuthFlowSync_Auth_Flow::ROLE_NO_ROLE ) );
+		$this->assertSame( 'none', AuthFlowSync_Role_Guard::impact_of( AuthFlowSync_Auth_Flow::ROLE_DECLINE ) );
+		$this->assertSame( 'none', AuthFlowSync_Role_Guard::impact_of( 'no_such_role' ) );
+		$this->assertSame( 'low', AuthFlowSync_Role_Guard::impact_of( 'subscriber' ) );
+		$this->assertSame( 'low', AuthFlowSync_Role_Guard::impact_of( 'contributor' ) );
+		$this->assertSame( 'medium', AuthFlowSync_Role_Guard::impact_of( 'author' ) );
+		$this->assertSame( 'high', AuthFlowSync_Role_Guard::impact_of( 'editor' ) );
+		$this->assertSame( 'admin', AuthFlowSync_Role_Guard::impact_of( 'administrator' ) );
+	}
+
+	/**
+	 * Every option carries its impact for the warnings script.
+	 */
+	public function test_dropdown_options_carry_impact() {
+		$page = $this->make_page( array( 'endpoint_url' => 'pbs_prod' ) );
+
+		ob_start();
+		$page->do_role_mappings( array( 'key' => 'hitobito_role_mappings', 'description' => '' ) );
+		$html = ob_get_clean();
+
+		$this->assertMatchesRegularExpression( '/value="editor"[^>]*data-impact="high"/s', $html );
+		$this->assertMatchesRegularExpression( '/value="no_role"[^>]*data-impact="none"/s', $html );
+	}
+
+	/**
+	 * A stored list of rules replaces the default as a whole: an empty list
+	 * stays empty, and a stored rule is not merged with the default one.
+	 */
+	public function test_stored_rules_replace_the_default() {
+		update_option( AuthFlowSync_Oidc_Option_Settings::OPTION_NAME, array( 'hitobito_role_mappings' => array() ) );
+		$this->assertSame( array(), ( new AuthFlowSync_Option_Settings() )->hitobito_role_mappings );
+
+		$rule = array( 'group' => '10', 'role' => 'X', 'wp_role' => 'editor' );
+		update_option( AuthFlowSync_Oidc_Option_Settings::OPTION_NAME, array( 'hitobito_role_mappings' => array( $rule ) ) );
+		$this->assertSame( array( $rule ), ( new AuthFlowSync_Option_Settings() )->hitobito_role_mappings );
+	}
 }

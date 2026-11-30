@@ -174,30 +174,23 @@
 .hitobito-warning-banner {
     margin-top: 12px;
     margin-bottom: 16px;
-    background-color: #fffbeb !important;
 }
+/* Background and title colour follow the worst rule's tier (notice-* class). */
+.hitobito-warning-banner.notice-error   { background-color: #fcf0f1; }
+.hitobito-warning-banner.notice-warning { background-color: #fffbeb; }
+.hitobito-warning-banner.notice-info    { background-color: #f0f6fc; }
 .hitobito-warning-banner .hwb-title {
     font-weight: 600;
-    color: #c5221f;
 }
+.hitobito-warning-banner.notice-error .hwb-title   { color: #c5221f; }
+.hitobito-warning-banner.notice-warning .hwb-title { color: #854d0e; }
+.hitobito-warning-banner.notice-info .hwb-title    { color: #1a56b0; }
 .hitobito-warning-banner ul {
     margin: 4px 0 4px 18px;
     padding: 0;
 }
 .hitobito-warning-banner li {
     margin: 3px 0;
-}
-.hitobito-warning-banner li strong {
-    color: #c5221f;
-}
-
-/* ── Bypass accordion — sticky header ───────────────────────────────────── */
-.hitobito-bypass-table thead th {
-    position: sticky;
-    top: 0;
-    background: #fff;
-    z-index: 1;
-    box-shadow: 0 1px 0 #dcdcde;
 }
 
 /* Discovery Document Import Form */
@@ -253,3 +246,24 @@
 .hitobito-role-mappings-table select option:disabled {
 	color: #a7aaad;
 }
+
+/* Tiered role mapping warnings (hitobito-settings-ui.js). */
+.hitobito-field-info {
+	border-color: #2271b1 !important;
+	box-shadow: 0 0 0 1px #2271b1 !important;
+	background-color: #f0f6fc !important;
+}
+.hitobito-warning-banner .hwb-item { margin: 4px 0; }
+.hitobito-warning-banner .hwb-tier {
+	display: inline-block;
+	min-width: 56px;
+	padding: 0 6px;
+	border-radius: 3px;
+	font-size: 11px;
+	font-weight: 600;
+	text-align: center;
+	text-transform: uppercase;
+}
+.hitobito-warning-banner .hwb-danger .hwb-tier  { background: #fce8e6; color: #c5221f; }
+.hitobito-warning-banner .hwb-warning .hwb-tier { background: #fef9c3; color: #854d0e; }
+.hitobito-warning-banner .hwb-info .hwb-tier    { background: #e8f0fe; color: #1a56b0; }
