@@ -155,7 +155,8 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 		AuthFlowSync_Login_Form::register( $this->settings, $this->client_wrapper, $this->client );
 
 		// ← fork: escaped for HTML output (WordPress.org review); the method stays raw for wp_redirect().
-		add_shortcode( 'authflowsync_auth_url', function ( $atts ) { return esc_url( $this->client_wrapper->get_authentication_url( $atts ) ); } );
+		// ← Hitobito: same attribute restriction as the login button.
+		add_shortcode( 'authflowsync_auth_url', function ( $atts ) { return esc_url( $this->client_wrapper->get_authentication_url( AuthFlowSync_Login_Form::restrict_shortcode_atts( $atts ) ) ); } );
 
 		add_action( 'authflowsync-cron-daily', array( $this, 'cron_states_garbage_collection' ) );
 
@@ -164,6 +165,35 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 		if ( is_admin() ) {
 			// ← Hitobito: use our tabbed settings page.
 			AuthFlowSync_Settings_Page::register( $this->settings, $this->logger );
+			// ← Hitobito: upstream's admin_notice_link_unverified_users() and its
+			// dismiss handler are not hooked. The notice is only flagged by
+			// upstream's upgrade step, which upgrade() above does not run.
+		}
+	}
+
+	/**
+	 * Run version-dependent upgrade steps.
+	 *
+	 * ← Hitobito: replaces upstream's upgrade(), whose steps compare the stored
+	 * version against upstream release numbers (e.g. '3.11.4'). This plugin
+	 * stores its own 0.x version there, so those steps would run on every
+	 * update, forever: upstream's 3.11.4 step turns PKCE off and links users
+	 * without a verified email. Neither applies here: PKCE stays on (its default)
+	 * and user linking by email is hidden (accounts are linked by Hitobito ID).
+	 * The `ep_*` migration is for pre-3.x upstream settings, which never existed
+	 * under this plugin's option name.
+	 *
+	 * When upstream adds an upgrade step, decide here whether it applies, and
+	 * compare against this plugin's version.
+	 *
+	 * @return void
+	 */
+	public function upgrade() {
+		$last_version = get_option( 'authflowsync-plugin-version', 0 );
+
+		if ( version_compare( self::VERSION, $last_version, '>' ) ) {
+			self::setup_cron_jobs();
+			update_option( 'authflowsync-plugin-version', self::VERSION );
 		}
 	}
 

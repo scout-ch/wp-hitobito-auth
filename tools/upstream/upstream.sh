@@ -16,7 +16,7 @@ UPSTREAM_URL="${UPSTREAM_URL:-https://github.com/oidc-wp/openid-connect-generic.
 UPSTREAM_REMOTE="upstream"
 
 # Upstream tags live in their own ref namespace so they never show up in
-# `git tag` or get pushed to Codeberg by accident.
+# `git tag` or get pushed to origin by accident.
 TAG_NS="refs/upstream-tags"
 
 VENDOR_BRANCH="upstream-vendor"
@@ -895,6 +895,27 @@ cmd_doctor() {
 
 	# phpcs.xml.dist's WordPress.WP.I18n text_domain must equal the plugin
 	# header, or check_text_domain() flags every correct call as a mismatch.
+	# This fork's own workflows are named ci-*.yml. Anything else under
+	# .github/workflows came from upstream (merge restores or adds it) and
+	# would run in this fork's repository, with its secrets: upstream's
+	# release workflow uses the same SVN_USERNAME/SVN_PASSWORD names.
+	local foreign_workflows
+	foreign_workflows="$(git -C "$REPO_ROOT" ls-files -- '.github/workflows/*' | grep -v '^\.github/workflows/ci-[^/]*\.yml$' || true)"
+	checked=$((checked + 1))
+	if [ -n "$foreign_workflows" ]; then
+		if [ "$violations" -eq 0 ]; then
+			echo
+			echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
+			echo
+		fi
+		printf '  %s
+' "${C_BOLD}workflow not owned by this fork${C_RESET} (would run here, with this repository's secrets)"
+		echo "$foreign_workflows" | sed 's/^/    /'
+		echo "    ${C_YELLOW}add it to tools/upstream/pruned-upstream-tooling.txt and run patch, or rename a fork workflow to ci-*.yml${C_RESET}"
+		echo
+		violations=$((violations + 1))
+	fi
+
 	local header_domain phpcs_domain
 	header_domain="$(fork_text_domain)"
 	phpcs_domain="$(sed -n '/WordPress.WP.I18n/,/<\/rule>/s/.*<element value="\([^"]*\)".*/\1/p' \
@@ -1440,7 +1461,7 @@ ${C_BOLD}Setup / maintenance${C_RESET}
   init <version>      one-time: seed the vendor branch at the release this
                       fork was branched from (does not alter any file)
   prepare <version>   advance the vendor branch without merging
-  push                publish the vendor branch + tags to Codeberg
+  push                publish the vendor branch + tags to origin
   check               CI mode: exit 1 and print key=value when behind
 
 See UPGRADING.md for the full workflow.

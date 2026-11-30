@@ -1,0 +1,30 @@
+/*
+ * AuthFlow Sync for Hitobito: login button (wp-login.php and [authflowsync_login_button]).
+ *
+ * Colours set on the settings page are added as inline CSS after this file;
+ * without them the button keeps the look of the login page or the theme
+ * (block themes style it through .wp-element-button).
+ */
+
+.authflowsync-login-button .authflowsync-login-button__link {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5em;
+	text-decoration: none;
+}
+
+/* The icon is drawn as a mask, filled with the text colour (or the icon colour). */
+.authflowsync-login-button .authflowsync-login-button__icon {
+	display: inline-block;
+	flex: none;
+	width: 1.25em;
+	height: 1.25em;
+	background-color: var(--authflowsync-button-icon, currentColor);
+	-webkit-mask: var(--authflowsync-button-icon-image) center / contain no-repeat;
+	mask: var(--authflowsync-button-icon-image) center / contain no-repeat;
+}
+
+.authflowsync-login-button .authflowsync-login-button__icon[hidden] {
+	display: none;
+}

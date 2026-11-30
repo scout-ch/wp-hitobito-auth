@@ -45,7 +45,7 @@ trait AuthFlowSync_Settings_Page_Connection {
      * @return array<string,string>
      */
     protected function get_endpoint_url_base_map() {
-        return apply_filters( 'authflowsync_endpoint_url_base_map', $this->endpoint_url_base_map );
+        return AuthFlowSync_Option_Settings::get_instance_base_urls();
     }
 
     /**

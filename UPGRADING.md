@@ -71,6 +71,11 @@ git add -A && git commit          # or: git merge --abort
   10 to 14 arguments. Check every upstream constructor the Hitobito classes call.
 - **Hooks in upstream `register()` / `init()`.** The Hitobito subclasses mirror
   those bodies (marked `← upstream`); mirror any new hook.
+- **Upgrade steps in upstream `upgrade()`.** `AuthFlowSync_Plugin::upgrade()`
+  replaces it: upstream compares the stored version with its own release
+  numbers (`3.11.4`), and this plugin stores its 0.x version there, so every
+  upstream step would run on every update. Decide per step whether it applies
+  and port it against this plugin's version.
 - **New defaults in upstream `bootstrap()`** go into
   `AuthFlowSync_Option_Settings::get_tab_defaults()`.
 - **`composer.json` / `composer.lock` changed?** Refresh `vendor/`, see below.
@@ -79,7 +84,7 @@ git add -A && git commit          # or: git merge --abort
 
 | command | what it does |
 | --- | --- |
-| `doctor` | Text check: fails if upstream's version of an invariant, an upstream name, or upstream's text domain is back, if a `fork-renames.tsv` row would make `patch` rewrite its own output, if shipped PHP uses heredoc syntax or literal script/style tags, if an upstream PHP file lacks the `ABSPATH` guard, or if `phpcs.xml.dist`'s text domain differs from the plugin header. Runs in CI and in `merge`. |
+| `doctor` | Text check: fails if upstream's version of an invariant, an upstream name, or upstream's text domain is back, if a workflow other than this fork's `ci-*.yml` is tracked (it would run with this repository's secrets), if a `fork-renames.tsv` row would make `patch` rewrite its own output, if shipped PHP uses heredoc syntax or literal script/style tags, if an upstream PHP file lacks the `ABSPATH` guard, or if `phpcs.xml.dist`'s text domain differs from the plugin header. Runs in CI and in `merge`. |
 | `patch` | Re-applies invariants, then renames, re-prunes tooling, rewrites upstream's text domain to the one from the plugin header, inserts missing `ABSPATH` guards. Idempotent. |
 | `learn` | Re-derives `fork-invariants.tsv` from the current delta (after refactors). |
 | `verify` | Loads the PHP with WordPress stubbed (local `php`, else a throwaway Docker container; no DB, no dev deps). |
@@ -245,38 +250,77 @@ has unmerged releases. They always exit 0, hit the network at most once per
 retry next time) or when there is no news, and never overwrite a foreign hook.
 `.git/hooks` is not versioned, hence once per clone. CI reports the same.
 
-## CI (Forgejo Actions on Codeberg)
+## CI (GitHub Actions)
 
-[`.forgejo/workflows/upstream.yml`](.forgejo/workflows/upstream.yml):
+Workflows live in `.github/workflows/` and are named `ci-*.yml` on purpose:
+`patch` prunes upstream's own workflow files by path
+(`pruned-upstream-tooling.txt` lists `.github/workflows/release.yml`, among
+others), so a fork workflow with one of upstream's names would be deleted by
+the next merge, or would conflict with it. Keep the prefix for new workflows.
 
-| job | when | runner |
+| workflow | job | when |
 | --- | --- | --- |
-| `fork-invariants` (`doctor`) | push to `main` / PR touching upstream files or tooling | `codeberg-tiny` |
-| `upstream-release-check` (`check`) | Mondays 06:00 UTC, or manual | `codeberg-tiny-lazy` |
+| `ci-tests.yml` | `phpunit` (MariaDB service, PHP 8.1), `phpstan`, `plugin-check` (Plugin Check on the `git archive` export) | push to `main`, PRs, Mondays 06:00 UTC, manual; also called by `ci-release.yml` |
+| `ci-upstream.yml` | `fork-invariants` (`doctor` + `verify`) | push to `main`, PRs, manual |
+| | `upstream-release-check` (`check`) | Mondays 06:00 UTC, or manual |
+| `ci-release.yml` | `check-version` → `tests` → `build` (zip, archive check, `doctor`, Plugin Check) → `github-release` → `wporg` | tag `v*` (`-alpha.N`/`-beta.N`/`-rc.N`: pre-release, GitHub only); manual run = dry run (zip as artifact, nothing published) |
 
-A red release check *is* the notification. Tags are covered by `release.yml`,
-which runs `doctor` itself. Codeberg asks for minimal pipelines, so these jobs
-are text-only, path-filtered and on the smallest (lazy: up to 24h delay)
-runners — keep it that way.
+A red `upstream-release-check` *is* the notification: upstream has a release
+we have not merged (`upstream.sh status`).
 
-Setup, once: Settings → Units → tick **Actions**. Settings → Actions →
-Runners lists the shared runners as *Global* (*Idle* = online); that confirms
-the labels exist, not that this repo may use them.
+Setup, once (Settings → Secrets and variables → Actions):
 
-Gotchas (most fail silently):
+- environment `wordpress-org` (Settings → Environments): required reviewers
+  (approve each WordPress.org deploy), deployment refs limited to tags `v*`, and
+  the **environment** secrets `SVN_USERNAME` / `SVN_PASSWORD` (a WordPress.org
+  account with commit access; the SVN password from the wordpress.org profile's
+  Account & Security, not the login password). Not repository secrets: any
+  workflow on any branch can read those.
+- variable `WPORG_DEPLOY` = `true` to deploy tags to WordPress.org. Without it a
+  tag only creates the GitHub Release.
+- variable `WPORG_SLUG` if the WordPress.org slug is not `authflowsync-hitobito`.
+- a tag ruleset for `v*` (only maintainers create release tags). `check-version`
+  also refuses to publish a tag whose commit is not on `main`.
 
-- **`runs-on`**: only `codeberg-tiny` / `-small` / `-medium` (plus `-lazy`
-  variants). `docker` or `ubuntu-latest` match nothing and the job waits
-  forever for a runner.
-- **Trigger filters swallow runs** without any error: a push outside a
-  `branches:` filter or `paths:` filter produces no run at all. Prefer `if:` on
-  a job when you want visibility.
-- **The Actions sidebar lists workflows from the default branch only**; runs
-  from other branches still appear.
-- **Unset secrets expand to empty strings.** Passing `token: ${{ secrets.X }}`
-  to `actions/checkout` with X unset fails with *"Input required and not
-  supplied: token"*. This workflow uses no secrets.
-- **`'runs-on' key not defined in <job>`** in logs is noise; read further down.
-- **RAM quota includes filesystem writes**, plus 2 GB scratch per container.
-- **Public, free-licence repos only** per Codeberg's policy; not enforced for
-  private repos, but don't rely on it.
+Actions are pinned to commit SHAs (comment = version); bump them deliberately.
+
+The Group Explorer (`tools/hitobito-group-explorer`) is a public submodule,
+referenced by HTTPS in `.gitmodules`, so CI and every clone fetch it without
+credentials. `git archive` never includes submodules, so `build` adds its
+`dist/hitobito-group-explorer.html` as `assets/hitobito-group-explorer.html`.
+Existing clones that still have the old SSH URL: `git submodule sync`.
+
+The `wporg` job deploys exactly the checked zip: it syncs it into SVN `trunk/`,
+`.wordpress-org/` into SVN `assets/` (banners, icons, screenshots), copies
+`trunk` to `tags/<version>` and refuses to overwrite an existing tag.
+
+Releasing: bump `Version:` and `const VERSION` in `openid-connect-generic.php`
+and `Stable tag:` in `readme.txt` (`check-version` fails on any mismatch),
+add the changelog entry, then `git tag v<version> && git push origin v<version>`.
+
+Pre-releases: tag `v<X.Y.Z>-alpha.N`, `-beta.N` or `-rc.N` (e.g. `v0.4.0-rc.1`).
+`Version:` and `const VERSION` carry the full version (`0.4.0-rc.1`); `Stable tag:`
+stays at the last stable release (`check-version` refuses a pre-release there).
+The result is a GitHub Release marked *Pre-release* (never *Latest*), with the zip
+for testers; the `wporg` job is skipped, because everything in WordPress.org SVN
+reaches every site. PHP's `version_compare()` orders `0.4.0-rc.1` before `0.4.0`.
+Other tag shapes (`v1.0`, `v1.0.0-test`) fail `check-version`.
+`check-version` also refuses a version that is not newer than every existing
+`v*` tag (`v1.2.3` after `v1.3.2`, or `v1.3.2-rc.1` after `v1.3.2`): sites would
+never update to it. Comparison and its self-test: `tools/release/check-version-order.py`
+(`--self-test` runs the cases).
+
+Local runs: `ci-local -l` lists the jobs, `ci-local -W .github/workflows/ci-tests.yml -j phpunit`
+runs one with act. The MariaDB service is reached on `127.0.0.1` both on GitHub
+and under act (published port, job on the host network); not as `db`, which
+under act can resolve to another database. `plugin-check` does not run under
+act (wp-env refuses to run as root): use the dev container's `plugin-check`.
+
+Gotchas:
+
+- **`schedule` runs only from the default branch**, and GitHub disables
+  scheduled workflows in public repositories after 60 days without activity
+  (Actions tab → enable again).
+- **Unset secrets expand to empty strings.** The jobs that need one check it
+  and fail with a message saying which.
+- **`pull_request` from forks** gets no secrets; only `ci-release.yml` uses any.

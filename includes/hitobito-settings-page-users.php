@@ -362,7 +362,7 @@ trait AuthFlowSync_Settings_Page_Users {
         $cb_name = $option_name . '[bypass_user_ids][]';
 
         // Helper closure to render a table row.
-        $render_row = function( $wp_user, $is_bypassed ) use ( $cb_name, $option_name ) {
+        $render_row = function( $wp_user, $is_bypassed ) use ( $cb_name ) {
             $hid   = get_user_meta( $wp_user->ID, 'authflowsync-subject-identity', true );
             $roles = implode( ', ', array_values( $wp_user->roles ) );
             $search_val = mb_strtolower( $wp_user->display_name . ' ' . $wp_user->user_login );

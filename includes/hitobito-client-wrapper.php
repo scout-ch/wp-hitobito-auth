@@ -88,6 +88,10 @@ class AuthFlowSync_Client_Wrapper extends AuthFlowSync_Oidc_Client_Wrapper {
 			add_action( 'wp_ajax_nopriv_authflowsync-authorize', array( $client_wrapper, 'authentication_request_callback' ) );
 		}
 
+		// Upstream 3.11.4: sets the browser cookie the login state is bound to,
+		// and starts logins whose button was rendered after headers were sent.
+		add_action( 'login_init', array( $client_wrapper, 'handle_login_init' ), 1 );
+
 		if ( $settings->alternate_redirect_uri ) {
 			add_rewrite_rule( '^authflowsync-authorize/?', 'index.php?authflowsync-authorize=1', 'top' );
 			add_rewrite_tag( '%authflowsync-authorize%', '1' );

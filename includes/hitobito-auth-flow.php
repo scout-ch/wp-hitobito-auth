@@ -144,9 +144,9 @@ class AuthFlowSync_Auth_Flow {
 	/**
 	 * Cached, sanitized role mappings.
 	 *
-	 * @var array<int,array>
+	 * @var array<int,array>|null
 	 */
-	protected $role_mappings;
+	protected $role_mappings = null;
 
 	/**
 	 * AuthFlowSync_Auth_Flow constructor.

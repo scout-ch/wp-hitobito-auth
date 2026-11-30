@@ -25,6 +25,18 @@ Gruntfile.js
 .nvmrc
 .vscode/tasks.json
 .github/dependabot.yml
+# Upstream's GitHub community files. Since this fork lives on GitHub too,
+# they would apply to its repository: CODEOWNERS would name upstream's
+# maintainers, the templates point to upstream's support channels.
+.github/CODEOWNERS
+.github/CONTRIBUTING.md
+.github/PULL_REQUEST_TEMPLATE.md
+.github/ISSUE_TEMPLATE/config.yml
+.github/ISSUE_TEMPLATE/1-Security-issue.md
+.github/ISSUE_TEMPLATE/2-Support.md
+.github/ISSUE_TEMPLATE/3-Bug-report.md
+.github/ISSUE_TEMPLATE/4-Enhancement.md
+.github/ISSUE_TEMPLATE/5-Feature-request.md
 .github/workflows/i18n.yml
 .github/workflows/linting.yml
 .github/workflows/pr-unit-testing.yml
