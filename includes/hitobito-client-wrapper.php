@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * AuthFlowSync_Client_Wrapper class.
  *
- * authentication_request_callback() is inherited, not copied: when it calls
+ * The inherited authentication_request_callback() is not copied: when it calls
  * $this->login_user(), PHP dispatches to the override below. New users are
  * handled by filters inside upstream's create_new_user(), existing users by
  * that override.

@@ -63,7 +63,14 @@ class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 	/**
 	 * Save a log entry: level 0 suppresses, 1 keeps only 'hitobito-*', 2 all.
 	 *
-	 * {@inheritdoc}
+	 * @param string|array<string, string>|WP_Error $data            The log message data.
+	 * @param string|null                           $type            The log message type.
+	 * @param float|null                            $processing_time Optional event processing time.
+	 * @param int|null                              $time            The log message timestamp.
+	 * @param int|null                              $user_ID         The current WordPress user ID.
+	 * @param string|null                           $request_uri     The related HTTP request URI.
+	 *
+	 * @return bool
 	 */
 	public function log( $data, $type = null, $processing_time = null, $time = null, $user_ID = null, $request_uri = null ) {
 		if ( self::LEVEL_OFF === $this->log_level ) {
@@ -91,11 +98,18 @@ class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 	/**
 	 * Surface the real reason behind a wrapped 'failed-user-creation' error.
 	 *
-	 * create_new_user() wraps the real WP_Error inside a generic
+	 * Upstream's create_new_user() wraps the real WP_Error inside a generic
 	 * 'failed-user-creation' one, and upstream's make_message() only reads the
 	 * outer code - so every failure logged identically. Unwrapped here first.
 	 *
-	 * {@inheritdoc}
+	 * @param string|array<string, string>|WP_Error $data            The log message data.
+	 * @param string|null                           $type            The log message type.
+	 * @param float|null                            $processing_time Optional event processing time.
+	 * @param int|null                              $time            The log message timestamp.
+	 * @param int|null                              $user_ID         The current WordPress user ID.
+	 * @param string|null                           $request_uri     The related HTTP request URI.
+	 *
+	 * @return array<string, mixed>
 	 */
 	protected function make_message( $data, $type, $processing_time, $time, $user_ID, $request_uri ) {
 		if ( is_wp_error( $data ) && 'failed-user-creation' === $data->get_error_code() ) {
@@ -276,9 +290,9 @@ class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 							<?php endif; ?>
 						</td>
 						<td>
-							<?php if ( $status === 'kept' ) : ?>
+							<?php if ( 'kept' === $status ) : ?>
 								no change
-							<?php elseif ( $status === 'removed' ) : ?>
+							<?php elseif ( 'removed' === $status ) : ?>
 								<span style="color:#c5221f;">→ removed</span>
 							<?php else : ?>
 								<span style="color:#1e7e34;">→ added</span>
@@ -286,7 +300,7 @@ class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 						</td>
 						<td>
 							<?php if ( $has ) : ?>
-								<span class="hlc-role-pill <?php echo $status === 'added' ? 'added' : ''; ?>">
+								<span class="hlc-role-pill <?php echo 'added' === $status ? 'added' : ''; ?>">
 									<?php echo esc_html( $role ); ?>
 								</span>
 							<?php elseif ( $all_removed ) : ?>
@@ -400,7 +414,7 @@ class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 				<tr class="hlc-field-change">
 					<td><?php echo esc_html( $field ); ?></td>
 					<td>
-						<span class="hlc-from"><?php echo $from !== '' ? '"' . $from . '"' : '<em>empty</em>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_html()'d above. ?></span>
+						<span class="hlc-from"><?php echo '' !== $from ? '"' . $from . '"' : '<em>empty</em>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_html()'d above. ?></span>
 						<span class="hlc-arrow">→</span>
 						<span class="hlc-to">"<?php echo $to; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already esc_html()'d above. ?>"</span>
 					</td>

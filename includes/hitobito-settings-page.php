@@ -40,7 +40,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 	 * @var array<string>
 	 */
 	protected $advanced_settings = array(
-		// Connection tab: OAuth/OpenID endpoints (auto-configured from Hitobito URL)
+		// Connection tab: OAuth/OpenID endpoints (auto-configured from Hitobito URL).
 		'login_type',
 		'endpoint_login',
 		'endpoint_userinfo',
@@ -55,25 +55,25 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 		// Advanced users can override it, but it is hidden in simple mode.
 		'scope',
 
-		// Connection tab: advanced authentication settings
+		// Connection tab: advanced authentication settings.
 		'acr_values',
 		// NOTE: identity_key is NOT in this list - it's completely hidden
 		// because Hitobito uses username_format instead.
 		// Subject identity is always 'sub' from the ID token (hard-coded in upstream).
 		'nickname_key',
 
-		// Connection tab: technical settings
+		// Connection tab: technical settings.
 		'no_sslverify',
 		'http_request_timeout',
 
-		// Connection tab: state management
+		// Connection tab: state management.
 		'state_time_limit',
 
-		// Connection tab: token management
+		// Connection tab: token management.
 		'token_refresh_enable',
 		'enable_pkce',
 
-		// Users tab
+		// Users tab.
 		'user_identity_manager',
 		'redirect_user_back',
 		'redirect_on_logout',
@@ -119,7 +119,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 	 * @return AuthFlowSync_Settings_Page
 	 */
 	public static function register( AuthFlowSync_Oidc_Option_Settings $settings, AuthFlowSync_Oidc_Option_Logger $logger ) {
-		// Create instance and register (parent register doesn't return)
+		// Create instance and register (parent register doesn't return).
 		$settings_page = new static( $settings, $logger );
 
 		// Add our options page to the admin menu.
@@ -131,7 +131,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 		// AJAX: per-user Hitobito ID link/unlink from the Users tab.
 		add_action( 'wp_ajax_authflowsync_save_user_identity', array( $settings_page, 'ajax_save_user_identity' ) );
 
-		// Add asset enqueuing hook
+		// Add asset enqueuing hook.
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_settings_assets' ) );
 
 		return $settings_page;
@@ -147,7 +147,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 	 * @return void
 	 */
 	public static function enqueue_settings_assets( $hook ) {
-		// Only enqueue on our settings page
+		// Only enqueue on our settings page.
 		if ( 'settings_page_authflowsync-settings' !== $hook ) {
 			return;
 		}
@@ -248,7 +248,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 
 		$this->settings_fields = $this->get_settings_fields();
 
-		// Add settings sections
+		// Add settings sections.
 		foreach ( $this->settings_tabs as $tab_key => $tab_caption ) {
 			add_settings_section(
 				$tab_key,
@@ -258,14 +258,14 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 			);
 		}
 
-		// Process and add all fields
+		// Process and add all fields.
 		foreach ( $this->settings_fields as $key => $field ) {
-			// Make sure each key exists in the settings array
+			// Make sure each key exists in the settings array.
 			if ( ! isset( $this->settings->{ $key } ) ) {
 				$this->settings->{ $key } = null;
 			}
 
-			// Store the key in the field array for reference
+			// Store the key in the field array for reference.
 			$field['key'] = $key;
 			$field['name'] = $this->settings->get_option_name() . '[' . $key . ']';
 
@@ -322,12 +322,12 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 					break;
 			}
 
-			// Skip hidden fields
+			// Skip hidden fields.
 			if ( ! empty( $field['hidden'] ) ) {
 				continue;
 			}
 
-			// Add the field
+			// Add the field.
 			add_settings_field(
 				$key,
 				$field['title'],
@@ -397,10 +397,10 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 				'custom_placeholder' => __( 'https://example.com/', 'authflowsync-hitobito' ),
 				'disabled'           => defined( 'AUTHFLOWSYNC_ENDPOINT_URL' ),
 				'section'            => 'client_settings',
-				// Visibility controlled by JavaScript based on toggle state
+				// Visibility controlled by JavaScript based on toggle state.
 			),
 
-			// Users tab
+			// Users tab.
 			'hitobito_role_mappings' => array(
 				'title'       => __( 'Role mappings', 'authflowsync-hitobito' ),
 				'description' => __( 'Each row is a rule: if a Hitobito user\'s group and role class both match, they get the selected WordPress role. Enter one or more Group IDs (e.g. <code>1558, 1559</code>) and one or more Role classes (e.g. <code>Group::Pfadi::Einheitsleitung, Group::Pfadi::Mitleitung</code>) separated by commas, or use <code>*</code> to match anything. Every matching row grants its role; the topmost matching row sets the primary role – so put more specific rules above general ones. If users can match several rows, also install the <a href="https://wordpress.org/plugins/multiple-roles/" target="_blank" rel="noopener noreferrer">Multiple Roles</a> plugin: without it, WordPress shows only one role per user and replaces all of them with that one when a profile is saved.<br><strong>Roles with admin rights</strong> (greyed out) cannot be assigned. Users who already hold such a role keep it, the mapping only changes their other roles, and their login is never refused.', 'authflowsync-hitobito' ),
@@ -428,7 +428,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 				'section'     => 'user_settings',
 			),
 
-			// Logging tab
+			// Logging tab.
 			'log_level' => array(
 				'title'       => __( 'Logging Level', 'authflowsync-hitobito' ),
 				'description' => __( '<strong>Off</strong> — nothing is ever written to the database.<br><strong>Basic</strong> — one structured entry per login: who logged in, which roles were assigned or changed, which profile fields were updated.<br><strong>Verbose</strong> — everything: all OAuth endpoint calls, full token and claim strings (for debugging).', 'authflowsync-hitobito' ),
@@ -625,6 +625,8 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 	// ── Sanitization ──────────────────────────────────────────────────────────
 
 	/**
+	 * Sanitize the submitted settings before they are stored.
+	 *
 	 * @param array<string,mixed> $input Submitted settings.
 	 * @return array<string,mixed>
 	 */
@@ -665,14 +667,14 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 		// parent::sanitize_settings() never sees them, so we copy them here
 		// explicitly — otherwise every save resets them to the defaults.
 		$format_keys = array(
-			// Format strings
+			// Format strings.
 			'username_format',
 			'firstname_format',
 			'lastname_format',
 			'nickname_format',
 			'displayname_format',
 			'email_format',
-			// Update-on-login toggles (no toggle for username)
+			// Update-on-login toggles (no toggle for username).
 			'firstname_format_update',
 			'lastname_format_update',
 			'nickname_format_update',

@@ -208,8 +208,8 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 			// (advanced) marks fields hidden in simple mode. A fresh install
 			// shows only Hitobito URL, credentials and scope; the rest comes
 			// from Auto-configure and does not need hand-editing.
-			'simple_settings'        => 1,                                                       // iOS-style toggle for simple/advanced view
-			'endpoint_url'           => defined( 'AUTHFLOWSYNC_ENDPOINT_URL' ) ? AUTHFLOWSYNC_ENDPOINT_URL : 'pbs_prod',  // Hitobito instance (key or URL); preselects the endpoints
+			'simple_settings'        => 1,                                                       // iOS-style toggle for simple/advanced view.
+			'endpoint_url'           => defined( 'AUTHFLOWSYNC_ENDPOINT_URL' ) ? AUTHFLOWSYNC_ENDPOINT_URL : 'pbs_prod',  // Hitobito instance (key or URL); preselects the endpoints.
 			'login_type'             => defined( 'AUTHFLOWSYNC_LOGIN_TYPE' ) ? AUTHFLOWSYNC_LOGIN_TYPE : 'button',
 			'client_id'              => defined( 'AUTHFLOWSYNC_CLIENT_ID' ) ? AUTHFLOWSYNC_CLIENT_ID : '',
 			'client_secret'          => defined( 'AUTHFLOWSYNC_CLIENT_SECRET' ) ? AUTHFLOWSYNC_CLIENT_SECRET : '',
@@ -223,16 +223,16 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 			'endpoint_jwks'          => '',                                                      // (advanced) JWKS URI for JWT validation
 			// Upstream 3.11.3 takes these positionally; without defaults they
 			// arrive null and JWT validation fails silently.
-			'issuer'                 => '',      // Expected `iss` claim; auto-configure fills it in  // (advanced)
-			'jwks_cache_ttl'         => 3600,    // Seconds to cache the JWKS response                // (advanced)
-			'allow_internal_idp'     => 0,       // Permit private-network IdPs (disables SSRF guard) // (advanced)
-			'login_button_text'      => '',      // Upstream 3.11.3; empty means "Login with Hitobito"
-			'login_button_icon'      => '',      // Image URL (same key as upstream's upcoming setting)
-			'login_button_color_text'             => '', // Login button tab; empty = theme / login page
+			'issuer'                 => '',      // Expected `iss` claim; auto-configure fills it in  // (advanced).
+			'jwks_cache_ttl'         => 3600,    // Seconds to cache the JWKS response                // (advanced).
+			'allow_internal_idp'     => 0,       // Permit private-network IdPs (disables SSRF guard) // (advanced).
+			'login_button_text'      => '',      // Upstream 3.11.3; empty means "Login with Hitobito".
+			'login_button_icon'      => '',      // Image URL (same key as upstream's upcoming setting).
+			'login_button_color_text'             => '', // Login button tab; empty = theme / login page.
 			'login_button_color_background'       => '',
 			'login_button_color_border'           => '',
 			'login_button_color_icon'             => '',
-			'login_button_color_text_hover'       => '', // Empty = same as the normal colour
+			'login_button_color_text_hover'       => '', // Empty = same as the normal colour.
 			'login_button_color_background_hover' => '',
 			'login_button_color_border_hover'     => '',
 			'login_button_color_icon_hover'       => '',
@@ -242,10 +242,10 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 			'alternate_redirect_uri' => 0,                                                       // (advanced)
 			'state_time_limit'       => 180,                                                     // (advanced)
 			'token_refresh_enable'   => 1,                                                       // (advanced)
-			'enable_pkce'            => defined( 'AUTHFLOWSYNC_ENABLE_PKCE' ) ? intval( AUTHFLOWSYNC_ENABLE_PKCE ) : 1, // Upstream 3.11.4 // (advanced)
-			'identity_key'           => 'sub',      // Hitobito userinfo returns "sub"           // (advanced)
-			'nickname_key'           => 'nickname', // Upstream fallback; never shown in UI      // (hidden always)
-			'identify_with_username' => false,      // Superseded by username_format             // (hidden always)
+			'enable_pkce'            => defined( 'AUTHFLOWSYNC_ENABLE_PKCE' ) ? intval( AUTHFLOWSYNC_ENABLE_PKCE ) : 1, // Upstream 3.11.4 // (advanced).
+			'identity_key'           => 'sub',      // Hitobito userinfo returns "sub"           // (advanced).
+			'nickname_key'           => 'nickname', // Upstream fallback; never shown in UI      // (hidden always).
+			'identify_with_username' => false,      // Superseded by username_format             // (hidden always).
 
 			// ── Users tab ─────────────────────────────────────────────────────
 			// Fresh installs start with one catch-all rule: anyone not matched by

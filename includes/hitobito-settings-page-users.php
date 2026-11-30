@@ -415,8 +415,8 @@ trait AuthFlowSync_Settings_Page_Users {
 			$role  = isset( $entry['role'] ) ? sanitize_text_field( trim( $entry['role'] ) ) : '';
 
 			$sanitized[] = array(
-				'group'   => $group !== '' ? $group : '*',
-				'role'    => $role !== '' ? $role : '*',
+				'group'   => '' !== $group ? $group : '*',
+				'role'    => '' !== $role ? $role : '*',
 				'wp_role' => $wp_role,
 			);
 		}
