@@ -1,8 +1,8 @@
 <?php
 /**
- * Class Hitobito_Option_Settings_Test
+ * Class AuthFlowSync_Option_Settings_Test
  *
- * @package MiData Auth
+ * @package AuthFlow Sync for Hitobito
  */
 
 /**
@@ -12,12 +12,12 @@
  * development (see git log) - this test exists so a future edit that
  * silently reverts one of them fails loudly instead of quietly shipping.
  */
-class Hitobito_Option_Settings_Test extends WP_UnitTestCase {
+class AuthFlowSync_Option_Settings_Test extends WP_UnitTestCase {
 
 	/**
 	 * The settings under test.
 	 *
-	 * @var Hitobito_Option_Settings
+	 * @var AuthFlowSync_Option_Settings
 	 */
 	private $settings;
 
@@ -28,7 +28,7 @@ class Hitobito_Option_Settings_Test extends WP_UnitTestCase {
 	 */
 	public function setUp(): void {
 		parent::setUp();
-		$this->settings = new Hitobito_Option_Settings();
+		$this->settings = new AuthFlowSync_Option_Settings();
 	}
 
 	/**
@@ -94,7 +94,7 @@ class Hitobito_Option_Settings_Test extends WP_UnitTestCase {
 	 * The default username format must be based on the Hitobito ID, which
 	 * is unique per person - not on something like a nickname, which is
 	 * not guaranteed unique and would otherwise rely entirely on the
-	 * increment-on-collision logic in Hitobito_Auth_Flow::filter_alter_user_data().
+	 * increment-on-collision logic in AuthFlowSync_Auth_Flow::filter_alter_user_data().
 	 *
 	 * @group SettingsDefaults
 	 *
@@ -102,5 +102,78 @@ class Hitobito_Option_Settings_Test extends WP_UnitTestCase {
 	 */
 	public function test_default_username_format_is_id_based() {
 		$this->assertStringContainsString( '{id}', $this->settings->username_format );
+	}
+
+	/**
+	 * Preselection: a selected instance without configured endpoints uses
+	 * Hitobito's standard endpoints of that instance.
+	 *
+	 * @group Preselection
+	 *
+	 * @return void
+	 */
+	public function test_instance_preselection_fills_empty_endpoints() {
+		update_option( AuthFlowSync_Oidc_Option_Settings::OPTION_NAME, array( 'endpoint_url' => 'pbs_test' ) );
+		$settings = new AuthFlowSync_Option_Settings();
+
+		$this->assertSame( 'https://pbs.puzzle.ch/oauth/authorize', $settings->endpoint_login );
+		$this->assertSame( 'https://pbs.puzzle.ch/oauth/token', $settings->endpoint_token );
+		$this->assertSame( 'https://pbs.puzzle.ch/oauth/userinfo', $settings->endpoint_userinfo );
+		$this->assertSame( 'https://pbs.puzzle.ch/oidc/logout', $settings->endpoint_end_session );
+		$this->assertSame( 'https://pbs.puzzle.ch/oauth/discovery/keys', $settings->endpoint_jwks );
+		$this->assertSame( '', (string) $settings->issuer );
+
+		delete_option( AuthFlowSync_Oidc_Option_Settings::OPTION_NAME );
+	}
+
+	/**
+	 * Configured endpoints win; custom URLs get https; derived values are not saved.
+	 *
+	 * @group Preselection
+	 *
+	 * @return void
+	 */
+	public function test_instance_preselection_keeps_configured_endpoints_and_is_not_saved() {
+		update_option(
+			AuthFlowSync_Oidc_Option_Settings::OPTION_NAME,
+			array(
+				'endpoint_url'   => 'hitobito.example.org',
+				'endpoint_login' => 'https://login.example.org/authorize',
+			)
+		);
+		$settings = new AuthFlowSync_Option_Settings();
+
+		$this->assertSame( 'https://login.example.org/authorize', $settings->endpoint_login );
+		$this->assertSame( 'https://hitobito.example.org/oauth/token', $settings->endpoint_token );
+
+		$settings->save();
+		$stored = get_option( AuthFlowSync_Oidc_Option_Settings::OPTION_NAME );
+		$this->assertSame( 'https://login.example.org/authorize', $stored['endpoint_login'] );
+		$this->assertSame( '', $stored['endpoint_token'] );
+		$this->assertSame( 'https://hitobito.example.org/oauth/token', $settings->endpoint_token, 'still derived in memory after save()' );
+
+		delete_option( AuthFlowSync_Oidc_Option_Settings::OPTION_NAME );
+	}
+
+	/**
+	 * Instances can be added by filter; unknown values that are no URL resolve to nothing.
+	 *
+	 * @group Preselection
+	 *
+	 * @return void
+	 */
+	public function test_instance_base_urls() {
+		$add = function ( $map ) {
+			$map['cevi'] = 'https://db.cevi.ch';
+			return $map;
+		};
+		add_filter( 'authflowsync_endpoint_url_base_map', $add );
+
+		$this->assertSame( 'https://db.cevi.ch/', AuthFlowSync_Option_Settings::resolve_instance_base_url( 'cevi' ) );
+		$this->assertSame( 'https://db.scout.ch/', AuthFlowSync_Option_Settings::resolve_instance_base_url( 'pbs_prod' ) );
+		$this->assertSame( '', AuthFlowSync_Option_Settings::resolve_instance_base_url( '' ) );
+		$this->assertSame( '', AuthFlowSync_Option_Settings::resolve_instance_base_url( 'not a url' ) );
+
+		remove_filter( 'authflowsync_endpoint_url_base_map', $add );
 	}
 }

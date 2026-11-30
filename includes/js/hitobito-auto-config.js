@@ -4,7 +4,7 @@
  * JavaScript UI for discovering and auto-configuring OpenID Connect endpoints
  * from a Hitobito base URL using the standard .well-known endpoint.
  *
- * @package   MiData Auth
+ * @package   AuthFlow Sync for Hitobito
  * @category  Settings
  * @author    Pfadi Laupen
  * @copyright 2025 Pfadi Laupen
@@ -17,7 +17,7 @@
 	/**
 	 * Auto-configuration controller
 	 */
-	const HitobitoAutoConfig = {
+	const AuthFlowSyncAutoConfig = {
 		/**
 		 * Base URL map - will be set from the settings page.
 		 * Maps select option values (like 'pbs_test') to full URLs.
@@ -36,8 +36,8 @@
 			}
 
 			// Try to get baseMap from window if it was set by the settings page
-			if ( window.hitobitoEndpointBaseMap ) {
-				this.baseMap = window.hitobitoEndpointBaseMap;
+			if ( window.authflowsyncEndpointBaseMap ) {
+				this.baseMap = window.authflowsyncEndpointBaseMap;
 			}
 
 			// Create and insert the fetch button after the endpoint URL select.
@@ -159,9 +159,9 @@
 			this.clearStatus();
 
 			const data = new FormData();
-			data.append( 'action', 'hitobito_discover_endpoints' );
+			data.append( 'action', 'authflowsync_discover_endpoints' );
 			// Get nonce from localized script data (passed via wp_localize_script).
-			const nonce = ( window.hitobitoConfig && window.hitobitoConfig.nonce ) || '';
+			const nonce = ( window.authflowsyncConfig && window.authflowsyncConfig.nonce ) || '';
 			if ( ! nonce ) {
 				this.showError( 'Security token missing. Please reload the page.' );
 				this.button.disabled = false;
@@ -171,7 +171,7 @@
 			data.append( 'nonce', nonce );
 			data.append( 'base_url', baseUrl );
 
-			const ajaxUrl = ( window.hitobitoConfig && window.hitobitoConfig.ajax_url ) || window.ajaxurl || ajaxurl;
+			const ajaxUrl = ( window.authflowsyncConfig && window.authflowsyncConfig.ajax_url ) || window.ajaxurl || ajaxurl;
 
 			fetch( ajaxUrl, {
 				method: 'POST',
@@ -331,14 +331,14 @@
 	// Initialize when DOM is ready.
 	if ( 'loading' === document.readyState ) {
 		document.addEventListener( 'DOMContentLoaded', function() {
-			HitobitoAutoConfig.init();
+			AuthFlowSyncAutoConfig.init();
 		} );
 	} else {
-		HitobitoAutoConfig.init();
+		AuthFlowSyncAutoConfig.init();
 	}
 
 	// Expose for testing/external access.
-	window.HitobitoAutoConfig = HitobitoAutoConfig;
+	window.AuthFlowSyncAutoConfig = AuthFlowSyncAutoConfig;
 })();
 
 

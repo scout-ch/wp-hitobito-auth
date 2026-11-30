@@ -2,22 +2,24 @@
 /**
  * Plugin OIDC/oAuth client warpper class.
  *
- * @package   Hitobito_Oidc
+ * @package   AuthFlowSync_Oidc
  * @category  Authentication
  * @author    Jonathan Daggerhart <jonathan@daggerhart.com>
  * @copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
  * @license   http://www.gnu.org/licenses/gpl-2.0.txt GPL-2.0+
  */
 
+defined( 'ABSPATH' ) || exit;
+
 /**
- * Hitobito_Oidc_Client_Wrapper class.
+ * AuthFlowSync_Oidc_Client_Wrapper class.
  *
  * Plugin OIDC/oAuth client wrapper class.
  *
- * @package  Hitobito_Oidc
+ * @package  AuthFlowSync_Oidc
  * @category Authentication
  */
-class Hitobito_Oidc_Client_Wrapper {
+class AuthFlowSync_Oidc_Client_Wrapper {
 
 	/**
 	 * The user redirect cookie key.
@@ -26,33 +28,40 @@ class Hitobito_Oidc_Client_Wrapper {
 	 *
 	 * @var string
 	 */
-	const COOKIE_REDIRECT_KEY = 'hitobito-auth-redirect';
+	const COOKIE_REDIRECT_KEY = 'authflowsync-redirect';
+
+	/**
+	 * Login page query argument that starts a login for a stored state.
+	 *
+	 * @var string
+	 */
+	const LOGIN_START_QUERY_VAR = 'authflowsync-start';
 
 	/**
 	 * The token refresh info cookie key.
 	 *
 	 * @var string
 	 */
-	const COOKIE_TOKEN_REFRESH_KEY = 'hitobito-auth-refresh';
+	const COOKIE_TOKEN_REFRESH_KEY = 'authflowsync-refresh';
 
 	/**
 	 * The client object instance.
 	 *
-	 * @var Hitobito_Oidc_Client
+	 * @var AuthFlowSync_Oidc_Client
 	 */
 	private $client;
 
 	/**
 	 * The settings object instance.
 	 *
-	 * @var Hitobito_Oidc_Option_Settings
+	 * @var AuthFlowSync_Oidc_Option_Settings
 	 */
 	protected $settings;
 
 	/**
 	 * The logger object instance.
 	 *
-	 * @var Hitobito_Oidc_Option_Logger
+	 * @var AuthFlowSync_Oidc_Option_Logger
 	 */
 	protected $logger;
 
@@ -68,11 +77,11 @@ class Hitobito_Oidc_Client_Wrapper {
 	/**
 	 * Inject necessary objects and services into the client.
 	 *
-	 * @param Hitobito_Oidc_Client          $client   A plugin client object instance.
-	 * @param Hitobito_Oidc_Option_Settings $settings A plugin settings object instance.
-	 * @param Hitobito_Oidc_Option_Logger   $logger   A plugin logger object instance.
+	 * @param AuthFlowSync_Oidc_Client          $client   A plugin client object instance.
+	 * @param AuthFlowSync_Oidc_Option_Settings $settings A plugin settings object instance.
+	 * @param AuthFlowSync_Oidc_Option_Logger   $logger   A plugin logger object instance.
 	 */
-	public function __construct( Hitobito_Oidc_Client $client, Hitobito_Oidc_Option_Settings $settings, Hitobito_Oidc_Option_Logger $logger ) {
+	public function __construct( AuthFlowSync_Oidc_Client $client, AuthFlowSync_Oidc_Option_Settings $settings, AuthFlowSync_Oidc_Option_Logger $logger ) {
 		$this->client = $client;
 		$this->settings = $settings;
 		$this->logger = $logger;
@@ -81,13 +90,13 @@ class Hitobito_Oidc_Client_Wrapper {
 	/**
 	 * Hook the client into WordPress.
 	 *
-	 * @param \Hitobito_Oidc_Client          $client   The plugin client instance.
-	 * @param \Hitobito_Oidc_Option_Settings $settings The plugin settings instance.
-	 * @param \Hitobito_Oidc_Option_Logger   $logger   The plugin logger instance.
+	 * @param \AuthFlowSync_Oidc_Client          $client   The plugin client instance.
+	 * @param \AuthFlowSync_Oidc_Option_Settings $settings The plugin settings instance.
+	 * @param \AuthFlowSync_Oidc_Option_Logger   $logger   The plugin logger instance.
 	 *
-	 * @return \Hitobito_Oidc_Client_Wrapper
+	 * @return \AuthFlowSync_Oidc_Client_Wrapper
 	 */
-	public static function register( Hitobito_Oidc_Client $client, Hitobito_Oidc_Option_Settings $settings, Hitobito_Oidc_Option_Logger $logger ) {
+	public static function register( AuthFlowSync_Oidc_Client $client, AuthFlowSync_Oidc_Option_Settings $settings, AuthFlowSync_Oidc_Option_Logger $logger ) {
 		$client_wrapper  = new self( $client, $settings, $logger );
 
 		// Integrated logout.
@@ -97,7 +106,7 @@ class Hitobito_Oidc_Client_Wrapper {
 		}
 
 		// Alter the requests according to settings.
-		add_filter( 'hitobito-auth-alter-request', array( $client_wrapper, 'alter_request' ), 10, 2 );
+		add_filter( 'authflowsync-alter-request', array( $client_wrapper, 'alter_request' ), 10, 2 );
 
 		// Ensure tokens are refreshed before they expire.
 		if ( $settings->token_refresh_enable ) {
@@ -109,14 +118,16 @@ class Hitobito_Oidc_Client_Wrapper {
 			 * Use the ajax url to handle processing authorization without any html output
 			 * this callback will occur when then IDP returns with an authenticated value
 			 */
-			add_action( 'wp_ajax_hitobito-auth-authorize', array( $client_wrapper, 'authentication_request_callback' ) );
-			add_action( 'wp_ajax_nopriv_hitobito-auth-authorize', array( $client_wrapper, 'authentication_request_callback' ) );
+			add_action( 'wp_ajax_authflowsync-authorize', array( $client_wrapper, 'authentication_request_callback' ) );
+			add_action( 'wp_ajax_nopriv_authflowsync-authorize', array( $client_wrapper, 'authentication_request_callback' ) );
 		}
+
+		add_action( 'login_init', array( $client_wrapper, 'handle_login_init' ), 1 );
 
 		if ( $settings->alternate_redirect_uri ) {
 			// Provide an alternate route for authentication_request_callback.
-			add_rewrite_rule( '^hitobito-auth-authorize/?', 'index.php?hitobito-auth-authorize=1', 'top' );
-			add_rewrite_tag( '%hitobito-auth-authorize%', '1' );
+			add_rewrite_rule( '^authflowsync-authorize/?', 'index.php?authflowsync-authorize=1', 'top' );
+			add_rewrite_tag( '%authflowsync-authorize%', '1' );
 			add_action( 'parse_request', array( $client_wrapper, 'alternate_redirect_uri_parse_request' ) );
 		}
 
@@ -131,8 +142,8 @@ class Hitobito_Oidc_Client_Wrapper {
 	 * @return void
 	 */
 	public function alternate_redirect_uri_parse_request( $query ) {
-		if ( isset( $query->query_vars['hitobito-auth-authorize'] ) &&
-			 '1' === $query->query_vars['hitobito-auth-authorize'] ) {
+		if ( isset( $query->query_vars['authflowsync-authorize'] ) &&
+			 '1' === $query->query_vars['authflowsync-authorize'] ) {
 			$this->authentication_request_callback();
 			exit;
 		}
@@ -162,7 +173,7 @@ class Hitobito_Oidc_Client_Wrapper {
 		}
 
 		// Honor Core WordPress & other plugin redirects.
-		if ( isset( $_REQUEST['redirect_to'] ) ) {
+		if ( isset( $_REQUEST['redirect_to'] ) && is_string( $_REQUEST['redirect_to'] ) ) {
 			$redirect_url = esc_url_raw( wp_unslash( $_REQUEST['redirect_to'] ) );
 		}
 
@@ -182,14 +193,14 @@ class Hitobito_Oidc_Client_Wrapper {
 
 		// This hook is being deprecated with the move away from cookies.
 		$redirect_url = apply_filters_deprecated(
-			'hitobito-auth-cookie-redirect-url',
+			'authflowsync-cookie-redirect-url',
 			array( $redirect_url ),
 			'3.8.2',
-			'hitobito-auth-client-redirect-to'
+			'authflowsync-client-redirect-to'
 		);
 
 		// This is the new hook to use with the transients version of redirection.
-		return apply_filters( 'hitobito-auth-client-redirect-to', $redirect_url );
+		return apply_filters( 'authflowsync-client-redirect-to', $redirect_url );
 	}
 
 	/**
@@ -211,7 +222,7 @@ class Hitobito_Oidc_Client_Wrapper {
 				'acr_values' => $this->settings->acr_values,
 			),
 			$atts,
-			'hitobito_auth_url'
+			'authflowsync_auth_url'
 		);
 
 		// Validate the redirect to value to prevent a redirection attack.
@@ -224,9 +235,16 @@ class Hitobito_Oidc_Client_Wrapper {
 			$separator = '&';
 		}
 
-		$url_format = '%1$s%2$sresponse_type=code&scope=%3$s&client_id=%4$s&state=%5$s&redirect_uri=%6$s';
+		$state = $this->client->new_state( $atts['redirect_to'] );
+		$nonce = $this->client->new_nonce( $state );
+
+		$url_format = '%1$s%2$sresponse_type=code&scope=%3$s&client_id=%4$s&state=%5$s&redirect_uri=%6$s&nonce=%8$s';
 		if ( ! empty( $atts['acr_values'] ) ) {
 			$url_format .= '&acr_values=%7$s';
+		}
+
+		if ( ! empty( $this->settings->enable_pkce ) ) {
+			$url_format .= '&code_challenge=%9$s&code_challenge_method=S256';
 		}
 
 		$url = sprintf(
@@ -235,15 +253,85 @@ class Hitobito_Oidc_Client_Wrapper {
 			$separator,
 			rawurlencode( $atts['scope'] ),
 			rawurlencode( $atts['client_id'] ),
-			$this->client->new_state( $atts['redirect_to'] ),
+			$state,
 			rawurlencode( $atts['redirect_uri'] ),
-			rawurlencode( $atts['acr_values'] )
+			rawurlencode( $atts['acr_values'] ),
+			$nonce,
+			! empty( $this->settings->enable_pkce ) ? $this->client->new_code_challenge( $state ) : ''
 		);
 
-		$url = apply_filters( 'hitobito-auth-auth-url', $url );
+		$url = apply_filters( 'authflowsync-auth-url', $url );
 		$url = esc_url_raw( $url );
 		$this->logger->log( $url, 'make_authentication_url' );
-		return $url;
+
+		$browser_id = $this->client->ensure_browser_id();
+		if ( ! empty( $browser_id ) ) {
+			$this->client->bind_state( $state, $browser_id );
+			return $url;
+		}
+
+		// Too late to set the browser cookie, so start the login through the login page.
+		$this->client->set_state_url( $state, $url );
+		return add_query_arg( self::LOGIN_START_QUERY_VAR, $state, wp_login_url() );
+	}
+
+	/**
+	 * Set the browser cookie on the login page, and start logins that could not set it earlier.
+	 *
+	 * @return void
+	 */
+	public function handle_login_init() {
+		$browser_id = $this->client->ensure_browser_id();
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The state is the request token.
+		if ( empty( $_GET[ self::LOGIN_START_QUERY_VAR ] ) || ! is_string( $_GET[ self::LOGIN_START_QUERY_VAR ] ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The state is the request token.
+		$state = sanitize_text_field( wp_unslash( $_GET[ self::LOGIN_START_QUERY_VAR ] ) );
+		$url = preg_match( '/^[a-f0-9]{32}$/', $state ) ? $this->client->get_state_url( $state ) : '';
+		$bound_elsewhere = $this->client->is_state_bound( $state ) && ! $this->client->is_state_bound_to_browser( $state );
+
+		if ( empty( $url ) || empty( $browser_id ) || $bound_elsewhere ) {
+			$this->error_redirect( new WP_Error( 'invalid-state', __( 'Invalid state.', 'authflowsync-hitobito' ) ) );
+		}
+
+		if ( ! $this->client->is_state_bound( $state ) ) {
+			$this->client->bind_state( $state, $browser_id );
+		}
+
+		wp_redirect( $this->add_passthrough_query_args( $url ) );
+		exit;
+	}
+
+	/**
+	 * Pass extra query arguments from the login start request on to the IDP.
+	 *
+	 * Arguments the plugin sets itself are never overridden.
+	 *
+	 * @param string $url The authorization URL.
+	 *
+	 * @return string
+	 */
+	private function add_passthrough_query_args( $url ) {
+		$protected = array( self::LOGIN_START_QUERY_VAR, 'redirect_to', 'state', 'nonce', 'redirect_uri', 'client_id', 'response_type', 'scope', 'code_challenge', 'code_challenge_method' );
+		$existing = array();
+		$query = wp_parse_url( $url, PHP_URL_QUERY );
+		if ( is_string( $query ) ) {
+			parse_str( $query, $existing );
+		}
+
+		$extra = array();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Values are only forwarded to the IDP.
+		foreach ( $_GET as $key => $value ) {
+			if ( ! is_string( $key ) || ! is_string( $value ) || in_array( $key, $protected, true ) || array_key_exists( $key, $existing ) ) {
+				continue;
+			}
+			$extra[ rawurlencode( $key ) ] = rawurlencode( wp_unslash( $value ) );
+		}
+
+		return empty( $extra ) ? $url : add_query_arg( $extra, $url );
 	}
 
 	/**
@@ -257,12 +345,12 @@ class Hitobito_Oidc_Client_Wrapper {
 		}
 
 		$user_id = wp_get_current_user()->ID;
-		$last_token_response = get_user_option( 'hitobito-auth-last-token-response', $user_id );
+		$last_token_response = get_user_option( 'authflowsync-last-token-response', $user_id );
 
 		if ( false === $last_token_response ) {
 			$last_token_response = get_user_meta(
 				$user_id,
-				'hitobito-auth-last-token-response',
+				'authflowsync-last-token-response',
 				true
 			);
 		}
@@ -311,7 +399,7 @@ class Hitobito_Oidc_Client_Wrapper {
 		// Capture the time so that access token expiration can be calculated later.
 		$token_response['time'] = time();
 
-		update_user_option( $user_id, 'hitobito-auth-last-token-response', $token_response );
+		update_user_option( $user_id, 'authflowsync-last-token-response', $token_response );
 		$this->save_refresh_token( $manager, $token, $token_response );
 	}
 
@@ -352,7 +440,7 @@ class Hitobito_Oidc_Client_Wrapper {
 	 * @return array<string>|bool
 	 */
 	public function update_allowed_redirect_hosts( $allowed ) {
-		$host = parse_url( $this->settings->endpoint_end_session, PHP_URL_HOST );
+		$host = wp_parse_url( $this->settings->endpoint_end_session, PHP_URL_HOST );
 		if ( ! $host ) {
 			return false;
 		}
@@ -372,7 +460,7 @@ class Hitobito_Oidc_Client_Wrapper {
 	 */
 	public function get_end_session_logout_redirect_url( $redirect_url, $requested_redirect_to, $user ) {
 		$url = $this->settings->endpoint_end_session;
-		$query = parse_url( $url, PHP_URL_QUERY );
+		$query = wp_parse_url( $url, PHP_URL_QUERY );
 		$url .= $query ? '&' : '?';
 
 		// Prevent redirect back to the IDP when logging out in auto mode.
@@ -381,16 +469,16 @@ class Hitobito_Oidc_Client_Wrapper {
 			$redirect_url = home_url();
 		}
 
-		$token_response = get_user_option( 'hitobito-auth-last-token-response', $user->ID );
+		$token_response = get_user_option( 'authflowsync-last-token-response', $user->ID );
 		if ( ! $token_response ) {
 			// Happens if non-openid login was used.
 			return $redirect_url;
-		} else if ( ! parse_url( $redirect_url, PHP_URL_HOST ) ) {
+		} else if ( ! wp_parse_url( $redirect_url, PHP_URL_HOST ) ) {
 			// Convert to absolute url if needed, site_url() to be friendly with non-standard (Bedrock) layout.
 			$redirect_url = site_url( $redirect_url );
 		}
 
-		$claim = get_user_option( 'hitobito-auth-last-id-token-claim', $user->ID );
+		$claim = get_user_option( 'authflowsync-last-id-token-claim', $user->ID );
 
 		if ( isset( $claim['iss'] ) && 'https://accounts.google.com' == $claim['iss'] ) {
 			/*
@@ -462,7 +550,7 @@ class Hitobito_Oidc_Client_Wrapper {
 
 			$error_code = $authentication_request->get_error_code();
 			$is_retryable = in_array( $error_code, $retryable_idp_errors, true );
-			$already_retried = isset( $_GET['hitobito-auth-retry'] );
+			$already_retried = isset( $_GET['authflowsync-retry'] );
 
 			if ( $is_retryable && ! $already_retried ) {
 				// Log the original error before retrying.
@@ -472,7 +560,7 @@ class Hitobito_Oidc_Client_Wrapper {
 				// Build a fresh authentication URL and append a retry flag
 				// to prevent infinite redirect loops (max 1 retry).
 				$auth_url = $this->get_authentication_url();
-				$auth_url = add_query_arg( 'hitobito-auth-retry', '1', $auth_url );
+				$auth_url = add_query_arg( 'authflowsync-retry', '1', $auth_url );
 
 				wp_redirect( $auth_url );
 				exit;
@@ -496,7 +584,7 @@ class Hitobito_Oidc_Client_Wrapper {
 		}
 
 		// Attempting to exchange an authorization code for an authentication token.
-		$token_result = $client->request_authentication_token( $code );
+		$token_result = $client->request_authentication_token( $code, $client->get_code_verifier( $state ) );
 
 		if ( is_wp_error( $token_result ) ) {
 			$this->error_redirect( $token_result );
@@ -506,7 +594,7 @@ class Hitobito_Oidc_Client_Wrapper {
 		$token_response = $client->get_token_response( $token_result );
 
 		// Allow for other plugins to alter data before validation.
-		$token_response = apply_filters( 'hitobito-auth-modify-token-response-before-validation', $token_response );
+		$token_response = apply_filters( 'authflowsync-modify-token-response-before-validation', $token_response );
 
 		if ( is_wp_error( $token_response ) ) {
 			$this->error_redirect( $token_response );
@@ -527,7 +615,7 @@ class Hitobito_Oidc_Client_Wrapper {
 		$id_token_claim = $client->get_id_token_claim( $token_response );
 
 		// Allow for other plugins to alter data before validation.
-		$id_token_claim = apply_filters( 'hitobito-auth-modify-id-token-claim-before-validation', $id_token_claim );
+		$id_token_claim = apply_filters( 'authflowsync-modify-id-token-claim-before-validation', $id_token_claim );
 
 		if ( is_wp_error( $id_token_claim ) ) {
 			$this->error_redirect( $id_token_claim );
@@ -535,6 +623,13 @@ class Hitobito_Oidc_Client_Wrapper {
 
 		// Validate our id_token has required values.
 		$valid = $client->validate_id_token_claim( $id_token_claim );
+
+		if ( is_wp_error( $valid ) ) {
+			$this->error_redirect( $valid );
+		}
+
+		// Validate the id_token belongs to the login this browser started.
+		$valid = $client->validate_id_token_nonce( $id_token_claim, $state );
 
 		if ( is_wp_error( $valid ) ) {
 			$this->error_redirect( $valid );
@@ -575,7 +670,7 @@ class Hitobito_Oidc_Client_Wrapper {
 					$this->error_redirect( $user );
 				}
 			} else {
-				$this->error_redirect( new WP_Error( 'identity-not-map-existing-user', __( 'User identity is not linked to an existing WordPress user.', 'hitobito-auth' ), $user_claim ) );
+				$this->error_redirect( new WP_Error( 'identity-not-map-existing-user', __( 'User identity is not linked to an existing WordPress user.', 'authflowsync-hitobito' ), $user_claim ) );
 			}
 		}
 
@@ -595,14 +690,14 @@ class Hitobito_Oidc_Client_Wrapper {
 
 		// Allow plugins / themes to take action once a user is logged in.
 		$start_time = microtime( true );
-		do_action( 'hitobito-auth-user-logged-in', $user );
+		do_action( 'authflowsync-user-logged-in', $user );
 		$end_time = microtime( true );
-		$this->logger->log( 'hitobito-auth-user-logged-in', 'do_action', $end_time - $start_time );
+		$this->logger->log( 'authflowsync-user-logged-in', 'do_action', $end_time - $start_time );
 
 		// Default redirect to the homepage.
 		$redirect_url = home_url();
 		// Redirect user according to redirect set in state.
-		$state_object = get_transient( 'hitobito-auth-state--' . $state );
+		$state_object = get_transient( 'authflowsync-state--' . $state );
 		// Get the redirect URL stored with the corresponding authentication request state.
 		if ( ! empty( $state_object ) && ! empty( $state_object[ $state ] ) && ! empty( $state_object[ $state ]['redirect_to'] ) ) {
 			$redirect_url = $state_object[ $state ]['redirect_to'];
@@ -618,8 +713,10 @@ class Hitobito_Oidc_Client_Wrapper {
 
 		// Only do redirect-user-back action hook when the plugin is configured for it.
 		if ( $this->settings->redirect_user_back ) {
-			do_action( 'hitobito-auth-redirect-user-back', $redirect_url, $user );
+			do_action( 'authflowsync-redirect-user-back', $redirect_url, $user );
 		}
+
+		$client->delete_state( $state );
 
 		wp_redirect( $redirect_url );
 
@@ -636,7 +733,7 @@ class Hitobito_Oidc_Client_Wrapper {
 	public function validate_user( $user ) {
 		// Ensure the found user is a real WP_User.
 		if ( ! is_a( $user, 'WP_User' ) || ! $user->exists() ) {
-			return new WP_Error( 'invalid-user', __( 'Invalid user.', 'hitobito-auth' ), $user );
+			return new WP_Error( 'invalid-user', __( 'Invalid user.', 'authflowsync-hitobito' ), $user );
 		}
 
 		return true;
@@ -661,7 +758,7 @@ class Hitobito_Oidc_Client_Wrapper {
 		$id_token_claim = $client->get_id_token_claim( $token_response );
 
 		// Allow for other plugins to alter data before validation.
-		$id_token_claim = apply_filters( 'hitobito-auth-modify-id-token-claim-before-validation', $id_token_claim );
+		$id_token_claim = apply_filters( 'authflowsync-modify-id-token-claim-before-validation', $id_token_claim );
 
 		if ( is_wp_error( $id_token_claim ) ) {
 			return $id_token_claim;
@@ -694,9 +791,9 @@ class Hitobito_Oidc_Client_Wrapper {
 		}
 
 		// Store the tokens for future reference.
-		update_user_option( $user->ID, 'hitobito-auth-last-token-response', $token_response );
-		update_user_option( $user->ID, 'hitobito-auth-last-id-token-claim', $id_token_claim );
-		update_user_option( $user->ID, 'hitobito-auth-last-user-claim', $user_claim );
+		update_user_option( $user->ID, 'authflowsync-last-token-response', $token_response );
+		update_user_option( $user->ID, 'authflowsync-last-id-token-claim', $id_token_claim );
+		update_user_option( $user->ID, 'authflowsync-last-user-claim', $user_claim );
 
 		return $user_claim;
 	}
@@ -714,14 +811,14 @@ class Hitobito_Oidc_Client_Wrapper {
 	 */
 	public function login_user( $user, $token_response, $id_token_claim, $user_claim, $subject_identity ): void {
 		// Store the tokens for future reference.
-		update_user_option( $user->ID, 'hitobito-auth-last-token-response', $token_response );
-		update_user_option( $user->ID, 'hitobito-auth-last-id-token-claim', $id_token_claim );
-		update_user_option( $user->ID, 'hitobito-auth-last-user-claim', $user_claim );
+		update_user_option( $user->ID, 'authflowsync-last-token-response', $token_response );
+		update_user_option( $user->ID, 'authflowsync-last-id-token-claim', $id_token_claim );
+		update_user_option( $user->ID, 'authflowsync-last-user-claim', $user_claim );
 		// Allow plugins / themes to take action using current claims on existing user (e.g. update role).
-		do_action( 'hitobito-auth-update-user-using-current-claim', $user, $user_claim );
+		do_action( 'authflowsync-update-user-using-current-claim', $user, $user_claim );
 
 		// Determine the amount of days before the cookie expires.
-		$remember_me = apply_filters( 'hitobito-auth-remember-me', false, $user, $token_response, $id_token_claim, $user_claim, $subject_identity );
+		$remember_me = apply_filters( 'authflowsync-remember-me', false, $user, $token_response, $id_token_claim, $user_claim, $subject_identity );
 		$wp_expiration_days = $remember_me ? 14 : 2;
 
 		// Create the WP session, so we know its token.
@@ -769,17 +866,17 @@ class Hitobito_Oidc_Client_Wrapper {
 	public function get_user_by_identity( $subject_identity ) {
 		global $wpdb;
 
-		// Look for user by their hitobito-auth-subject-identity value.
+		// Look for user by their authflowsync-subject-identity value.
 		$user_query = new WP_User_Query(
 			array(
 				'meta_query' => array(
 					'relation' => 'OR',
 					array(
-						'key'   => 'hitobito-auth-subject-identity',
+						'key'   => 'authflowsync-subject-identity',
 						'value' => $subject_identity,
 					),
 					array(
-						'key'   => $wpdb->get_blog_prefix() . 'hitobito-auth-subject-identity',
+						'key'   => $wpdb->get_blog_prefix() . 'authflowsync-subject-identity',
 						'value' => $subject_identity,
 					),
 				),
@@ -825,7 +922,7 @@ class Hitobito_Oidc_Client_Wrapper {
 		}
 		if ( empty( $desired_username ) ) {
 			// Nothing to build a name from.
-			return new WP_Error( 'no-username', __( 'No appropriate username found.', 'hitobito-auth' ), $user_claim );
+			return new WP_Error( 'no-username', __( 'No appropriate username found.', 'authflowsync-hitobito' ), $user_claim );
 		}
 
 		// Don't use the full email address for a username.
@@ -835,7 +932,7 @@ class Hitobito_Oidc_Client_Wrapper {
 		$sanitized_username = sanitize_user( $desired_username, true );
 		if ( empty( $sanitized_username ) ) {
 			// translators: %1$s is the santitized version of the username from the IDP.
-			return new WP_Error( 'username-sanitization-failed', sprintf( __( 'Username %1$s could not be sanitized.', 'hitobito-auth' ), $desired_username ), $desired_username );
+			return new WP_Error( 'username-sanitization-failed', sprintf( __( 'Username %1$s could not be sanitized.', 'authflowsync-hitobito' ), $desired_username ), $desired_username );
 		}
 
 		return $sanitized_username;
@@ -857,7 +954,7 @@ class Hitobito_Oidc_Client_Wrapper {
 
 		if ( empty( $desired_nickname ) ) {
 			// translators: %1$s is the configured User Claim nickname key.
-			return new WP_Error( 'no-nickname', sprintf( __( 'No nickname found in user claim using key: %1$s.', 'hitobito-auth' ), $this->settings->nickname_key ), $this->settings->nickname_key );
+			return new WP_Error( 'no-nickname', sprintf( __( 'No nickname found in user claim using key: %1$s.', 'authflowsync-hitobito' ), $this->settings->nickname_key ), $this->settings->nickname_key );
 		}
 
 		return $desired_nickname;
@@ -920,7 +1017,7 @@ class Hitobito_Oidc_Client_Wrapper {
 				( ! empty( $this->settings->endpoint_login ) ? $this->client->get_issuer_from_endpoint( $this->settings->endpoint_login ) : '' );
 
 			// Use JWT validator for secure signature verification.
-			$jwt_validator = new Hitobito_Oidc_JWT_Validator(
+			$jwt_validator = new AuthFlowSync_Oidc_JWT_Validator(
 				$this->settings->endpoint_jwks,
 				$this->settings->client_id,
 				$issuer,
@@ -989,7 +1086,7 @@ class Hitobito_Oidc_Client_Wrapper {
 					if ( $error_on_missing_key ) {
 						return new WP_Error(
 							'incomplete-user-claim',
-							__( 'User claim incomplete.', 'hitobito-auth' ),
+							__( 'User claim incomplete.', 'authflowsync-hitobito' ),
 							array(
 								'message'    => 'Unable to find key: ' . $key . ' in user_claim',
 								'hint'       => 'Verify OpenID Scope includes a scope with the attributes you need',
@@ -1048,7 +1145,7 @@ class Hitobito_Oidc_Client_Wrapper {
 	 */
 	public function create_new_user( $subject_identity, $user_claim ) {
 		$start_time = microtime( true );
-		$user_claim = apply_filters( 'hitobito-auth-alter-user-claim', $user_claim );
+		$user_claim = apply_filters( 'authflowsync-alter-user-claim', $user_claim );
 
 		// Default username & email to the subject identity.
 		$username       = $subject_identity;
@@ -1092,7 +1189,7 @@ class Hitobito_Oidc_Client_Wrapper {
 
 			// Make sure we didn't get an error.
 			if ( is_wp_error( $user_claim_result ) ) {
-				return new WP_Error( 'bad-user-claim-result', __( 'Bad user claim result.', 'hitobito-auth' ), $user_claim_result );
+				return new WP_Error( 'bad-user-claim-result', __( 'Bad user claim result.', 'authflowsync-hitobito' ), $user_claim_result );
 			}
 
 			$user_claim = json_decode( $user_claim_result['body'], true );
@@ -1143,8 +1240,13 @@ class Hitobito_Oidc_Client_Wrapper {
 				$uid = email_exists( $email );
 			}
 			if ( ! empty( $uid ) ) {
+				$can_link = $this->validate_existing_user_link( $uid, $subject_identity, $user_claim );
+				if ( is_wp_error( $can_link ) ) {
+					return $can_link;
+				}
+
 				$user = $this->update_existing_user( $uid, $subject_identity );
-				do_action( 'hitobito-auth-update-user-using-current-claim', $user, $user_claim );
+				do_action( 'authflowsync-update-user-using-current-claim', $user, $user_claim );
 				$end_time = microtime( true );
 				$this->logger->log( "Existing user updated: {$user->user_login} ($uid)", __METHOD__, $end_time - $start_time );
 				return $user;
@@ -1155,10 +1257,10 @@ class Hitobito_Oidc_Client_Wrapper {
 		 * Allow other plugins / themes to determine authorization of new accounts
 		 * based on the returned user claim.
 		 */
-		$create_user = apply_filters( 'hitobito-auth-user-creation-test', $this->settings->create_if_does_not_exist, $user_claim );
+		$create_user = apply_filters( 'authflowsync-user-creation-test', $this->settings->create_if_does_not_exist, $user_claim );
 
 		if ( ! $create_user ) {
-			return new WP_Error( 'cannot-authorize', __( 'Can not authorize.', 'hitobito-auth' ), $create_user );
+			return new WP_Error( 'cannot-authorize', __( 'Can not authorize.', 'authflowsync-hitobito' ), $create_user );
 		}
 
 		// Copy the username for incrementing.
@@ -1180,28 +1282,28 @@ class Hitobito_Oidc_Client_Wrapper {
 			'first_name' => isset( $user_claim['given_name'] ) ? $user_claim['given_name'] : '',
 			'last_name' => isset( $user_claim['family_name'] ) ? $user_claim['family_name'] : '',
 		);
-		$user_data = apply_filters( 'hitobito-auth-alter-user-data', $user_data, $user_claim );
+		$user_data = apply_filters( 'authflowsync-alter-user-data', $user_data, $user_claim );
 
 		// Create the new user.
 		$uid = wp_insert_user( $user_data );
 
 		// Make sure we didn't fail in creating the user.
 		if ( is_wp_error( $uid ) ) {
-			return new WP_Error( 'failed-user-creation', __( 'Failed user creation.', 'hitobito-auth' ), $uid );
+			return new WP_Error( 'failed-user-creation', __( 'Failed user creation.', 'authflowsync-hitobito' ), $uid );
 		}
 
 		// Retrieve our new user.
 		$user = get_user_by( 'id', $uid );
 
 		// Save some meta data about this new user for the future.
-		update_user_option( $user->ID, 'hitobito-auth-subject-identity', (string) $subject_identity, true );
+		update_user_option( $user->ID, 'authflowsync-subject-identity', (string) $subject_identity, true );
 
 		// Log the results.
 		$end_time = microtime( true );
 		$this->logger->log( "New user created: {$user->user_login} ($uid)", __METHOD__, $end_time - $start_time );
 
 		// Allow plugins / themes to take action on new user creation.
-		do_action( 'hitobito-auth-user-create', $user, $user_claim );
+		do_action( 'authflowsync-user-create', $user, $user_claim );
 
 		return $user;
 	}
@@ -1216,12 +1318,72 @@ class Hitobito_Oidc_Client_Wrapper {
 	 */
 	public function update_existing_user( $uid, $subject_identity ) {
 		// Add the OpenID Connect meta data.
-		update_user_option( $uid, 'hitobito-auth-subject-identity', strval( $subject_identity ), true );
+		update_user_option( $uid, 'authflowsync-subject-identity', strval( $subject_identity ), true );
 
 		// Allow plugins / themes to take action on user update.
-		do_action( 'hitobito-auth-user-update', $uid );
+		do_action( 'authflowsync-user-update', $uid );
 
 		// Return our updated user.
 		return get_user_by( 'id', $uid );
+	}
+
+	/**
+	 * Check whether an existing WordPress user may be linked to the authenticated IDP identity.
+	 *
+	 * Matching by email requires the IDP to confirm the email is verified, unless the
+	 * site opts in to linking without verification. Matching by user name always
+	 * requires that opt-in. An existing link to a different IDP identity is only
+	 * replaced when the email is verified.
+	 *
+	 * @param int                  $uid              The matched WordPress user ID.
+	 * @param string               $subject_identity The authenticated user's identity with the IDP.
+	 * @param array<string, mixed> $user_claim       The authorized user claim.
+	 *
+	 * @return true|WP_Error
+	 */
+	public function validate_existing_user_link( $uid, $subject_identity, $user_claim ) {
+		$email_verified = $this->get_email_verified_from_claim( $user_claim );
+		$by_username = ! empty( $this->settings->identify_with_username );
+		$error_message = __( 'Your login could not be linked to an existing account. Contact the site administrator.', 'authflowsync-hitobito' );
+
+		if ( ! $by_username && false === $email_verified ) {
+			return new WP_Error( 'link-email-not-verified', $error_message, $user_claim );
+		}
+
+		if ( ( $by_username || null === $email_verified ) && empty( $this->settings->link_unverified_users ) ) {
+			return new WP_Error( 'link-requires-verified-email', $error_message, $user_claim );
+		}
+
+		$existing_identity = get_user_option( 'authflowsync-subject-identity', $uid );
+		$can_replace = ! $by_username && true === $email_verified;
+		if ( ! empty( $existing_identity ) && strval( $existing_identity ) !== strval( $subject_identity ) && ! $can_replace ) {
+			return new WP_Error( 'link-identity-mismatch', $error_message, $user_claim );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Read the email_verified claim.
+	 *
+	 * @param array<string, mixed> $user_claim The authorized user claim.
+	 *
+	 * @return bool|null True or false when the IDP states it, null when absent or unrecognized.
+	 */
+	private function get_email_verified_from_claim( $user_claim ) {
+		if ( ! isset( $user_claim['email_verified'] ) ) {
+			return null;
+		}
+
+		// Some IDPs (e.g. AWS Cognito) send the value as a string.
+		$value = $user_claim['email_verified'];
+		if ( true === $value || 'true' === $value ) {
+			return true;
+		}
+		if ( false === $value || 'false' === $value ) {
+			return false;
+		}
+
+		return null;
 	}
 }

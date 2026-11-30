@@ -1,0 +1,276 @@
+# Release: build the plugin zip, check it, publish it as a GitHub Release and
+# deploy it to the WordPress.org plugin directory (SVN).
+#
+#   git tag v0.4.0 && git push origin v0.4.0          release
+#   git tag v0.4.0-rc.1 && git push origin v0.4.0-rc.1  pre-release
+#
+# Tags: v<major>.<minor>.<patch>, optionally -alpha.N, -beta.N or -rc.N. A
+# suffix makes it a pre-release: a GitHub Release marked "Pre-release" (never
+# "Latest"), NOT deployed to WordPress.org (it has no pre-release channel;
+# anything in SVN reaches every site). The plugin header, const VERSION and
+# readme.txt's Stable tag carry the full version (0.4.0-rc.1, so testers see it
+# in wp-admin; Plugin Check errors on Stable tag != Version).
+#
+# Run by hand (Actions -> release -> Run workflow) it is a dry run, on any
+# branch or tag: build, check and upload the zip as a workflow artifact,
+# publish nothing. Only a pushed tag on a commit of `main` publishes.
+#
+# What ships is defined by the export-ignore rules in .gitattributes, which
+# `git archive` honours. One addition: tools/hitobito-group-explorer is a
+# public submodule (HTTPS, no credentials), which git archive never includes, so its compiled
+# dist/hitobito-group-explorer.html is added as assets/hitobito-group-explorer.html
+# (see includes/hitobito-settings-page-users.php). Build the same zip locally:
+#
+#   git archive --prefix=authflowsync-hitobito/ --format=zip HEAD -o plugin.zip
+#   python3 -c "import zipfile; zipfile.ZipFile('plugin.zip', 'a', zipfile.ZIP_DEFLATED).write('tools/hitobito-group-explorer/dist/hitobito-group-explorer.html', 'authflowsync-hitobito/assets/hitobito-group-explorer.html')"
+#
+# Settings this needs (see UPGRADING.md "CI"):
+#   environment `wordpress-org` (Settings -> Environments):
+#     secrets              SVN_USERNAME / SVN_PASSWORD  WordPress.org account
+#                          with commit access (the SVN password from the
+#                          wordpress.org profile). Environment secrets, NOT
+#                          repository secrets: those can be read by a
+#                          workflow on any branch, these only by jobs that
+#                          passed the environment's rules.
+#     required reviewers   approve each deploy by hand.
+#     deployment refs      tags matching v*.
+#   repository variable    WPORG_DEPLOY = true turns the WordPress.org deploy
+#                          on; off by default (a tag only makes a GitHub
+#                          Release). WPORG_SLUG overrides the slug
+#                          (default authflowsync-hitobito).
+#   tag ruleset            v* tags: only maintainers may create them.
+#
+# Jobs, in order (a job whose `needs:` failed is skipped, not run):
+#   check-version -> tag format; tag == plugin header Version == const VERSION
+#                    == readme Stable tag; newer than every
+#                    existing v* tag (tools/release/check-version-order.py)
+#   tests         -> ci-tests.yml (PHPUnit, PHPStan, Plugin Check)
+#   build         -> zip, archive check, Plugin Check on the zip, fork invariants
+#   github-release (tag pushes only), wporg (stable tag pushes only)
+#
+# See UPGRADING.md ("CI").
+
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PLUGIN_DIR: authflowsync-hitobito
+
+jobs:
+  check-version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      prerelease: ${{ steps.check.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # for the main-branch check below
+          persist-credentials: false
+
+      - name: Check the tag matches the plugin version everywhere it's recorded
+        id: check
+        run: |
+          set -euo pipefail
+          HEADER=$(sed -n 's/^ \* Version:[[:space:]]*//p' openid-connect-generic.php | head -1)
+          CONST=$(sed -n "s/.*const VERSION = '\([^']*\)'.*/\1/p" openid-connect-generic.php | head -1)
+          README=$(sed -n 's/^Stable tag:[[:space:]]*//p' readme.txt | head -1)
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="$HEADER"   # dry run: whatever the sources say
+          fi
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$'; then
+            echo "::error::version '$VERSION' is not X.Y.Z or X.Y.Z-(alpha|beta|rc).N (tag ${GITHUB_REF_NAME})"
+            exit 1
+          fi
+          case "$VERSION" in *-*) PRERELEASE=true ;; *) PRERELEASE=false ;; esac
+          echo "version=$VERSION prerelease=$PRERELEASE header=$HEADER const=$CONST readme=$README"
+          # Stable tag too, also for pre-releases: Plugin Check (and upstream.sh
+          # verify) fail on Stable tag != Version, and a pre-release never
+          # reaches WordPress.org, so its Stable tag serves nothing there.
+          EXPECT=("$HEADER" "$CONST" "$README")
+          for v in "${EXPECT[@]}"; do
+            if [ "$v" != "$VERSION" ]; then
+              echo "::error::version mismatch: expected $VERSION, sources say header=$HEADER const=$CONST readme=$README"
+              exit 1
+            fi
+          done
+          # Versions only go up: a lower tag after a higher one would never reach
+          # sites (WordPress updates by version_compare). Self-test first, so a
+          # broken comparison can't wave a release through.
+          python3 tools/release/check-version-order.py --self-test
+          python3 tools/release/check-version-order.py "$VERSION"
+          # Publishing (tag push) only from reviewed code.
+          if [ "$GITHUB_EVENT_NAME" = push ] && ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::tag ${GITHUB_REF_NAME} is not on main; only commits of main are released"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: check-version
+    uses: ./.github/workflows/ci-tests.yml
+
+  build:
+    needs: [check-version, tests]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.check-version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The Group Explorer submodule is public and referenced by HTTPS
+      # (.gitmodules), so no key or token is needed.
+      - name: Fetch the Group Explorer submodule
+        run: git submodule update --init --depth 1
+
+      # Cheap, no network: never ship a fork whose invariants reverted.
+      - name: Check fork invariants
+        run: bash tools/upstream/upstream.sh doctor
+
+      - name: Build the plugin archive
+        run: |
+          set -euo pipefail
+          ZIP="${PLUGIN_DIR}-${VERSION}.zip"
+          git archive --prefix="${PLUGIN_DIR}/" --format=zip HEAD -o "$ZIP"
+          EXPLORER_SRC="tools/hitobito-group-explorer/dist/hitobito-group-explorer.html"
+          if [ ! -f "$EXPLORER_SRC" ]; then
+            echo "::error::$EXPLORER_SRC not found - was the submodule checked out?"
+            exit 1
+          fi
+          python3 - "$ZIP" "$EXPLORER_SRC" "${PLUGIN_DIR}/assets/hitobito-group-explorer.html" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1], 'a', zipfile.ZIP_DEFLATED) as z:
+              z.write(sys.argv[2], sys.argv[3])
+          PY
+          echo "ZIP=$ZIP" >> "$GITHUB_ENV"
+          echo "Built $ZIP ($(du -h "$ZIP" | cut -f1))"
+
+      # A zip missing the autoloader installs fine and then fails every login.
+      - name: Verify the archive is installable
+        run: |
+          set -euo pipefail
+          LIST=$(unzip -Z1 "$ZIP")
+          fail() { echo "::error::$1"; printf '%s\n' "$LIST"; exit 1; }
+          for f in openid-connect-generic.php readme.txt vendor/autoload.php \
+                   vendor/firebase/php-jwt/src/JWT.php assets/hitobito-group-explorer.html \
+                   composer.json composer.lock; do
+            printf '%s\n' "$LIST" | grep -Fxq "${PLUGIN_DIR}/$f" || fail "missing from archive: $f"
+          done
+          # Development scaffolding must not ship. composer.json is kept on
+          # purpose: Plugin Check flags a vendor/ without it.
+          for f in tools/ tests/ .github/ .forgejo/ .gitmodules .wordpress-org/ assets/banner assets/icon.jpg; do
+            if printf '%s\n' "$LIST" | grep -Fq "${PLUGIN_DIR}/$f"; then
+              fail "development file leaked into the archive: $f"
+            fi
+          done
+          echo "archive contents OK ($(printf '%s\n' "$LIST" | grep -cv '/$') files)"
+
+      - name: Unpack for Plugin Check
+        run: mkdir -p build && unzip -q "$ZIP" -d build
+
+      - uses: wordpress/plugin-check-action@10857da14b6c2246d15402b3e69f777edcf8c12e # v1
+        with:
+          build-dir: build/${{ env.PLUGIN_DIR }}
+          slug: ${{ vars.WPORG_SLUG || 'authflowsync-hitobito' }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-zip
+          path: ${{ env.ZIP }}
+          if-no-files-found: error
+
+  github-release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [check-version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.check-version.outputs.version }}
+      PRERELEASE: ${{ needs.check-version.outputs.prerelease }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plugin-zip
+
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ZIP="${PLUGIN_DIR}-${VERSION}.zip"
+          FLAGS=(--latest)
+          [ "$PRERELEASE" = true ] && FLAGS=(--prerelease --latest=false)
+          gh release create "$GITHUB_REF_NAME" "$ZIP" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" "${FLAGS[@]}" \
+            --notes "Install ${ZIP} through Plugins > Add New > Upload Plugin. The archive bundles its runtime dependencies; no build step is required."
+
+  wporg:
+    # Pre-releases never go to WordPress.org: SVN has no pre-release channel.
+    if: github.event_name == 'push' && github.ref_type == 'tag' && vars.WPORG_DEPLOY == 'true' && needs.check-version.outputs.prerelease == 'false'
+    needs: [check-version, build, github-release]
+    runs-on: ubuntu-latest
+    environment: wordpress-org
+    env:
+      VERSION: ${{ needs.check-version.outputs.version }}
+      SLUG: ${{ vars.WPORG_SLUG || 'authflowsync-hitobito' }}
+    steps:
+      # For .wordpress-org/ (banners, icons, screenshots -> SVN assets/).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plugin-zip
+          path: dist
+
+      - name: Deploy to the WordPress.org plugin SVN
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SVN_USERNAME" ] || [ -z "$SVN_PASSWORD" ]; then
+            echo "::error::secrets SVN_USERNAME / SVN_PASSWORD are not set"
+            exit 1
+          fi
+          command -v svn >/dev/null || { sudo apt-get update -yq && sudo apt-get install -yq subversion; }
+          SVN_URL="https://plugins.svn.wordpress.org/${SLUG}"
+          if svn ls "${SVN_URL}/tags/${VERSION}" >/dev/null 2>&1; then
+            echo "::error::tags/${VERSION} already exists in ${SVN_URL}"
+            exit 1
+          fi
+
+          # Deploy exactly the checked zip, not the git tree.
+          unzip -q "dist/${PLUGIN_DIR}-${VERSION}.zip" -d unpacked
+          svn checkout --depth immediates "$SVN_URL" svn
+          svn update --set-depth infinity svn/trunk svn/assets
+          rsync -a --delete --exclude .svn "unpacked/${PLUGIN_DIR}/" svn/trunk/
+          rsync -a --delete --exclude .svn .wordpress-org/ svn/assets/
+
+          cd svn
+          svn add --force trunk assets >/dev/null
+          svn status | awk '/^!/ { sub(/^!       /, ""); print }' | while IFS= read -r f; do svn rm --force "$f"; done
+          # Correct MIME types for directory art, or WordPress.org serves them as downloads.
+          for ext in png:image/png jpg:image/jpeg svg:image/svg+xml gif:image/gif; do
+            find assets -name "*.${ext%%:*}" -exec svn propset -q svn:mime-type "${ext#*:}" {} +
+          done
+          svn copy -q trunk "tags/${VERSION}"
+          svn status
+          # Password on stdin, not in the process list.
+          printf '%s' "$SVN_PASSWORD" | svn commit -m "Release ${VERSION} (${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME})" \
+            --non-interactive --no-auth-cache --username "$SVN_USERNAME" --password-from-stdin

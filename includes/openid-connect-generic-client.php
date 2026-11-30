@@ -2,27 +2,29 @@
 /**
  * Plugin OIDC/oAuth client class.
  *
- * @package   Hitobito_Oidc
+ * @package   AuthFlowSync_Oidc
  * @category  Authentication
  * @author    Jonathan Daggerhart <jonathan@daggerhart.com>
  * @copyright 2015-2020 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
  * @license   http://www.gnu.org/licenses/gpl-2.0.txt GPL-2.0+
  */
 
+defined( 'ABSPATH' ) || exit;
+
 /**
- * Hitobito_Oidc_Client class.
+ * AuthFlowSync_Oidc_Client class.
  *
  * Plugin OIDC/oAuth client class.
  *
- * @package  Hitobito_Oidc
+ * @package  AuthFlowSync_Oidc
  * @category Authentication
  */
-class Hitobito_Oidc_Client {
+class AuthFlowSync_Oidc_Client {
 
 	/**
 	 * The OIDC/oAuth client ID.
 	 *
-	 * @see Hitobito_Oidc_Option_Settings::client_id
+	 * @see AuthFlowSync_Oidc_Option_Settings::client_id
 	 *
 	 * @var string
 	 */
@@ -31,7 +33,7 @@ class Hitobito_Oidc_Client {
 	/**
 	 * The OIDC/oAuth client secret.
 	 *
-	 * @see Hitobito_Oidc_Option_Settings::client_secret
+	 * @see AuthFlowSync_Oidc_Option_Settings::client_secret
 	 *
 	 * @var string
 	 */
@@ -40,7 +42,7 @@ class Hitobito_Oidc_Client {
 	/**
 	 * The OIDC/oAuth scopes.
 	 *
-	 * @see Hitobito_Oidc_Option_Settings::scope
+	 * @see AuthFlowSync_Oidc_Option_Settings::scope
 	 *
 	 * @var string
 	 */
@@ -49,7 +51,7 @@ class Hitobito_Oidc_Client {
 	/**
 	 * The OIDC/oAuth authorization endpoint URL.
 	 *
-	 * @see Hitobito_Oidc_Option_Settings::endpoint_login
+	 * @see AuthFlowSync_Oidc_Option_Settings::endpoint_login
 	 *
 	 * @var string
 	 */
@@ -58,7 +60,7 @@ class Hitobito_Oidc_Client {
 	/**
 	 * The OIDC/oAuth User Information endpoint URL.
 	 *
-	 * @see Hitobito_Oidc_Option_Settings::endpoint_userinfo
+	 * @see AuthFlowSync_Oidc_Option_Settings::endpoint_userinfo
 	 *
 	 * @var string
 	 */
@@ -67,7 +69,7 @@ class Hitobito_Oidc_Client {
 	/**
 	 * The OIDC/oAuth token validation endpoint URL.
 	 *
-	 * @see Hitobito_Oidc_Option_Settings::endpoint_token
+	 * @see AuthFlowSync_Oidc_Option_Settings::endpoint_token
 	 *
 	 * @var string
 	 */
@@ -76,7 +78,7 @@ class Hitobito_Oidc_Client {
 	/**
 	 * The login flow "ajax" endpoint URI.
 	 *
-	 * @see Hitobito_Oidc_Option_Settings::redirect_uri
+	 * @see AuthFlowSync_Oidc_Option_Settings::redirect_uri
 	 *
 	 * @var string
 	 */
@@ -85,7 +87,7 @@ class Hitobito_Oidc_Client {
 	/**
 	 * The specifically requested authentication contract at the IDP
 	 *
-	 * @see Hitobito_Oidc_Option_Settings::acr_values
+	 * @see AuthFlowSync_Oidc_Option_Settings::acr_values
 	 *
 	 * @var string
 	 */
@@ -94,7 +96,7 @@ class Hitobito_Oidc_Client {
 	/**
 	 * The JWKS endpoint URL for JWT signature verification.
 	 *
-	 * @see Hitobito_Oidc_Option_Settings::endpoint_jwks
+	 * @see AuthFlowSync_Oidc_Option_Settings::endpoint_jwks
 	 *
 	 * @var string
 	 */
@@ -103,7 +105,7 @@ class Hitobito_Oidc_Client {
 	/**
 	 * The issuer URL for JWT validation.
 	 *
-	 * @see Hitobito_Oidc_Option_Settings::issuer
+	 * @see AuthFlowSync_Oidc_Option_Settings::issuer
 	 *
 	 * @var string
 	 */
@@ -112,7 +114,7 @@ class Hitobito_Oidc_Client {
 	/**
 	 * The JWKS cache TTL in seconds.
 	 *
-	 * @see Hitobito_Oidc_Option_Settings::jwks_cache_ttl
+	 * @see AuthFlowSync_Oidc_Option_Settings::jwks_cache_ttl
 	 *
 	 * @var int
 	 */
@@ -121,16 +123,25 @@ class Hitobito_Oidc_Client {
 	/**
 	 * The state time limit. States are only valid for 3 minutes.
 	 *
-	 * @see Hitobito_Oidc_Option_Settings::state_time_limit
+	 * @see AuthFlowSync_Oidc_Option_Settings::state_time_limit
 	 *
 	 * @var int
 	 */
 	private $state_time_limit = 180;
 
 	/**
+	 * Default name of the cookie that identifies the browser that started a login.
+	 *
+	 * Managed hosts such as Pantheon only pass cookies with WordPress-style names to PHP.
+	 *
+	 * @var string
+	 */
+	const BROWSER_COOKIE = 'wp-authflowsync_browser';
+
+	/**
 	 * Allow HTTP requests to internal/private network endpoints.
 	 *
-	 * @see Hitobito_Oidc_Option_Settings::allow_internal_idp
+	 * @see AuthFlowSync_Oidc_Option_Settings::allow_internal_idp
 	 *
 	 * @var bool
 	 */
@@ -139,27 +150,27 @@ class Hitobito_Oidc_Client {
 	/**
 	 * The logger object instance.
 	 *
-	 * @var Hitobito_Oidc_Option_Logger
+	 * @var AuthFlowSync_Oidc_Option_Logger
 	 */
 	private $logger;
 
 	/**
 	 * Client constructor.
 	 *
-	 * @param string                               $client_id          @see Hitobito_Oidc_Option_Settings::client_id for description.
-	 * @param string                               $client_secret      @see Hitobito_Oidc_Option_Settings::client_secret for description.
-	 * @param string                               $scope              @see Hitobito_Oidc_Option_Settings::scope for description.
-	 * @param string                               $endpoint_login     @see Hitobito_Oidc_Option_Settings::endpoint_login for description.
-	 * @param string                               $endpoint_userinfo  @see Hitobito_Oidc_Option_Settings::endpoint_userinfo for description.
-	 * @param string                               $endpoint_token     @see Hitobito_Oidc_Option_Settings::endpoint_token for description.
-	 * @param string                               $redirect_uri       @see Hitobito_Oidc_Option_Settings::redirect_uri for description.
-	 * @param string                               $acr_values         @see Hitobito_Oidc_Option_Settings::acr_values for description.
-	 * @param string                               $endpoint_jwks      @see Hitobito_Oidc_Option_Settings::endpoint_jwks for description.
-	 * @param string                               $issuer             @see Hitobito_Oidc_Option_Settings::issuer for description.
-	 * @param int                                  $jwks_cache_ttl     @see Hitobito_Oidc_Option_Settings::jwks_cache_ttl for description.
-	 * @param int                                  $state_time_limit   @see Hitobito_Oidc_Option_Settings::state_time_limit for description.
-	 * @param bool                                 $allow_internal_idp @see Hitobito_Oidc_Option_Settings::allow_internal_idp for description.
-	 * @param Hitobito_Oidc_Option_Logger $logger             The plugin logging object instance.
+	 * @param string                               $client_id          @see AuthFlowSync_Oidc_Option_Settings::client_id for description.
+	 * @param string                               $client_secret      @see AuthFlowSync_Oidc_Option_Settings::client_secret for description.
+	 * @param string                               $scope              @see AuthFlowSync_Oidc_Option_Settings::scope for description.
+	 * @param string                               $endpoint_login     @see AuthFlowSync_Oidc_Option_Settings::endpoint_login for description.
+	 * @param string                               $endpoint_userinfo  @see AuthFlowSync_Oidc_Option_Settings::endpoint_userinfo for description.
+	 * @param string                               $endpoint_token     @see AuthFlowSync_Oidc_Option_Settings::endpoint_token for description.
+	 * @param string                               $redirect_uri       @see AuthFlowSync_Oidc_Option_Settings::redirect_uri for description.
+	 * @param string                               $acr_values         @see AuthFlowSync_Oidc_Option_Settings::acr_values for description.
+	 * @param string                               $endpoint_jwks      @see AuthFlowSync_Oidc_Option_Settings::endpoint_jwks for description.
+	 * @param string                               $issuer             @see AuthFlowSync_Oidc_Option_Settings::issuer for description.
+	 * @param int                                  $jwks_cache_ttl     @see AuthFlowSync_Oidc_Option_Settings::jwks_cache_ttl for description.
+	 * @param int                                  $state_time_limit   @see AuthFlowSync_Oidc_Option_Settings::state_time_limit for description.
+	 * @param bool                                 $allow_internal_idp @see AuthFlowSync_Oidc_Option_Settings::allow_internal_idp for description.
+	 * @param AuthFlowSync_Oidc_Option_Logger $logger             The plugin logging object instance.
 	 */
 	public function __construct( $client_id, $client_secret, $scope, $endpoint_login, $endpoint_userinfo, $endpoint_token, $redirect_uri, $acr_values, $endpoint_jwks, $issuer, $jwks_cache_ttl, $state_time_limit, $allow_internal_idp, $logger ) {
 		$this->client_id = $client_id;
@@ -266,12 +277,12 @@ class Hitobito_Oidc_Client {
 
 		// Check the client request state.
 		if ( ! isset( $request['state'] ) ) {
-			do_action( 'hitobito-auth-no-state-provided' );
-			return new WP_Error( 'missing-state', __( 'Missing state.', 'hitobito-auth' ), $request );
+			do_action( 'authflowsync-no-state-provided' );
+			return new WP_Error( 'missing-state', __( 'Missing state.', 'authflowsync-hitobito' ), $request );
 		}
 
 		if ( ! $this->check_state( $request['state'] ) ) {
-			return new WP_Error( 'invalid-state', __( 'Invalid state.', 'hitobito-auth' ), $request );
+			return new WP_Error( 'invalid-state', __( 'Invalid state.', 'authflowsync-hitobito' ), $request );
 		}
 
 		return $request;
@@ -286,7 +297,7 @@ class Hitobito_Oidc_Client {
 	 */
 	public function get_authentication_code( $request ) {
 		if ( ! isset( $request['code'] ) ) {
-			return new WP_Error( 'missing-authentication-code', __( 'Missing authentication code.', 'hitobito-auth' ), $request );
+			return new WP_Error( 'missing-authentication-code', __( 'Missing authentication code.', 'authflowsync-hitobito' ), $request );
 		}
 
 		return $request['code'];
@@ -295,14 +306,15 @@ class Hitobito_Oidc_Client {
 	/**
 	 * Using the authorization_code, request an authentication token from the IDP.
 	 *
-	 * @param string|WP_Error $code The authorization code.
+	 * @param string|WP_Error $code          The authorization code.
+	 * @param string          $code_verifier The PKCE code verifier, if PKCE was used.
 	 *
 	 * @return array<mixed>|WP_Error
 	 */
-	public function request_authentication_token( $code ) {
+	public function request_authentication_token( $code, $code_verifier = '' ) {
 
 		// Add Host header - required for when the openid-connect endpoint is behind a reverse-proxy.
-		$parsed_url = parse_url( $this->endpoint_token );
+		$parsed_url = wp_parse_url( $this->endpoint_token );
 		$host = $parsed_url['host'];
 
 		$request = array(
@@ -321,8 +333,12 @@ class Hitobito_Oidc_Client {
 			$request['body'] += array( 'acr_values' => $this->acr_values );
 		}
 
+		if ( ! empty( $code_verifier ) ) {
+			$request['body']['code_verifier'] = $code_verifier;
+		}
+
 		// Allow modifications to the request.
-		$request = apply_filters( 'hitobito-auth-alter-request', $request, 'get-authentication-token' );
+		$request = apply_filters( 'authflowsync-alter-request', $request, 'get-authentication-token' );
 
 		// Call the server and ask for a token.
 		$start_time = microtime( true );
@@ -331,7 +347,7 @@ class Hitobito_Oidc_Client {
 		$this->logger->log( $this->endpoint_token, 'request_authentication_token', $end_time - $start_time );
 
 		if ( is_wp_error( $response ) ) {
-			$response->add( 'request_authentication_token', __( 'Request for authentication token failed.', 'hitobito-auth' ) );
+			$response->add( 'request_authentication_token', __( 'Request for authentication token failed.', 'authflowsync-hitobito' ) );
 		}
 
 		return $response;
@@ -355,7 +371,7 @@ class Hitobito_Oidc_Client {
 		);
 
 		// Allow modifications to the request.
-		$request = apply_filters( 'hitobito-auth-alter-request', $request, 'refresh-token' );
+		$request = apply_filters( 'authflowsync-alter-request', $request, 'refresh-token' );
 
 		// Call the server and ask for new tokens.
 		$start_time = microtime( true );
@@ -364,7 +380,7 @@ class Hitobito_Oidc_Client {
 		$this->logger->log( $this->endpoint_token, 'request_new_tokens', $end_time - $start_time );
 
 		if ( is_wp_error( $response ) ) {
-			$response->add( 'refresh_token', __( 'Refresh token failed.', 'hitobito-auth' ) );
+			$response->add( 'refresh_token', __( 'Refresh token failed.', 'authflowsync-hitobito' ) );
 		}
 
 		return $response;
@@ -379,7 +395,7 @@ class Hitobito_Oidc_Client {
 	 */
 	public function get_token_response( $token_result ) {
 		if ( ! isset( $token_result['body'] ) ) {
-			return new WP_Error( 'missing-token-body', __( 'Missing token body.', 'hitobito-auth' ), $token_result );
+			return new WP_Error( 'missing-token-body', __( 'Missing token body.', 'authflowsync-hitobito' ), $token_result );
 		}
 
 		// Extract the token response from token.
@@ -387,7 +403,7 @@ class Hitobito_Oidc_Client {
 
 		// Check that the token response body was able to be parsed.
 		if ( is_null( $token_response ) ) {
-			return new WP_Error( 'invalid-token', __( 'Invalid token.', 'hitobito-auth' ), $token_result );
+			return new WP_Error( 'invalid-token', __( 'Invalid token.', 'authflowsync-hitobito' ), $token_result );
 		}
 
 		if ( isset( $token_response['error'] ) ) {
@@ -411,7 +427,7 @@ class Hitobito_Oidc_Client {
 	 */
 	public function request_userinfo( $access_token ) {
 		// Allow modifications to the request.
-		$request = apply_filters( 'hitobito-auth-alter-request', array(), 'get-userinfo' );
+		$request = apply_filters( 'authflowsync-alter-request', array(), 'get-userinfo' );
 
 		/*
 		 * Section 5.3.1 of the spec recommends sending the access token using the authorization header
@@ -424,7 +440,7 @@ class Hitobito_Oidc_Client {
 		$request['headers']['Authorization'] = 'Bearer ' . $access_token;
 
 		// Add Host header - required for when the openid-connect endpoint is behind a reverse-proxy.
-		$parsed_url = parse_url( $this->endpoint_userinfo );
+		$parsed_url = wp_parse_url( $this->endpoint_userinfo );
 		$host = $parsed_url['host'];
 
 		if ( ! empty( $parsed_url['port'] ) ) {
@@ -448,7 +464,7 @@ class Hitobito_Oidc_Client {
 		$this->logger->log( $this->endpoint_userinfo, 'request_userinfo', $end_time - $start_time );
 
 		if ( is_wp_error( $response ) ) {
-			$response->add( 'request_userinfo', __( 'Request for userinfo failed.', 'hitobito-auth' ) );
+			$response->add( 'request_userinfo', __( 'Request for userinfo failed.', 'authflowsync-hitobito' ) );
 		}
 
 		return $response;
@@ -471,9 +487,9 @@ class Hitobito_Oidc_Client {
 		);
 
 		// Allow storing more data with the state. Eg. to identify user relationships.
-		$state_value = apply_filters( 'hitobito-auth-new-state-value', $state_value, $this );
+		$state_value = apply_filters( 'authflowsync-new-state-value', $state_value, $this );
 
-		set_transient( 'hitobito-auth-state--' . $state, $state_value, $this->state_time_limit );
+		set_transient( 'authflowsync-state--' . $state, $state_value, $this->state_time_limit );
 
 		return $state;
 	}
@@ -487,20 +503,289 @@ class Hitobito_Oidc_Client {
 	 */
 	public function check_state( $state ) {
 
+		if ( ! is_string( $state ) || ! preg_match( '/^[a-f0-9]{32}$/', $state ) ) {
+			do_action( 'authflowsync-state-not-found', $state );
+			$this->logger->log( 'State is malformed.', 'invalid-state' );
+			return false;
+		}
+
 		$state_found = true;
 
-		if ( ! get_option( '_transient_hitobito-auth-state--' . $state ) ) {
-			do_action( 'hitobito-auth-state-not-found', $state );
+		if ( ! get_option( '_transient_authflowsync-state--' . $state ) ) {
+			do_action( 'authflowsync-state-not-found', $state );
 			$state_found = false;
 		}
 
-		$valid = get_transient( 'hitobito-auth-state--' . $state );
+		$valid = get_transient( 'authflowsync-state--' . $state );
 
 		if ( ! $valid && $state_found ) {
-			do_action( 'hitobito-auth-state-expired', $state );
+			do_action( 'authflowsync-state-expired', $state );
 		}
 
-		return boolval( $valid );
+		if ( ! $valid ) {
+			$this->logger->log( 'State not found or expired.', 'invalid-state' );
+			return false;
+		}
+
+		// The state must come back to the browser that started the login, and only once.
+		$binding = get_transient( 'authflowsync-state--' . $state . '--browser' );
+		$browser_id = $this->get_browser_id();
+		$reason = '';
+		if ( empty( $binding ) ) {
+			$reason = 'State is not linked to a browser.';
+		} elseif ( empty( $browser_id ) ) {
+			$reason = 'Browser cookie missing from the request.';
+		} elseif ( ! hash_equals( $binding, $this->hash_browser_id( $browser_id ) ) ) {
+			$reason = 'Browser cookie does not match the state.';
+		}
+
+		if ( ! empty( $reason ) ) {
+			do_action( 'authflowsync-state-not-found', $state );
+			$this->logger->log( $reason, 'invalid-state' );
+			return false;
+		}
+
+		delete_transient( 'authflowsync-state--' . $state . '--browser' );
+
+		return true;
+	}
+
+	/**
+	 * Link a state to the browser that started the login.
+	 *
+	 * @param string $state      The state hash.
+	 * @param string $browser_id The browser identifier from the browser cookie.
+	 *
+	 * @return void
+	 */
+	public function bind_state( $state, $browser_id ) {
+		set_transient( 'authflowsync-state--' . $state . '--browser', $this->hash_browser_id( $browser_id ), $this->state_time_limit );
+	}
+
+	/**
+	 * Generate a nonce for a state and store it for checking against the id_token.
+	 *
+	 * @param string $state The state hash.
+	 *
+	 * @return string
+	 */
+	public function new_nonce( $state ) {
+		$nonce = bin2hex( random_bytes( 16 ) );
+		set_transient( 'authflowsync-state--' . $state . '--nonce', $nonce, $this->state_time_limit );
+
+		return $nonce;
+	}
+
+	/**
+	 * Check the id_token nonce against the one sent for this state.
+	 *
+	 * A missing nonce claim is logged and allowed, for IDPs that do not return it.
+	 *
+	 * @param array<string, mixed> $id_token_claim The id_token claim.
+	 * @param string               $state          The state hash.
+	 *
+	 * @return true|WP_Error
+	 */
+	public function validate_id_token_nonce( $id_token_claim, $state ) {
+		if ( ! isset( $id_token_claim['nonce'] ) ) {
+			$this->logger->log( 'The IDP did not return a nonce in the id_token.', 'missing-nonce' );
+			return true;
+		}
+
+		$expected = get_transient( 'authflowsync-state--' . $state . '--nonce' );
+		if ( empty( $expected ) || ! is_string( $id_token_claim['nonce'] ) || ! hash_equals( $expected, $id_token_claim['nonce'] ) ) {
+			return new WP_Error( 'invalid-nonce', __( 'Invalid nonce.', 'authflowsync-hitobito' ), $id_token_claim );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Generate a PKCE code verifier for a state and store it for the token request.
+	 *
+	 * @param string $state The state hash.
+	 *
+	 * @return string The S256 code challenge to send with the authorization request.
+	 */
+	public function new_code_challenge( $state ) {
+		$code_verifier = bin2hex( random_bytes( 32 ) );
+		set_transient( 'authflowsync-state--' . $state . '--pkce', $code_verifier, $this->state_time_limit );
+
+		return rtrim( strtr( base64_encode( hash( 'sha256', $code_verifier, true ) ), '+/', '-_' ), '=' );
+	}
+
+	/**
+	 * Get the PKCE code verifier stored for a state.
+	 *
+	 * @param string $state The state hash.
+	 *
+	 * @return string Empty when PKCE was not used.
+	 */
+	public function get_code_verifier( $state ) {
+		$code_verifier = get_transient( 'authflowsync-state--' . $state . '--pkce' );
+
+		return is_string( $code_verifier ) ? $code_verifier : '';
+	}
+
+	/**
+	 * Store the authorization URL for a state that still needs linking to a browser.
+	 *
+	 * @param string $state The state hash.
+	 * @param string $url   The authorization URL.
+	 *
+	 * @return void
+	 */
+	public function set_state_url( $state, $url ) {
+		set_transient( 'authflowsync-state--' . $state . '--url', $url, $this->state_time_limit );
+	}
+
+	/**
+	 * Get the authorization URL stored for a state.
+	 *
+	 * @param string $state The state hash.
+	 *
+	 * @return string Empty when none is stored.
+	 */
+	public function get_state_url( $state ) {
+		$url = get_transient( 'authflowsync-state--' . $state . '--url' );
+
+		return is_string( $url ) ? $url : '';
+	}
+
+	/**
+	 * Whether a state has already been linked to a browser.
+	 *
+	 * @param string $state The state hash.
+	 *
+	 * @return bool
+	 */
+	public function is_state_bound( $state ) {
+		return ! empty( get_transient( 'authflowsync-state--' . $state . '--browser' ) );
+	}
+
+	/**
+	 * Whether a state is linked to the current browser.
+	 *
+	 * @param string $state The state hash.
+	 *
+	 * @return bool
+	 */
+	public function is_state_bound_to_browser( $state ) {
+		$binding = get_transient( 'authflowsync-state--' . $state . '--browser' );
+		$browser_id = $this->get_browser_id();
+
+		return ! empty( $binding ) && ! empty( $browser_id ) && hash_equals( $binding, $this->hash_browser_id( $browser_id ) );
+	}
+
+	/**
+	 * Remove a state and everything stored with it.
+	 *
+	 * @param string $state The state hash.
+	 *
+	 * @return void
+	 */
+	public function delete_state( $state ) {
+		delete_transient( 'authflowsync-state--' . $state );
+		delete_transient( 'authflowsync-state--' . $state . '--browser' );
+		delete_transient( 'authflowsync-state--' . $state . '--url' );
+		delete_transient( 'authflowsync-state--' . $state . '--nonce' );
+		delete_transient( 'authflowsync-state--' . $state . '--pkce' );
+	}
+
+	/**
+	 * Get the name of the browser cookie.
+	 *
+	 * @return string
+	 */
+	public function get_browser_cookie_name() {
+		/**
+		 * Filters the name of the cookie that identifies the browser that started a login.
+		 *
+		 * @param string $name The cookie name.
+		 */
+		$name = apply_filters( 'authflowsync-browser-cookie-name', self::BROWSER_COOKIE );
+
+		return is_string( $name ) && preg_match( '/^[A-Za-z0-9_-]+$/', $name ) ? $name : self::BROWSER_COOKIE;
+	}
+
+	/**
+	 * Get the browser identifier from the browser cookie.
+	 *
+	 * @return string Empty when the cookie is missing or malformed.
+	 */
+	public function get_browser_id() {
+		$name = $this->get_browser_cookie_name();
+		if ( empty( $_COOKIE[ $name ] ) || ! is_string( $_COOKIE[ $name ] ) ) {
+			return '';
+		}
+
+		$browser_id = sanitize_text_field( wp_unslash( $_COOKIE[ $name ] ) );
+
+		return preg_match( '/^[a-f0-9]{32}$/', $browser_id ) ? $browser_id : '';
+	}
+
+	/**
+	 * Get the browser identifier, setting the browser cookie if it is missing and headers allow it.
+	 *
+	 * @return string Empty when there is no cookie and it can no longer be set.
+	 */
+	public function ensure_browser_id() {
+		$browser_id = $this->get_browser_id();
+		if ( ! empty( $browser_id ) ) {
+			return $browser_id;
+		}
+
+		if ( $this->headers_sent() ) {
+			return '';
+		}
+
+		$browser_id = bin2hex( random_bytes( 16 ) );
+		$this->send_browser_cookie( $browser_id );
+		$_COOKIE[ $this->get_browser_cookie_name() ] = $browser_id;
+
+		return $browser_id;
+	}
+
+	/**
+	 * Whether response headers have already been sent.
+	 *
+	 * @return bool
+	 */
+	protected function headers_sent() {
+		return headers_sent();
+	}
+
+	/**
+	 * Send the browser cookie.
+	 *
+	 * @param string $browser_id The browser identifier.
+	 *
+	 * @return void
+	 */
+	protected function send_browser_cookie( $browser_id ) {
+		setcookie(
+			$this->get_browser_cookie_name(),
+			$browser_id,
+			array(
+				'expires'  => 0,
+				'path'     => '/',
+				'domain'   => COOKIE_DOMAIN ? COOKIE_DOMAIN : '',
+				'secure'   => is_ssl(),
+				'httponly' => true,
+				'samesite' => 'Lax',
+			)
+		);
+	}
+
+	/**
+	 * Hash a browser identifier for storage.
+	 *
+	 * @param string $browser_id The browser identifier.
+	 *
+	 * @return string
+	 */
+	private function hash_browser_id( $browser_id ) {
+		return wp_hash( $browser_id );
 	}
 
 	/**
@@ -512,7 +797,7 @@ class Hitobito_Oidc_Client {
 	 */
 	public function get_authentication_state( $request ) {
 		if ( ! isset( $request['state'] ) ) {
-			return new WP_Error( 'missing-authentication-state', __( 'Missing authentication state.', 'hitobito-auth' ), $request );
+			return new WP_Error( 'missing-authentication-state', __( 'Missing authentication state.', 'authflowsync-hitobito' ), $request );
 		}
 
 		return $request['state'];
@@ -549,7 +834,7 @@ class Hitobito_Oidc_Client {
 	public function get_id_token_claim( $token_response ) {
 		// Validate there is an id_token.
 		if ( ! isset( $token_response['id_token'] ) ) {
-			return new WP_Error( 'no-identity-token', __( 'No identity token.', 'hitobito-auth' ), $token_response );
+			return new WP_Error( 'no-identity-token', __( 'No identity token.', 'authflowsync-hitobito' ), $token_response );
 		}
 
 		// Check if JWKS endpoint is configured for JWT signature verification.
@@ -560,7 +845,7 @@ class Hitobito_Oidc_Client {
 				: $this->get_issuer_from_endpoint( $this->endpoint_login );
 
 			// Use JWT validator for secure signature verification.
-			$jwt_validator = new Hitobito_Oidc_JWT_Validator(
+			$jwt_validator = new AuthFlowSync_Oidc_JWT_Validator(
 				$this->endpoint_jwks,
 				$this->client_id,
 				$issuer,
@@ -589,7 +874,7 @@ class Hitobito_Oidc_Client {
 		$tmp = explode( '.', $token_response['id_token'] );
 
 		if ( ! isset( $tmp[1] ) ) {
-			return new WP_Error( 'missing-identity-token', __( 'Missing identity token.', 'hitobito-auth' ), $token_response );
+			return new WP_Error( 'missing-identity-token', __( 'Missing identity token.', 'authflowsync-hitobito' ), $token_response );
 		}
 
 		// Extract the id_token's claims from the token (no signature verification).
@@ -648,30 +933,30 @@ class Hitobito_Oidc_Client {
 	 */
 	public function validate_id_token_claim( $id_token_claim ) {
 		if ( ! is_array( $id_token_claim ) ) {
-			return new WP_Error( 'bad-id-token-claim', __( 'Bad ID token claim.', 'hitobito-auth' ), $id_token_claim );
+			return new WP_Error( 'bad-id-token-claim', __( 'Bad ID token claim.', 'authflowsync-hitobito' ), $id_token_claim );
 		}
 
 		// Validate the identification data and its value.
 		if ( ! isset( $id_token_claim['sub'] ) || empty( $id_token_claim['sub'] ) ) {
-			return new WP_Error( 'no-subject-identity', __( 'No subject identity.', 'hitobito-auth' ), $id_token_claim );
+			return new WP_Error( 'no-subject-identity', __( 'No subject identity.', 'authflowsync-hitobito' ), $id_token_claim );
 		}
 
 		// Validate expiration claim.
 		if ( ! isset( $id_token_claim['exp'] ) ) {
-			return new WP_Error( 'missing-exp', __( 'Token missing expiration claim.', 'hitobito-auth' ), $id_token_claim );
+			return new WP_Error( 'missing-exp', __( 'Token missing expiration claim.', 'authflowsync-hitobito' ), $id_token_claim );
 		}
 		if ( time() >= $id_token_claim['exp'] ) {
-			return new WP_Error( 'token-expired', __( 'Token has expired.', 'hitobito-auth' ), $id_token_claim );
+			return new WP_Error( 'token-expired', __( 'Token has expired.', 'authflowsync-hitobito' ), $id_token_claim );
 		}
 
 		// Validate issued at claim.
 		if ( ! isset( $id_token_claim['iat'] ) ) {
-			return new WP_Error( 'missing-iat', __( 'Token missing issued at claim.', 'hitobito-auth' ), $id_token_claim );
+			return new WP_Error( 'missing-iat', __( 'Token missing issued at claim.', 'authflowsync-hitobito' ), $id_token_claim );
 		}
 
 		// Validate audience claim matches client_id (can be string or array).
 		if ( ! isset( $id_token_claim['aud'] ) ) {
-			return new WP_Error( 'missing-aud', __( 'Token missing audience claim.', 'hitobito-auth' ), $id_token_claim );
+			return new WP_Error( 'missing-aud', __( 'Token missing audience claim.', 'authflowsync-hitobito' ), $id_token_claim );
 		}
 
 		$aud = $id_token_claim['aud'];
@@ -684,7 +969,7 @@ class Hitobito_Oidc_Client {
 		}
 
 		if ( ! $audience_valid ) {
-			return new WP_Error( 'invalid-aud', __( 'Token audience does not match client.', 'hitobito-auth' ), $id_token_claim );
+			return new WP_Error( 'invalid-aud', __( 'Token audience does not match client.', 'authflowsync-hitobito' ), $id_token_claim );
 		}
 
 		// Validate issuer claim if configured or endpoint_login is available.
@@ -694,13 +979,13 @@ class Hitobito_Oidc_Client {
 
 		if ( ! empty( $expected_issuer ) ) {
 			if ( ! isset( $id_token_claim['iss'] ) ) {
-				return new WP_Error( 'missing-iss', __( 'Token missing issuer claim.', 'hitobito-auth' ), $id_token_claim );
+				return new WP_Error( 'missing-iss', __( 'Token missing issuer claim.', 'authflowsync-hitobito' ), $id_token_claim );
 			}
 
 			if ( rtrim( $id_token_claim['iss'], '/' ) !== rtrim( $expected_issuer, '/' ) ) {
 				$this->logger->log(
 					sprintf(
-						'Issuer mismatch - Expected: "%s", Received: "%s". Configure the correct issuer in Settings > OpenID Connect Client > Issuer field, or via the HITOBITO_AUTH_ISSUER constant.',
+						'Issuer mismatch - Expected: "%s", Received: "%s". Configure the correct issuer in Settings > OpenID Connect Client > Issuer field, or via the AUTHFLOWSYNC_ISSUER constant.',
 						$expected_issuer,
 						$id_token_claim['iss']
 					),
@@ -709,7 +994,7 @@ class Hitobito_Oidc_Client {
 				return new WP_Error(
 					'invalid-iss',
 					sprintf(
-						__( 'Token issuer does not match expected issuer.', 'hitobito-auth' ),
+						__( 'Token issuer does not match expected issuer.', 'authflowsync-hitobito' ),
 					),
 					$id_token_claim
 				);
@@ -719,7 +1004,7 @@ class Hitobito_Oidc_Client {
 		// Validate acr values when the option is set in the configuration.
 		if ( ! empty( $this->acr_values ) && isset( $id_token_claim['acr'] ) ) {
 			if ( $this->acr_values != $id_token_claim['acr'] ) {
-				return new WP_Error( 'no-match-acr', __( 'No matching acr values.', 'hitobito-auth' ), $id_token_claim );
+				return new WP_Error( 'no-match-acr', __( 'No matching acr values.', 'authflowsync-hitobito' ), $id_token_claim );
 			}
 		}
 
@@ -739,7 +1024,7 @@ class Hitobito_Oidc_Client {
 
 		// Make sure we didn't get an error, and that the response body exists.
 		if ( is_wp_error( $user_claim_result ) || ! isset( $user_claim_result['body'] ) ) {
-			return new WP_Error( 'bad-claim', __( 'Bad user claim.', 'hitobito-auth' ), $user_claim_result );
+			return new WP_Error( 'bad-claim', __( 'Bad user claim.', 'authflowsync-hitobito' ), $user_claim_result );
 		}
 
 		$user_claim = json_decode( $user_claim_result['body'], true );
@@ -759,12 +1044,12 @@ class Hitobito_Oidc_Client {
 	public function validate_user_claim( $user_claim, $id_token_claim ) {
 		// Validate the user claim.
 		if ( ! is_array( $user_claim ) ) {
-			return new WP_Error( 'invalid-user-claim', __( 'Invalid user claim.', 'hitobito-auth' ), $user_claim );
+			return new WP_Error( 'invalid-user-claim', __( 'Invalid user claim.', 'authflowsync-hitobito' ), $user_claim );
 		}
 
 		// Allow for errors from the IDP.
 		if ( isset( $user_claim['error'] ) ) {
-			$message = __( 'Error from the IDP.', 'hitobito-auth' );
+			$message = __( 'Error from the IDP.', 'authflowsync-hitobito' );
 			if ( ! empty( $user_claim['error_description'] ) ) {
 				$message = $user_claim['error_description'];
 			}
@@ -773,14 +1058,14 @@ class Hitobito_Oidc_Client {
 
 		// Make sure the id_token sub equals the user_claim sub, according to spec.
 		if ( $id_token_claim['sub'] !== $user_claim['sub'] ) {
-			return new WP_Error( 'incorrect-user-claim', __( 'Incorrect user claim.', 'hitobito-auth' ), func_get_args() );
+			return new WP_Error( 'incorrect-user-claim', __( 'Incorrect user claim.', 'authflowsync-hitobito' ), func_get_args() );
 		}
 
 		// Allow for other plugins to alter the login success.
-		$login_user = apply_filters( 'hitobito-auth-user-login-test', true, $user_claim );
+		$login_user = apply_filters( 'authflowsync-user-login-test', true, $user_claim );
 
 		if ( ! $login_user ) {
-			return new WP_Error( 'unauthorized', __( 'Unauthorized access.', 'hitobito-auth' ), $login_user );
+			return new WP_Error( 'unauthorized', __( 'Unauthorized access.', 'authflowsync-hitobito' ), $login_user );
 		}
 
 		return true;

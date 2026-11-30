@@ -2,7 +2,7 @@
 /**
  * Hitobito levelled logger.
  *
- * @package   MiData Auth
+ * @package   AuthFlow Sync for Hitobito
  * @category  Logging
  * @author    Pfadi Laupen
  * @copyright 2025 Pfadi Laupen
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Hitobito_Option_Logger class.
+ * AuthFlowSync_Option_Logger class.
  *
  * Extends the upstream logger with three log levels:
  *
@@ -24,7 +24,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *                       suppressed.
  *   LEVEL_VERBOSE (2) — everything, including full request/response strings.
  */
-class Hitobito_Option_Logger extends Hitobito_Oidc_Option_Logger {
+class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 
 	const LEVEL_OFF     = 0;
 	const LEVEL_BASIC   = 1;
@@ -106,7 +106,7 @@ class Hitobito_Option_Logger extends Hitobito_Oidc_Option_Logger {
 					'failed-user-creation',
 					sprintf(
 						/* translators: %1$s: inner WP_Error code (e.g. existing_user_email), %2$s: inner WP_Error message. */
-						__( 'Failed user creation: %1$s — %2$s', 'hitobito-auth' ),
+						__( 'Failed user creation: %1$s — %2$s', 'authflowsync-hitobito' ),
 						$inner->get_error_code(),
 						$inner->get_error_message()
 					)
@@ -138,8 +138,8 @@ class Hitobito_Option_Logger extends Hitobito_Oidc_Option_Logger {
 		<table id="logger-table" class="wp-list-table widefat fixed striped posts">
 			<thead>
 				<tr>
-					<th class="col-details" style="width:220px;"><?php esc_html_e( 'Details', 'hitobito-auth' ); ?></th>
-					<th class="col-data"><?php esc_html_e( 'Event', 'hitobito-auth' ); ?></th>
+					<th class="col-details" style="width:220px;"><?php esc_html_e( 'Details', 'authflowsync-hitobito' ); ?></th>
+					<th class="col-data"><?php esc_html_e( 'Event', 'authflowsync-hitobito' ); ?></th>
 				</tr>
 			</thead>
 			<tbody>

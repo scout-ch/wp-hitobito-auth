@@ -4,7 +4,7 @@
  * Simple/Advanced mode toggling, tab switching and the unsaved-changes guard
  * on the plugin's settings screen.
  *
- * @package   MiData Auth
+ * @package   AuthFlow Sync for Hitobito
  * @category  Settings
  * @author    Pfadi Laupen
  * @copyright 2025 Pfadi Laupen
@@ -17,7 +17,7 @@
 	/**
 	 * Settings Page Controller
 	 */
-	const HitobitoSettingsPage = {
+	const AuthFlowSyncSettingsPage = {
 		/**
 		 * Initialize settings page functionality
 		 */
@@ -128,6 +128,7 @@
 
 				// Connection tab: token management
 				'token_refresh_enable',
+				'enable_pkce',
 
 				// Users tab
 				'role_mapping_bypass_users',
@@ -184,10 +185,10 @@
 				}
 			} );
 
-			if ( activeWasHidden && typeof window.hitobitoActivateTab === 'function' ) {
+			if ( activeWasHidden && typeof window.authflowsyncActivateTab === 'function' ) {
 				const firstVisible = document.querySelector( '.hitobito-tab-link:not([data-advanced-tab])' );
 				if ( firstVisible ) {
-					window.hitobitoActivateTab( firstVisible.getAttribute( 'data-tab' ) );
+					window.authflowsyncActivateTab( firstVisible.getAttribute( 'data-tab' ) );
 				}
 			}
 		},
@@ -272,15 +273,15 @@
 	if ( 'loading' === document.readyState ) {
 		document.addEventListener( 'DOMContentLoaded', function() {
 			console.log( 'Hitobito: DOM loaded, initializing settings page' );
-			HitobitoSettingsPage.init();
+			AuthFlowSyncSettingsPage.init();
 		} );
 	} else {
 		console.log( 'Hitobito: DOM already loaded, initializing settings page' );
-		HitobitoSettingsPage.init();
+		AuthFlowSyncSettingsPage.init();
 	}
 
 	// Expose for testing
-	window.HitobitoSettingsPage = HitobitoSettingsPage;
+	window.AuthFlowSyncSettingsPage = AuthFlowSyncSettingsPage;
 })();
 
 

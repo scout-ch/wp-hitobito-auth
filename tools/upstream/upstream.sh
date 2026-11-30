@@ -16,7 +16,7 @@ UPSTREAM_URL="${UPSTREAM_URL:-https://github.com/oidc-wp/openid-connect-generic.
 UPSTREAM_REMOTE="upstream"
 
 # Upstream tags live in their own ref namespace so they never show up in
-# `git tag` or get pushed to Codeberg by accident.
+# `git tag` or get pushed to origin by accident.
 TAG_NS="refs/upstream-tags"
 
 VENDOR_BRANCH="upstream-vendor"
@@ -427,6 +427,30 @@ read_renames() {
 	grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$RENAMES_FILE" | tr -d '\r'
 }
 
+# Print $1 with every fork-renames.tsv row applied, the way `patch` would
+# rename it. Invariant rows quote upstream's raw text, but once `patch` has
+# run, upstream's line sits in the file renamed, and a raw-text match would
+# miss it. doctor/patch use this to match a row in either form.
+rename_text() {
+	RULES="$(read_renames)" TEXT="$1" perl -e '
+		my $t = $ENV{TEXT};
+		for my $line (grep { length } split /\n/, $ENV{RULES}) {
+			my ($f, $r) = split /\t/, $line, 2;
+			$t =~ s/\Q$f\E/$r/g;
+		}
+		print $t;
+	'
+}
+
+# The renamed form of an invariant row's upstream text, or nothing if that
+# adds no second pattern: renaming changed nothing, or renaming alone already
+# produces the fork text.
+renamed_find() {
+	local find="$1" repl="$2" renamed
+	renamed="$(rename_text "$find")"
+	[ "$renamed" = "$find" ] || [ "$renamed" = "$repl" ] || printf '%s' "$renamed"
+}
+
 # Every upstream-derived file the renames apply to. Globs rather than a fixed
 # list, so a file a future upstream release adds (or one `merge` restores
 # after this fork deleted it) is covered without editing this script.
@@ -448,7 +472,7 @@ rename_scope_files() {
 }
 
 # A rename whose output contains any upstream text would be rewritten again on
-# the next `patch`, forever - e.g. a class prefix Hitobito_OIDC_ matched by the
+# the next `patch`, forever - e.g. a class prefix AuthFlowSync_OIDC_ matched by the
 # OIDC_ constant row. Checked before applying anything, and by `doctor`.
 check_renames_file() {
 	local bad=0 find repl other_find
@@ -606,6 +630,49 @@ prune_unwanted_tooling() {
 	[ "$pruned" -eq 0 ] || info "pruned ${pruned} unwanted upstream file(s)"
 }
 
+# WordPress.org requires every PHP file that runs code to refuse direct
+# access ("Allowing direct file access to plugin files"). Upstream's files
+# don't, and a guard is an inserted line rather than a substitution, so it
+# can't be a fork-invariants.tsv row. `patch` inserts it, `doctor` checks it.
+ABSPATH_GUARD="defined( 'ABSPATH' ) || exit;"
+
+# Shipped upstream-derived PHP. Globs, so a file a future release adds is
+# covered too. Tests are export-ignored and never shipped.
+abspath_scope_files() {
+	git -C "$REPO_ROOT" ls-files -- \
+		'openid-connect-generic.php' \
+		'includes/openid-connect-generic-*.php' \
+		'includes/functions.php'
+}
+
+# Print each scope file without any ABSPATH check. Any spelling counts
+# (functions.php uses the multi-line `if ( ! defined( 'ABSPATH' ) )` form).
+missing_abspath_guards() {
+	local f
+	while IFS= read -r f; do
+		[ -n "${f:-}" ] || continue
+		grep -qE "defined\([[:space:]]*['\"]ABSPATH['\"][[:space:]]*\)" "${REPO_ROOT}/${f}" || printf '%s\n' "$f"
+	done <<< "$(abspath_scope_files)"
+}
+
+# Insert ABSPATH_GUARD after the file's first docblock (the file comment, or
+# the plugin header in openid-connect-generic.php), or right after `<?php` if
+# there is none. Merges rarely touch that spot, so the line stays put; if a
+# merge does drop it, this puts it back.
+add_abspath_guards() {
+	local f added=0
+	while IFS= read -r f; do
+		[ -n "${f:-}" ] || continue
+		GUARD="$ABSPATH_GUARD" perl -0pi -e '
+			s{\A(<\?php[^\n]*\n(?:[ \t]*/\*\*.*?\*/[ \t]*\n)?)}{$1\n$ENV{GUARD}\n}s
+		' "${REPO_ROOT}/${f}"
+		info "${f}: added ${C_GREEN}${ABSPATH_GUARD}${C_RESET}"
+		PATCHED_FILES+=("$f")
+		added=$((added + 1))
+	done <<< "$(missing_abspath_guards)"
+	[ "$added" -eq 0 ] || info "added the ABSPATH guard to ${added} file(s)"
+}
+
 # The fork's own text domain, read from the plugin header itself rather than
 # hardcoded here a second time - if this fork is ever renamed, that one edit
 # is all fix_text_domain() and check_text_domain() need to pick it up.
@@ -696,16 +763,23 @@ cmd_doctor() {
 			violations=$((violations + 1))
 			continue
 		fi
+		local hit="" alt
+		alt="$(renamed_find "$find" "$repl")"
 		if grep -qF -- "$find" "${REPO_ROOT}/${path}"; then
+			hit="$find"
+		elif [ -n "$alt" ] && grep -qF -- "$alt" "${REPO_ROOT}/${path}"; then
+			hit="$alt"
+		fi
+		if [ -n "$hit" ]; then
 			if [ "$violations" -eq 0 ]; then
 				echo
 				echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
 				echo
 			fi
 			printf '  %s\n' "${C_BOLD}${path}${C_RESET}"
-			printf '    found upstream: %s\n' "${C_RED}${find}${C_RESET}"
+			printf '    found upstream: %s\n' "${C_RED}${hit}${C_RESET}"
 			printf '    expected fork:  %s\n' "${C_GREEN}${repl}${C_RESET}"
-			grep -nF -- "$find" "${REPO_ROOT}/${path}" | sed 's/^/    line /'
+			grep -nF -- "$hit" "${REPO_ROOT}/${path}" | sed 's/^/    line /'
 			echo
 			violations=$((violations + 1))
 		fi
@@ -780,8 +854,68 @@ cmd_doctor() {
 		violations=$((violations + 1))
 	fi
 
+	# The WordPress.org review rejects literal <script>/<style> tags in PHP:
+	# scripts and styles must be enqueued (wp_enqueue_*, wp_add_inline_*, or
+	# wp_print_inline_script_tag() where enqueueing is too late). Upstream's
+	# remove_login_form() printed one; like the heredoc, a multi-line construct
+	# is caught here and rewritten by hand. Comments count too - the scan is
+	# textual, so don't write the tags out in comments either.
+	local inline_tags
+	inline_tags="$(git -C "$REPO_ROOT" grep -n -E -- '<(script|style)\b' -- \
+		'openid-connect-generic.php' 'includes/*.php' 2>/dev/null || true)"
+	checked=$((checked + 1))
+	if [ -n "$inline_tags" ]; then
+		if [ "$violations" -eq 0 ]; then
+			echo
+			echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
+			echo
+		fi
+		printf '  %s\n' "${C_BOLD}inline script/style tag${C_RESET} (rejected by the WordPress.org review)"
+		echo "$inline_tags" | sed 's/^/    /'
+		echo "    ${C_YELLOW}patch will NOT fix this - enqueue it, or use wp_print_inline_script_tag()${C_RESET}"
+		echo
+		violations=$((violations + 1))
+	fi
+
+	# Direct-access guard, see ABSPATH_GUARD.
+	local unguarded
+	unguarded="$(missing_abspath_guards)"
+	checked=$((checked + 1))
+	if [ -n "$unguarded" ]; then
+		if [ "$violations" -eq 0 ]; then
+			echo
+			echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
+			echo
+		fi
+		printf '  %s\n' "${C_BOLD}no ABSPATH guard${C_RESET} (required by the WordPress.org review)"
+		echo "$unguarded" | sed 's/^/    /'
+		echo
+		violations=$((violations + 1))
+	fi
+
 	# phpcs.xml.dist's WordPress.WP.I18n text_domain must equal the plugin
 	# header, or check_text_domain() flags every correct call as a mismatch.
+	# This fork's own workflows are named ci-*.yml. Anything else under
+	# .github/workflows came from upstream (merge restores or adds it) and
+	# would run in this fork's repository, with its secrets: upstream's
+	# release workflow uses the same SVN_USERNAME/SVN_PASSWORD names.
+	local foreign_workflows
+	foreign_workflows="$(git -C "$REPO_ROOT" ls-files -- '.github/workflows/*' | grep -v '^\.github/workflows/ci-[^/]*\.yml$' || true)"
+	checked=$((checked + 1))
+	if [ -n "$foreign_workflows" ]; then
+		if [ "$violations" -eq 0 ]; then
+			echo
+			echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
+			echo
+		fi
+		printf '  %s
+' "${C_BOLD}workflow not owned by this fork${C_RESET} (would run here, with this repository's secrets)"
+		echo "$foreign_workflows" | sed 's/^/    /'
+		echo "    ${C_YELLOW}add it to tools/upstream/pruned-upstream-tooling.txt and run patch, or rename a fork workflow to ci-*.yml${C_RESET}"
+		echo
+		violations=$((violations + 1))
+	fi
+
 	local header_domain phpcs_domain
 	header_domain="$(fork_text_domain)"
 	phpcs_domain="$(sed -n '/WordPress.WP.I18n/,/<\/rule>/s/.*<element value="\([^"]*\)".*/\1/p' \
@@ -841,12 +975,17 @@ cmd_patch() {
 	while IFS=$'\t' read -r path find repl; do
 		[ -n "${path:-}" ] || continue
 		[ -f "${REPO_ROOT}/${path}" ] || { warn "skipping missing ${path}"; continue; }
-		if grep -qF -- "$find" "${REPO_ROOT}/${path}"; then
-			FIND="$find" REPL="$repl" perl -pi -e 's/\Q$ENV{FIND}\E/$ENV{REPL}/g' "${REPO_ROOT}/${path}"
-			info "${path}: ${C_YELLOW}${find}${C_RESET} -> ${C_GREEN}${repl}${C_RESET}"
-			PATCHED_FILES+=("$path")
-			applied=$((applied + 1))
-		fi
+		local pattern alt
+		alt="$(renamed_find "$find" "$repl")"
+		for pattern in "$find" "$alt"; do
+			[ -n "$pattern" ] || continue
+			if grep -qF -- "$pattern" "${REPO_ROOT}/${path}"; then
+				FIND="$pattern" REPL="$repl" perl -pi -e 's/\Q$ENV{FIND}\E/$ENV{REPL}/g' "${REPO_ROOT}/${path}"
+				info "${path}: ${C_YELLOW}${pattern}${C_RESET} -> ${C_GREEN}${repl}${C_RESET}"
+				PATCHED_FILES+=("$path")
+				applied=$((applied + 1))
+			fi
+		done
 	done <<< "$(read_invariants)"
 
 	if [ "$applied" -eq 0 ]; then
@@ -861,6 +1000,7 @@ cmd_patch() {
 	apply_renames
 	prune_unwanted_tooling
 	fix_text_domain
+	add_abspath_guards
 }
 
 # Load a pristine copy of the upstream release we are based on next to this
@@ -1321,7 +1461,7 @@ ${C_BOLD}Setup / maintenance${C_RESET}
   init <version>      one-time: seed the vendor branch at the release this
                       fork was branched from (does not alter any file)
   prepare <version>   advance the vendor branch without merging
-  push                publish the vendor branch + tags to Codeberg
+  push                publish the vendor branch + tags to origin
   check               CI mode: exit 1 and print key=value when behind
 
 See UPGRADING.md for the full workflow.

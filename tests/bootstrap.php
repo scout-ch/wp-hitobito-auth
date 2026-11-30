@@ -9,7 +9,7 @@
  * `muplugins_loaded`, so its own `plugins_loaded` hook still fires normally
  * afterward.
  *
- * @package MiData Auth
+ * @package AuthFlow Sync for Hitobito
  */
 
 if ( false === getenv( 'WP_PHPUNIT__DIR' ) ) {
@@ -28,9 +28,9 @@ require getenv( 'WP_PHPUNIT__DIR' ) . '/includes/functions.php';
  *
  * @return void
  */
-function _hitobito_manually_load_plugin() {
+function _authflowsync_manually_load_plugin() {
 	require dirname( __DIR__ ) . '/openid-connect-generic.php';
 }
-tests_add_filter( 'muplugins_loaded', '_hitobito_manually_load_plugin' );
+tests_add_filter( 'muplugins_loaded', '_authflowsync_manually_load_plugin' );
 
 require getenv( 'WP_PHPUNIT__DIR' ) . '/includes/bootstrap.php';

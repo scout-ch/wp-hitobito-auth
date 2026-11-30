@@ -16,7 +16,7 @@
 #
 # NOTE: `new self(` in client-wrapper.php and login-form.php is deliberately
 # NOT listed. Those are worked around by overriding register() in
-# Hitobito_Client_Wrapper / Hitobito_Login_Form instead of editing upstream.
+# AuthFlowSync_Client_Wrapper / AuthFlowSync_Login_Form instead of editing upstream.
 #
 # NOTE: whole upstream files this fork wants gone (not a text edit within a
 # kept file) live separately in pruned-upstream-tooling.txt - a merge
@@ -49,7 +49,7 @@ includes/openid-connect-generic-option-logger.php	private function save_logs(	pr
 includes/openid-connect-generic-settings-page.php	private $settings;	protected $settings;
 includes/openid-connect-generic-settings-page.php	private $logger;	protected $logger;
 includes/openid-connect-generic-settings-page.php	private $settings_fields = array();	protected $settings_fields = array();
-includes/openid-connect-generic-settings-page.php	private $options_page_name = 'openid-connect-generic-settings';	protected $options_page_name = 'hitobito-auth-settings';
+includes/openid-connect-generic-settings-page.php	private $options_page_name = 'openid-connect-generic-settings';	protected $options_page_name = 'authflowsync-settings';
 includes/openid-connect-generic-settings-page.php	private $settings_field_group;	protected $settings_field_group;
 includes/openid-connect-generic-settings-page.php	private function get_settings_fields(	protected function get_settings_fields(
 includes/openid-connect-generic-settings-page.php	new self( $settings, $logger )	new static( $settings, $logger )
@@ -71,3 +71,27 @@ includes/openid-connect-generic-login-form.php	@copyright 2015-2020 daggerhart	@
 includes/openid-connect-generic-option-logger.php	@copyright 2015-2023 daggerhart	@copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
 includes/openid-connect-generic-option-settings.php	@copyright 2015-2023 daggerhart	@copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
 includes/openid-connect-generic-settings-page.php	@copyright 2015-2023 daggerhart	@copyright 2015-2023 Jonathan Daggerhart; modified 2025 by Pfadi Laupen (Hitobito fork)
+
+# WordPress.org review: shortcode output must be escaped for HTML, i.e.
+# esc_url() rather than esc_url_raw(). get_authentication_url() itself must
+# stay raw: wp_redirect() uses it too, and esc_url() would turn & into &#038;.
+openid-connect-generic.php	add_shortcode( 'openid_connect_generic_auth_url', array( $this->client_wrapper, 'get_authentication_url' ) );	add_shortcode( 'authflowsync_auth_url', function ( $atts ) { return esc_url( $this->client_wrapper->get_authentication_url( $atts ) ); } );
+includes/openid-connect-generic-login-form.php	$href = esc_url_raw( $href );	$href = esc_url( $href );
+
+# WordPress.org review: no global PHP setting changes. Xdebug output depth is
+# a developer preference, not something the log table needs.
+includes/openid-connect-generic-option-logger.php	ini_set( 'xdebug.var_display_max_depth', '-1' );	// ← fork: Xdebug depth override removed (WordPress.org review: no global PHP setting changes).
+
+# WordPress.org review: bundled libraries must be current. php-jwt 7.x needs
+# PHP 8.0 (the bundled vendor/ already required 8.0 via platform_check.php).
+# After `patch` rewrites these, refresh vendor/ - see UPGRADING.md.
+composer.json	"firebase/php-jwt": "^6.10"	"firebase/php-jwt": "^7.2"
+composer.json	"php": ">=7.4",	"php": ">=8.0",
+
+# WordPress.org plugin check (error): parse_url() -> wp_parse_url(), same
+# arguments and return values.
+includes/openid-connect-generic-client-wrapper.php	$host = parse_url( $this->settings->endpoint_end_session, PHP_URL_HOST );	$host = wp_parse_url( $this->settings->endpoint_end_session, PHP_URL_HOST );
+includes/openid-connect-generic-client-wrapper.php	$query = parse_url( $url, PHP_URL_QUERY );	$query = wp_parse_url( $url, PHP_URL_QUERY );
+includes/openid-connect-generic-client-wrapper.php	} else if ( ! parse_url( $redirect_url, PHP_URL_HOST ) ) {	} else if ( ! wp_parse_url( $redirect_url, PHP_URL_HOST ) ) {
+includes/openid-connect-generic-client.php	$parsed_url = parse_url( $this->endpoint_token );	$parsed_url = wp_parse_url( $this->endpoint_token );
+includes/openid-connect-generic-client.php	$parsed_url = parse_url( $this->endpoint_userinfo );	$parsed_url = wp_parse_url( $this->endpoint_userinfo );

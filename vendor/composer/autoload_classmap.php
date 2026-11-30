@@ -6,6 +6,14 @@ $vendorDir = dirname(__DIR__);
 $baseDir = dirname($vendorDir);
 
 return array(
+    'AuthFlowSync_Oidc' => $baseDir . '/openid-connect-generic.php',
+    'AuthFlowSync_Oidc_Client' => $baseDir . '/includes/openid-connect-generic-client.php',
+    'AuthFlowSync_Oidc_Client_Wrapper' => $baseDir . '/includes/openid-connect-generic-client-wrapper.php',
+    'AuthFlowSync_Oidc_JWT_Validator' => $baseDir . '/includes/openid-connect-generic-jwt-validator.php',
+    'AuthFlowSync_Oidc_Login_Form' => $baseDir . '/includes/openid-connect-generic-login-form.php',
+    'AuthFlowSync_Oidc_Option_Logger' => $baseDir . '/includes/openid-connect-generic-option-logger.php',
+    'AuthFlowSync_Oidc_Option_Settings' => $baseDir . '/includes/openid-connect-generic-option-settings.php',
+    'AuthFlowSync_Oidc_Settings_Page' => $baseDir . '/includes/openid-connect-generic-settings-page.php',
     'Composer\\InstalledVersions' => $vendorDir . '/composer/InstalledVersions.php',
     'Composer\\Installers\\AglInstaller' => $vendorDir . '/composer/installers/src/Composer/Installers/AglInstaller.php',
     'Composer\\Installers\\AkauntingInstaller' => $vendorDir . '/composer/installers/src/Composer/Installers/AkauntingInstaller.php',
@@ -114,12 +122,4 @@ return array(
     'Firebase\\JWT\\JWTExceptionWithPayloadInterface' => $vendorDir . '/firebase/php-jwt/src/JWTExceptionWithPayloadInterface.php',
     'Firebase\\JWT\\Key' => $vendorDir . '/firebase/php-jwt/src/Key.php',
     'Firebase\\JWT\\SignatureInvalidException' => $vendorDir . '/firebase/php-jwt/src/SignatureInvalidException.php',
-    'Hitobito_Oidc' => $baseDir . '/openid-connect-generic.php',
-    'Hitobito_Oidc_Client' => $baseDir . '/includes/openid-connect-generic-client.php',
-    'Hitobito_Oidc_Client_Wrapper' => $baseDir . '/includes/openid-connect-generic-client-wrapper.php',
-    'Hitobito_Oidc_JWT_Validator' => $baseDir . '/includes/openid-connect-generic-jwt-validator.php',
-    'Hitobito_Oidc_Login_Form' => $baseDir . '/includes/openid-connect-generic-login-form.php',
-    'Hitobito_Oidc_Option_Logger' => $baseDir . '/includes/openid-connect-generic-option-logger.php',
-    'Hitobito_Oidc_Option_Settings' => $baseDir . '/includes/openid-connect-generic-option-settings.php',
-    'Hitobito_Oidc_Settings_Page' => $baseDir . '/includes/openid-connect-generic-settings-page.php',
 );

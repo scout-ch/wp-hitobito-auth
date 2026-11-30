@@ -2,7 +2,7 @@
 /**
  * Plugin Admin settings page class.
  *
- * @package   MiData Auth
+ * @package   AuthFlow Sync for Hitobito
  * @category  Settings
  * @author    Pfadi Laupen
  * @copyright 2025 Pfadi Laupen
@@ -19,17 +19,17 @@ require_once __DIR__ . '/hitobito-settings-page-connection.php';
 require_once __DIR__ . '/hitobito-settings-page-users.php';
 
 /**
- * Hitobito_Settings_Page class.
+ * AuthFlowSync_Settings_Page class.
  *
- * Tabbed admin settings page for the Hitobito Auth plugin.
+ * Tabbed admin settings page for the AuthFlow Sync for Hitobito plugin.
  * Tab-specific logic lives in traits:
- *   Hitobito_Settings_Page_Connection  — Connection tab (endpoint URL helpers, do_select_custom)
- *   Hitobito_Settings_Page_Users       — Users tab (format group, role-mappings table)
+ *   AuthFlowSync_Settings_Page_Connection  — Connection tab (endpoint URL helpers, do_select_custom)
+ *   AuthFlowSync_Settings_Page_Users       — Users tab (format group, role-mappings table)
  */
-class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
+class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 
-    use Hitobito_Settings_Page_Connection;
-    use Hitobito_Settings_Page_Users;
+    use AuthFlowSync_Settings_Page_Connection;
+    use AuthFlowSync_Settings_Page_Users;
 
     // ── Properties ────────────────────────────────────────────────────────────
 
@@ -71,6 +71,7 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
 
         // Connection tab: token management
         'token_refresh_enable',
+        'enable_pkce',
 
         // Users tab
         'role_mapping_bypass_users',
@@ -91,22 +92,6 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
      */
     protected $advanced_tabs = array( 'logging', 'authorization' );
 
-    /**
-     * Map of selectable endpoint URL identifiers to their base URLs.
-     * Used by Hitobito_Settings_Page_Connection trait.
-     * 
-     * ← Note: Endpoint paths (oauth/authorize, oauth/token, etc.) are no longer 
-     *   hardcoded here. They are auto-discovered via .well-known/openid-configuration
-     *   when admin clicks "Auto-configure" button.
-     *
-     * @var array<string,string>
-     */
-    protected $endpoint_url_base_map = array(
-        'pbs_prod'   => 'https://db.scout.ch/',
-        'pbs_test'   => 'https://pbs.puzzle.ch/',
-        'jubla_prod' => 'https://db.jubla.ch/',
-        'jubla_test' => 'https://jubla.puzzle.ch/',
-    );
 
     /**
      * Settings page tabs definition.
@@ -117,6 +102,7 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
     protected $settings_tabs = array(
         'connection'    => 'Connection',
         'users'         => 'Users',
+        'button'        => 'Login button',
         'authorization' => 'Authorization',
         'logging'       => 'Logging',
     );
@@ -128,12 +114,12 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
      *
      * ← Hitobito: Override to add CSS/JS enqueuing for iOS toggle and auto-config.
      *
-     * @param Hitobito_Oidc_Option_Settings $settings Settings instance.
-     * @param Hitobito_Oidc_Option_Logger   $logger   Logger instance.
+     * @param AuthFlowSync_Oidc_Option_Settings $settings Settings instance.
+     * @param AuthFlowSync_Oidc_Option_Logger   $logger   Logger instance.
      *
-     * @return Hitobito_Settings_Page
+     * @return AuthFlowSync_Settings_Page
      */
-    public static function register( Hitobito_Oidc_Option_Settings $settings, Hitobito_Oidc_Option_Logger $logger ) {
+    public static function register( AuthFlowSync_Oidc_Option_Settings $settings, AuthFlowSync_Oidc_Option_Logger $logger ) {
         // Create instance and register (parent register doesn't return)
         $settings_page = new static( $settings, $logger );
 
@@ -144,7 +130,7 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
         add_action( 'admin_init', array( $settings_page, 'admin_init' ) );
 
         // AJAX: per-user Hitobito ID link/unlink from the Users tab.
-        add_action( 'wp_ajax_hitobito_save_user_identity', array( $settings_page, 'ajax_save_user_identity' ) );
+        add_action( 'wp_ajax_authflowsync_save_user_identity', array( $settings_page, 'ajax_save_user_identity' ) );
 
         // Add asset enqueuing hook
         add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_settings_assets' ) );
@@ -163,7 +149,7 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
      */
     public static function enqueue_settings_assets( $hook ) {
         // Only enqueue on our settings page
-        if ( 'settings_page_hitobito-auth-settings' !== $hook ) {
+        if ( 'settings_page_authflowsync-settings' !== $hook ) {
             return;
         }
 
@@ -172,18 +158,73 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
 
         if ( file_exists( $css_file ) ) {
             wp_enqueue_style(
-                'hitobito-settings',
+                'authflowsync-admin-settings',
                 plugins_url( 'css/hitobito-settings.css', dirname( __FILE__ ) ),
                 array(),
                 filemtime( $css_file )
             );
         }
 
+        // Page behaviour that used to be inline script blocks (tabs, Test
+        // Connection, role mapping rows and warnings, Group Explorer, user
+        // tables). Enqueued instead, as the WordPress.org review requires.
+        $ui_files = array(
+            'authflowsync-settings-ui'    => 'includes/js/hitobito-settings-ui.js',
+            'authflowsync-settings-users' => 'includes/js/hitobito-settings-users.js',
+        );
+        foreach ( $ui_files as $handle => $rel ) {
+            wp_enqueue_script(
+                $handle,
+                plugins_url( $rel, dirname( __FILE__ ) ),
+                array(),
+                filemtime( dirname( __DIR__ ) . '/' . $rel ),
+                true
+            );
+        }
+        wp_localize_script(
+            'authflowsync-settings-ui',
+            'authflowsyncSettingsUi',
+            array(
+                'i18n' => array(
+                    'testing'              => __( 'Testing…', 'authflowsync-hitobito' ),
+                    'popupBlocked'         => __( 'Could not open the test window — check your popup blocker.', 'authflowsync-hitobito' ),
+                    'explorerOpen'         => __( 'Explore Groups', 'authflowsync-hitobito' ),
+                    'explorerClose'        => __( 'Hide Group Explorer', 'authflowsync-hitobito' ),
+                    'explorerNoIssuer'     => __( 'Set an Issuer URL on the Connection tab first — the Group Explorer needs it to know which Hitobito wagon to load.', 'authflowsync-hitobito' ),
+                    'explorerNotAvailable' => __( 'The Group Explorer app is not available in this install.', 'authflowsync-hitobito' ),
+                ),
+            )
+        );
+
+        // ← Hitobito: Login button tab (colour pickers, media library, preview).
+        wp_enqueue_style( 'wp-color-picker' );
+        // Admin colour schemes paint the border of every .button, the colour
+        // swatches included; keep the swatches neutral (focus ring unchanged).
+        wp_add_inline_style(
+            'wp-color-picker',
+            '#hitobito-settings-form .wp-picker-container .wp-color-result.button:not(:focus){border-color:#8c8f94}'
+        );
+        wp_enqueue_media();
+        wp_enqueue_style(
+            AuthFlowSync_Login_Form::STYLE_HANDLE,
+            plugins_url( 'css/login-button.css', dirname( __FILE__ ) ),
+            array(),
+            filemtime( dirname( __DIR__ ) . '/css/login-button.css' )
+        );
+        wp_enqueue_script(
+            'authflowsync-settings-login-button',
+            plugins_url( 'includes/js/hitobito-login-button.js', dirname( __FILE__ ) ),
+            array( 'jquery', 'wp-color-picker' ),
+            filemtime( __DIR__ . '/js/hitobito-login-button.js' ),
+            true
+        );
+
         if ( file_exists( $js_file ) ) {
             wp_enqueue_script(
-                'hitobito-settings-page',
+                'authflowsync-settings-page',
                 plugins_url( 'includes/js/hitobito-settings-page.js', dirname( __FILE__ ) ),
-                array(),
+                // Uses window.authflowsyncActivateTab from the tabs code.
+                array( 'authflowsync-settings-ui' ),
                 filemtime( $js_file ),
                 true
             );
@@ -269,6 +310,16 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
                     $callback = 'do_user_identity_manager';
                     break;
 
+                case 'color':
+                    // ← Hitobito: login button colours
+                    $callback = 'do_color_field';
+                    break;
+
+                case 'image_url':
+                    // ← Hitobito: login button icon
+                    $callback = 'do_image_url_field';
+                    break;
+
                 case 'text':
                 case 'number':
                 case 'email':
@@ -310,7 +361,7 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
         // This allows immediate UI response without requiring a save
 
         // Always-hidden upstream fields replaced by our own equivalents.
-        foreach ( array( 'nickname_key', 'identify_with_username', 'email_format', 'displayname_format', 'enable_logging', 'link_existing_users' ) as $key ) {
+        foreach ( array( 'nickname_key', 'identify_with_username', 'email_format', 'displayname_format', 'enable_logging', 'link_existing_users', 'link_unverified_users' ) as $key ) {
             if ( isset( $original_fields[ $key ] ) ) {
                 $original_fields[ $key ]['hidden'] = true;
             }
@@ -318,8 +369,8 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
 
         // Shared hint shown once below the user-format group.
         $claim_hint = implode( '<br>', array(
-            __( '<strong>Placeholders:</strong> <code>{id}</code> <code>{sub}</code> (same value) <code>{email}</code> <code>{first_name}</code> <code>{last_name}</code> <code>{nickname}</code> <code>{primary_group_id}</code> <code>{language}</code>', 'hitobito-auth' ),
-            __( '<strong>Fallback with <code>|</code>:</strong> Separate alternatives with a pipe — the first one that produces a non-empty result is used.<br>Example: <code>{nickname}|{first_name} {last_name}</code> → uses nickname if set, otherwise falls back to first + last name.', 'hitobito-auth' ),
+            __( '<strong>Placeholders:</strong> <code>{id}</code> <code>{sub}</code> (same value) <code>{email}</code> <code>{first_name}</code> <code>{last_name}</code> <code>{nickname}</code> <code>{primary_group_id}</code> <code>{language}</code>', 'authflowsync-hitobito' ),
+            __( '<strong>Fallback with <code>|</code>:</strong> Separate alternatives with a pipe — the first one that produces a non-empty result is used.<br>Example: <code>{nickname}|{first_name} {last_name}</code> → uses nickname if set, otherwise falls back to first + last name.', 'authflowsync-hitobito' ),
         ) );
 
         // ── Hitobito-specific fields ──────────────────────────────────────────
@@ -332,73 +383,81 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
             // it out of admin_init()'s normal add_settings_field() loop so it
             // does not also render a second time inside a tab's field table.
             'simple_settings' => array(
-                'title'       => __( 'Simple settings', 'hitobito-auth' ),
-                'description' => __( 'Toggle to show only simplified settings', 'hitobito-auth' ),
+                'title'       => __( 'Simple settings', 'authflowsync-hitobito' ),
+                'description' => __( 'Toggle to show only simplified settings', 'authflowsync-hitobito' ),
                 'type'        => 'ios_toggle',
                 'section'     => 'client_settings',
                 'hidden'      => true,
             ),
             'endpoint_url' => array(
-                'title'              => __( 'Hitobito URL', 'hitobito-auth' ),
-                'description'        => __( 'For testing please use: XXX.puzzle.ch/ and for production please use e.g. db.scout.ch', 'hitobito-auth' ),
+                'title'              => __( 'Hitobito URL', 'authflowsync-hitobito' ),
+                'description'        => __( 'For testing please use: XXX.puzzle.ch/ and for production please use e.g. db.scout.ch', 'authflowsync-hitobito' ),
                 'type'               => 'select_custom',
                 'options'            => $this->get_endpoint_url_field_choices(),
                 'custom_key'         => 'endpoint_url_custom',
                 'custom_value'       => 'custom',
-                'custom_label'       => __( 'Custom URL', 'hitobito-auth' ),
-                'custom_placeholder' => __( 'https://example.com/', 'hitobito-auth' ),
-                'disabled'           => defined( 'HITOBITO_AUTH_ENDPOINT_URL' ),
+                'custom_label'       => __( 'Custom URL', 'authflowsync-hitobito' ),
+                'custom_placeholder' => __( 'https://example.com/', 'authflowsync-hitobito' ),
+                'disabled'           => defined( 'AUTHFLOWSYNC_ENDPOINT_URL' ),
                 'section'            => 'client_settings',
                 // Visibility controlled by JavaScript based on toggle state
             ),
 
             // Users tab
             'hitobito_role_mappings' => array(
-                'title'       => __( 'Role mappings', 'hitobito-auth' ),
-                'description' => __( 'Each row is a rule: if a Hitobito user\'s group and role class both match, they get the selected WordPress role. Enter one or more Group IDs (e.g. <code>1558, 1559</code>) and one or more Role classes (e.g. <code>Group::Pfadi::Einheitsleitung, Group::Pfadi::Mitleitung</code>) separated by commas, or use <code>*</code> to match anything. Rules are checked top to bottom, and the first matching row wins – so put more specific rules above general ones.', 'hitobito-auth' ),
+                'title'       => __( 'Role mappings', 'authflowsync-hitobito' ),
+                'description' => __( 'Each row is a rule: if a Hitobito user\'s group and role class both match, they get the selected WordPress role. Enter one or more Group IDs (e.g. <code>1558, 1559</code>) and one or more Role classes (e.g. <code>Group::Pfadi::Einheitsleitung, Group::Pfadi::Mitleitung</code>) separated by commas, or use <code>*</code> to match anything. Every matching row grants its role; the topmost matching row sets the primary role – so put more specific rules above general ones. If users can match several rows, also install the <a href="https://wordpress.org/plugins/multiple-roles/" target="_blank" rel="noopener noreferrer">Multiple Roles</a> plugin: without it, WordPress shows only one role per user and replaces all of them with that one when a profile is saved.', 'authflowsync-hitobito' ),
                 'type'        => 'role_mappings',
                 'section'     => 'user_settings',
             ),
             'user_format_group' => array(
-                'title'       => __( 'User Field Formatting', 'hitobito-auth' ),
+                'title'       => __( 'User Field Formatting', 'authflowsync-hitobito' ),
                 'description' => $claim_hint,
                 'type'        => 'user_format_group',
                 'section'     => 'user_settings',
                 'fields'      => array(
-                    'username_format'    => __( 'Username',     'hitobito-auth' ),
-                    'firstname_format'   => __( 'First Name',   'hitobito-auth' ),
-                    'lastname_format'    => __( 'Last Name',    'hitobito-auth' ),
-                    'nickname_format'    => __( 'Nickname',     'hitobito-auth' ),
-                    'displayname_format' => __( 'Display Name', 'hitobito-auth' ),
-                    'email_format'       => __( 'Email',        'hitobito-auth' ),
+                    'username_format'    => __( 'Username',     'authflowsync-hitobito' ),
+                    'firstname_format'   => __( 'First Name',   'authflowsync-hitobito' ),
+                    'lastname_format'    => __( 'Last Name',    'authflowsync-hitobito' ),
+                    'nickname_format'    => __( 'Nickname',     'authflowsync-hitobito' ),
+                    'displayname_format' => __( 'Display Name', 'authflowsync-hitobito' ),
+                    'email_format'       => __( 'Email',        'authflowsync-hitobito' ),
                 ),
             ),
             'role_mapping_bypass_users' => array(
-                'title'       => __( 'Role Mapping Bypass', 'hitobito-auth' ),
-                'description' => __( 'Users selected here are <strong>excluded from automatic role mapping</strong> on every login. Their WordPress roles are left exactly as-is and must be managed manually by an administrator. This is intended for site admins and other privileged accounts that should not be overwritten by Hitobito group/role mappings.<br>Profile fields (name, email, …) are still updated normally from Hitobito data.', 'hitobito-auth' ),
+                'title'       => __( 'Role Mapping Bypass', 'authflowsync-hitobito' ),
+                'description' => __( 'Users selected here are <strong>excluded from automatic role mapping</strong> on every login. Their WordPress roles are left exactly as-is and must be managed manually by an administrator. This is intended for site admins and other privileged accounts that should not be overwritten by Hitobito group/role mappings.<br>Profile fields (name, email, …) are still updated normally from Hitobito data.', 'authflowsync-hitobito' ),
                 'type'        => 'bypass_users',
                 'section'     => 'user_settings',
             ),
             'user_identity_manager' => array(
-                'title'       => __( 'Link / Update Existing Users', 'hitobito-auth' ),
-                'description' => __( 'Manually link a WordPress account to a specific Hitobito person by entering their Hitobito ID. On the next login that person will be recognised as this WordPress account and their Hitobito data will be applied to it. Leave the field empty and save to remove a link.', 'hitobito-auth' ),
+                'title'       => __( 'Link / Update Existing Users', 'authflowsync-hitobito' ),
+                'description' => __( 'Manually link a WordPress account to a specific Hitobito person by entering their Hitobito ID. On the next login that person will be recognised as this WordPress account and their Hitobito data will be applied to it. Leave the field empty and save to remove a link.', 'authflowsync-hitobito' ),
                 'type'        => 'user_identity_manager',
                 'section'     => 'user_settings',
             ),
 
             // Logging tab
             'log_level' => array(
-                'title'       => __( 'Logging Level', 'hitobito-auth' ),
-                'description' => __( '<strong>Off</strong> — nothing is ever written to the database.<br><strong>Basic</strong> — one structured entry per login: who logged in, which roles were assigned or changed, which profile fields were updated.<br><strong>Verbose</strong> — everything: all OAuth endpoint calls, full token and claim strings (for debugging).', 'hitobito-auth' ),
+                'title'       => __( 'Logging Level', 'authflowsync-hitobito' ),
+                'description' => __( '<strong>Off</strong> — nothing is ever written to the database.<br><strong>Basic</strong> — one structured entry per login: who logged in, which roles were assigned or changed, which profile fields were updated.<br><strong>Verbose</strong> — everything: all OAuth endpoint calls, full token and claim strings (for debugging).', 'authflowsync-hitobito' ),
                 'type'        => 'select',
                 'options'     => array(
-                    '0' => __( 'Off',     'hitobito-auth' ),
-                    '1' => __( 'Basic',   'hitobito-auth' ),
-                    '2' => __( 'Verbose', 'hitobito-auth' ),
+                    '0' => __( 'Off',     'authflowsync-hitobito' ),
+                    '1' => __( 'Basic',   'authflowsync-hitobito' ),
+                    '2' => __( 'Verbose', 'authflowsync-hitobito' ),
                 ),
                 'section'     => 'log_settings',
             ),
         );
+
+        // ← Hitobito: the button text lives on the Login button tab.
+        if ( isset( $original_fields['login_button_text'] ) ) {
+            $original_fields['login_button_text']['section']     = 'login_button_settings';
+            $original_fields['login_button_text']['description'] = __( 'Leave empty for "Login with Hitobito".', 'authflowsync-hitobito' );
+            $original_fields['login_button_text']['example']     = __( 'Login with MiData', 'authflowsync-hitobito' );
+        }
+        $new_fields = array_merge( $new_fields, $this->get_login_button_fields() );
 
         // ← Hitobito: Hide identity_key completely - we use username_format instead.
         // Subject identity is always 'sub' from ID token (hard-coded in upstream client).
@@ -408,7 +467,168 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
             $original_fields['identity_key']['hidden'] = true;
         }
 
-        return apply_filters( 'hitobito-auth-settings-fields', array_merge( $new_fields, $original_fields ) );
+        return apply_filters( 'authflowsync-settings-fields', array_merge( $new_fields, $original_fields ) );
+    }
+
+    /**
+     * Configure the endpoints of a newly selected Hitobito instance.
+     *
+     * Reads the instance's discovery document (same request and SSRF guard as
+     * "Auto-configure"). If that fails, the endpoints are cleared, so
+     * AuthFlowSync_Option_Settings::apply_instance_endpoints() uses Hitobito's
+     * standard paths of the new instance; never the previous instance's.
+     *
+     * @param array<string,mixed> $options Sanitized settings about to be saved.
+     *
+     * @return array<string,mixed>
+     */
+    protected function apply_instance_selection( array $options ) {
+        $base_url = AuthFlowSync_Option_Settings::resolve_instance_base_url( $options['endpoint_url'] );
+        if ( '' === $base_url ) {
+            return $options;
+        }
+
+        $discovered = AuthFlowSync_OpenID_Discovery::discover( $base_url );
+        $keys       = array( 'endpoint_login', 'endpoint_token', 'endpoint_userinfo', 'endpoint_end_session', 'endpoint_jwks', 'issuer' );
+
+        foreach ( $keys as $key ) {
+            $value           = is_array( $discovered ) && isset( $discovered[ $key ] ) ? (string) $discovered[ $key ] : '';
+            $options[ $key ] = 'issuer' === $key ? sanitize_text_field( $value ) : esc_url_raw( $value );
+        }
+
+        if ( is_wp_error( $discovered ) ) {
+            add_settings_error(
+                $this->settings->get_option_name(),
+                'endpoint_url',
+                sprintf(
+                    /* translators: %s: error message of the discovery request. */
+                    __( 'The Hitobito instance could not be read (%s). Its standard endpoints are used; check them with "Test Connection".', 'authflowsync-hitobito' ),
+                    $discovered->get_error_message()
+                ),
+                'warning'
+            );
+        }
+
+        return $options;
+    }
+
+    // ── Login button tab ──────────────────────────────────────────────────────
+
+    /**
+     * Field definitions of the Login button tab (besides upstream's button text).
+     *
+     * Ported from wp-hitobito-auth's button style settings: normal and hover
+     * colours and an icon. The icon is an image URL (media library), drawn as a
+     * mask in the text or icon colour, like upstream's upcoming
+     * login_button_icon setting.
+     *
+     * @return array<string,array<string,mixed>>
+     */
+    protected function get_login_button_fields() {
+        $labels = array(
+            'login_button_color_text'             => __( 'Text colour', 'authflowsync-hitobito' ),
+            'login_button_color_background'       => __( 'Background colour', 'authflowsync-hitobito' ),
+            'login_button_color_border'           => __( 'Border colour', 'authflowsync-hitobito' ),
+            'login_button_color_icon'             => __( 'Icon colour', 'authflowsync-hitobito' ),
+            'login_button_color_text_hover'       => __( 'Text colour (hover)', 'authflowsync-hitobito' ),
+            'login_button_color_background_hover' => __( 'Background colour (hover)', 'authflowsync-hitobito' ),
+            'login_button_color_border_hover'     => __( 'Border colour (hover)', 'authflowsync-hitobito' ),
+            'login_button_color_icon_hover'       => __( 'Icon colour (hover)', 'authflowsync-hitobito' ),
+        );
+
+        $fields = array(
+            'login_button_icon' => array(
+                'title'       => __( 'Icon', 'authflowsync-hitobito' ),
+                'description' => __( 'Optional. An image with a transparent background (SVG or PNG), shown before the text and filled with the icon colour (or the text colour). Choose one from the media library or enter its URL; images on other sites only work if that site allows it (CORS).', 'authflowsync-hitobito' ),
+                'type'        => 'image_url',
+                'section'     => 'login_button_settings',
+            ),
+        );
+
+        foreach ( $labels as $key => $title ) {
+            $is_hover        = '_hover' === substr( $key, -6 );
+            $fields[ $key ] = array(
+                'title'       => $title,
+                'description' => $is_hover
+                    ? __( 'On hover and keyboard focus. Empty: same as the normal colour.', 'authflowsync-hitobito' )
+                    : __( 'Empty: the colour of the login page or the theme.', 'authflowsync-hitobito' ),
+                'type'        => 'color',
+                'section'     => 'login_button_settings',
+            );
+        }
+
+        return $fields;
+    }
+
+    /**
+     * Output a colour picker.
+     *
+     * @param array<string,mixed> $field The settings field definition array.
+     *
+     * @return void
+     */
+    public function do_color_field( $field ) {
+        $value = sanitize_hex_color( (string) ( $this->settings->{ $field['key'] } ?? '' ) );
+        ?>
+        <input type="text"
+            id="<?php echo esc_attr( $field['key'] ); ?>"
+            class="authflowsync-color-field"
+            name="<?php echo esc_attr( $field['name'] ); ?>"
+            value="<?php echo esc_attr( (string) $value ); ?>">
+        <?php
+        $this->do_field_description( $field );
+    }
+
+    /**
+     * Output an image URL field with a media library button.
+     *
+     * @param array<string,mixed> $field The settings field definition array.
+     *
+     * @return void
+     */
+    public function do_image_url_field( $field ) {
+        ?>
+        <div style="display:flex;gap:8px;align-items:center;">
+            <input type="url"
+                id="<?php echo esc_attr( $field['key'] ); ?>"
+                class="large-text"
+                name="<?php echo esc_attr( $field['name'] ); ?>"
+                value="<?php echo esc_attr( AuthFlowSync_Login_Form::sanitize_icon_url( $this->settings->{ $field['key'] } ?? '' ) ); ?>">
+            <button type="button" class="button authflowsync-media-button"
+                data-target="<?php echo esc_attr( $field['key'] ); ?>"
+                data-title="<?php esc_attr_e( 'Login button icon', 'authflowsync-hitobito' ); ?>"
+                data-button="<?php esc_attr_e( 'Use this image', 'authflowsync-hitobito' ); ?>">
+                <?php esc_html_e( 'Media library', 'authflowsync-hitobito' ); ?>
+            </button>
+        </div>
+        <?php
+        $this->do_field_description( $field );
+    }
+
+    /**
+     * Output the live preview of the login button.
+     *
+     * @return void
+     */
+    protected function do_login_button_preview() {
+        ?>
+        <table class="form-table" role="presentation" style="margin-bottom:0;">
+            <tr>
+                <th scope="row"><?php esc_html_e( 'Preview', 'authflowsync-hitobito' ); ?></th>
+                <td>
+                    <div id="authflowsync-button-preview" class="authflowsync-login-button" style="text-align:left;">
+                        <a href="#" class="button button-large wp-element-button authflowsync-login-button__link">
+                            <span class="authflowsync-login-button__icon" aria-hidden="true" hidden></span>
+                            <span class="authflowsync-login-button__text" data-default="<?php esc_attr_e( 'Login with Hitobito', 'authflowsync-hitobito' ); ?>"></span>
+                        </a>
+                    </div>
+                    <p class="description">
+                        <?php esc_html_e( 'Shown on the WordPress login page and by the [authflowsync_login_button] shortcode. Point at the preview to see the hover colours. Your theme may style the button differently on the site itself.', 'authflowsync-hitobito' ); ?>
+                    </p>
+                </td>
+            </tr>
+        </table>
+        <?php
     }
 
     // ── Sanitization ──────────────────────────────────────────────────────────
@@ -430,6 +650,18 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
 
         $options        = parent::sanitize_settings( $input );
         $current_values = $this->settings->get_values();
+
+        // ← Hitobito: endpoints derived from the selected instance are shown in
+        // the form but are not settings. Storing them would pin them, and a
+        // later change of the instance (constant, filter) would be ignored.
+        if ( $this->settings instanceof AuthFlowSync_Option_Settings ) {
+            foreach ( $this->settings->get_derived_values() as $derived_key => $derived_value ) {
+                $current_values[ $derived_key ] = '';
+                if ( isset( $options[ $derived_key ] ) && $options[ $derived_key ] === $derived_value ) {
+                    $options[ $derived_key ] = '';
+                }
+            }
+        }
         $simple_after   = ! empty( $options['simple_settings'] );
 
         // ── Preserve user-format fields ───────────────────────────────────────
@@ -463,6 +695,24 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
             }
         }
 
+        // ← Hitobito: login button colours and icon (parent only ran sanitize_text_field()).
+        foreach ( array_keys( AuthFlowSync_Login_Form::COLOR_SETTINGS ) as $color_key ) {
+            if ( array_key_exists( $color_key, $options ) ) {
+                $options[ $color_key ] = (string) sanitize_hex_color( isset( $input[ $color_key ] ) ? trim( (string) $input[ $color_key ] ) : '' );
+            }
+        }
+        if ( array_key_exists( 'login_button_icon', $options ) ) {
+            $icon_input = isset( $input['login_button_icon'] ) ? (string) $input['login_button_icon'] : '';
+            $options['login_button_icon'] = AuthFlowSync_Login_Form::sanitize_icon_url( $icon_input );
+            if ( '' !== trim( $icon_input ) && '' === $options['login_button_icon'] ) {
+                add_settings_error(
+                    $this->settings->get_option_name(),
+                    'login_button_icon',
+                    __( 'The login button icon must be an http(s) URL without quotes, brackets or spaces. It was not saved.', 'authflowsync-hitobito' )
+                );
+            }
+        }
+
         // Sync log_level → enable_logging so the upstream logger and log-table
         // visibility check ($this->settings->enable_logging) stay consistent.
         if ( isset( $options['log_level'] ) ) {
@@ -477,13 +727,15 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
         // The form submits bypass_user_ids_submitted=1 always, and
         // bypass_user_ids[] only for checked rows.  We compare against every
         // Hitobito-linked user and set/delete the meta accordingly.
-        if ( ! empty( $input['bypass_user_ids_submitted'] ) ) {
+        // Writes user meta, so check the capability here as well: options.php
+        // already did, but this callback also runs on any update_option() call.
+        if ( ! empty( $input['bypass_user_ids_submitted'] ) && current_user_can( 'manage_options' ) ) {
             $checked_ids = isset( $input['bypass_user_ids'] ) && is_array( $input['bypass_user_ids'] )
                 ? array_map( 'intval', $input['bypass_user_ids'] )
                 : array();
 
             $all_hitobito_users = get_users( array(
-                'meta_key' => 'hitobito-auth-subject-identity',
+                'meta_key' => 'authflowsync-subject-identity',
                 'number'   => -1,
                 'fields'   => 'ids',
             ) );
@@ -491,9 +743,9 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
             foreach ( $all_hitobito_users as $uid ) {
                 $uid = intval( $uid );
                 if ( in_array( $uid, $checked_ids, true ) ) {
-                    update_user_meta( $uid, 'hitobito_bypass_role_mapping', '1' );
+                    update_user_meta( $uid, 'authflowsync_bypass_role_mapping', '1' );
                 } else {
-                    delete_user_meta( $uid, 'hitobito_bypass_role_mapping' );
+                    delete_user_meta( $uid, 'authflowsync_bypass_role_mapping' );
                 }
             }
         }
@@ -521,6 +773,12 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
             }
         }
 
+        // ← Hitobito: preselection. Another instance was chosen in simple mode:
+        // its endpoints replace the previous instance's, without "Auto-configure".
+        if ( $simple_after && isset( $options['endpoint_url'] ) && ( $current_values['endpoint_url'] ?? '' ) !== $options['endpoint_url'] ) {
+            $options = $this->apply_instance_selection( $options );
+        }
+
         return $options;
     }
 
@@ -535,8 +793,8 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
      */
     public function admin_menu() {
         add_options_page(
-            __( 'Hitobito Auth - Settings', 'hitobito-auth' ),
-            __( 'Hitobito Auth',            'hitobito-auth' ),
+            __( 'AuthFlow Sync for Hitobito - Settings', 'authflowsync-hitobito' ),
+            __( 'AuthFlow Sync for Hitobito',            'authflowsync-hitobito' ),
             'manage_options',
             $this->options_page_name,
             array( $this, 'settings_page' )
@@ -553,25 +811,25 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
      * @return void  Sends JSON and exits.
      */
     public function ajax_save_user_identity() {
-        check_ajax_referer( 'hitobito_save_user_identity', 'nonce' );
+        check_ajax_referer( 'authflowsync_save_user_identity', 'nonce' );
 
         if ( ! current_user_can( 'manage_options' ) ) {
-            wp_send_json_error( __( 'Permission denied.', 'hitobito-auth' ) );
+            wp_send_json_error( __( 'Permission denied.', 'authflowsync-hitobito' ) );
         }
 
-        $user_id     = intval( isset( $_POST['user_id'] )     ? $_POST['user_id']     : 0 );
+        $user_id     = isset( $_POST['user_id'] ) ? absint( wp_unslash( $_POST['user_id'] ) ) : 0;
         $hitobito_id = isset( $_POST['hitobito_id'] ) ? sanitize_text_field( wp_unslash( $_POST['hitobito_id'] ) ) : '';
         $hitobito_id = trim( $hitobito_id );
 
         if ( ! $user_id || ! get_user_by( 'id', $user_id ) ) {
-            wp_send_json_error( __( 'Invalid user.', 'hitobito-auth' ) );
+            wp_send_json_error( __( 'Invalid user.', 'authflowsync-hitobito' ) );
         }
 
-        $meta_key = 'hitobito-auth-subject-identity';
+        $meta_key = 'authflowsync-subject-identity';
 
         if ( '' === $hitobito_id ) {
             delete_user_meta( $user_id, $meta_key );
-            wp_send_json_success( array( 'message' => __( 'Link removed.', 'hitobito-auth' ) ) );
+            wp_send_json_success( array( 'message' => __( 'Link removed.', 'authflowsync-hitobito' ) ) );
         } else {
             // Warn if another user already has this Hitobito ID.
             $existing = get_users( array(
@@ -584,14 +842,14 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
             if ( ! empty( $existing ) ) {
                 wp_send_json_error( sprintf(
                     /* translators: %1$s: the Hitobito ID being linked. %2$s: the username it is already linked to. */
-                    __( 'Hitobito ID %1$s is already linked to user "%2$s". Remove that link first.', 'hitobito-auth' ),
+                    __( 'Hitobito ID %1$s is already linked to user "%2$s". Remove that link first.', 'authflowsync-hitobito' ),
                     esc_html( $hitobito_id ),
                     esc_html( $existing[0]->user_login )
                 ) );
             }
 
             update_user_meta( $user_id, $meta_key, $hitobito_id );
-            wp_send_json_success( array( 'message' => __( 'Saved.', 'hitobito-auth' ) ) );
+            wp_send_json_success( array( 'message' => __( 'Saved.', 'authflowsync-hitobito' ) ) );
         }
     }
 
@@ -604,40 +862,35 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
      */
     public function settings_page() {
         wp_enqueue_style(
-            'wordpress-hitobito-login-admin',
+            'daggerhart-authflowsync-admin',
             plugin_dir_url( __DIR__ ) . 'css/styles-admin.css',
             array(),
-            Hitobito_Oidc::VERSION,
+            AuthFlowSync_Oidc::VERSION,
             'all'
         );
 
-        $redirect_uri = admin_url( 'admin-ajax.php?action=hitobito-auth-authorize' );
+        $redirect_uri = admin_url( 'admin-ajax.php?action=authflowsync-authorize' );
         if ( $this->settings->alternate_redirect_uri ) {
-            $redirect_uri = site_url( '/hitobito-auth-authorize' );
+            $redirect_uri = site_url( '/authflowsync-authorize' );
         }
 
         $tabs = array(
-            'connection'    => __( 'Connection',    'hitobito-auth' ),
-            'users'         => __( 'Users',         'hitobito-auth' ),
-            'authorization' => __( 'Authorization', 'hitobito-auth' ),
-            'logging'       => __( 'Logging',       'hitobito-auth' ),
+            'connection'    => __( 'Connection',    'authflowsync-hitobito' ),
+            'users'         => __( 'Users',         'authflowsync-hitobito' ),
+            'button'        => __( 'Login button',  'authflowsync-hitobito' ),
+            'authorization' => __( 'Authorization', 'authflowsync-hitobito' ),
+            'logging'       => __( 'Logging',       'authflowsync-hitobito' ),
         );
 
         $section_map = array(
             'connection'    => 'client_settings',
             'users'         => 'user_settings',
+            'button'        => 'login_button_settings',
             'authorization' => 'authorization_settings',
             'logging'       => 'log_settings',
         );
         ?>
         <div class="wrap">
-            <style>
-                #hitobito-settings-form .form-table th { padding-left: 16px; padding-right: 16px; }
-                #hitobito-settings-form .form-table td { padding-right: 16px; }
-                .hitobito-tab-panel > h2                    { padding-left: 16px; }
-                .hitobito-tab-panel .hitobito-format-group  { padding-left: 16px; }
-                #hitobito-settings-footer                   { padding-left: 16px; padding-right: 16px; }
-            </style>
             <h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
 
             <div id="hitobito-warning-banner"
@@ -646,11 +899,11 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
                  role="alert"
                  aria-live="polite">
                 <p>
-                    <strong class="hwb-title"><?php esc_html_e( 'Are you sure? The following role mapping settings may be risky:', 'hitobito-auth' ); ?></strong>
+                    <strong class="hwb-title"><?php esc_html_e( 'Are you sure? The following role mapping settings may be risky:', 'authflowsync-hitobito' ); ?></strong>
                 </p>
                 <ul id="hitobito-warning-list"></ul>
                 <button type="button" class="notice-dismiss" id="hitobito-warning-close">
-                    <span class="screen-reader-text"><?php esc_html_e( 'Dismiss this notice.', 'hitobito-auth' ); ?></span>
+                    <span class="screen-reader-text"><?php esc_html_e( 'Dismiss this notice.', 'authflowsync-hitobito' ); ?></span>
                 </button>
             </div>
 
@@ -708,88 +961,29 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
                                             <button type="button"
                                                     class="button button-secondary"
                                                     id="hitobito-test-connection-btn"
-                                                    data-nonce="<?php echo esc_attr( wp_create_nonce( Hitobito_Connection_Test::NONCE_ACTION ) ); ?>">
-                                                <?php esc_html_e( 'Test Connection', 'hitobito-auth' ); ?>
+                                                    data-nonce="<?php echo esc_attr( wp_create_nonce( AuthFlowSync_Connection_Test::NONCE_ACTION ) ); ?>">
+                                                <?php esc_html_e( 'Test Connection', 'authflowsync-hitobito' ); ?>
                                             </button>
                                             <span id="hitobito-test-connection-result"></span>
                                         </div>
                                         <p class="description">
-                                            <?php esc_html_e( 'Tests the currently saved Client ID, Client Secret and endpoints against Hitobito in a popup — save any changes first.', 'hitobito-auth' ); ?>
+                                            <?php esc_html_e( 'Tests the currently saved Client ID, Client Secret and endpoints against Hitobito in a popup — save any changes first.', 'authflowsync-hitobito' ); ?>
                                         </p>
                                     </td>
                                 </tr>
                             </table>
-                            <script>
-                            (function(){
-                                var btn    = document.getElementById('hitobito-test-connection-btn');
-                                var result = document.getElementById('hitobito-test-connection-result');
-                                if ( ! btn || ! result ) { return; }
-
-                                var testingLabel = <?php echo wp_json_encode( __( 'Testing…', 'hitobito-auth' ) ); ?>;
-                                var blockedLabel = <?php echo wp_json_encode( __( 'Could not open the test window — check your popup blocker.', 'hitobito-auth' ) ); ?>;
-
-                                var popup = null;
-                                var pollTimer = null;
-
-                                function setResult( color, message ) {
-                                    result.textContent = message;
-                                    result.style.color = color;
-                                }
-
-                                function stopPolling() {
-                                    if ( pollTimer ) {
-                                        clearInterval( pollTimer );
-                                        pollTimer = null;
-                                    }
-                                }
-
-                                window.addEventListener( 'message', function( event ) {
-                                    if ( event.origin !== window.location.origin || ! event.data || ! event.data.hitobitoConnectionTest ) {
-                                        return;
-                                    }
-                                    setResult( event.data.success ? '#00a32a' : '#d63638', event.data.message );
-                                    stopPolling();
-                                    if ( popup && ! popup.closed ) {
-                                        popup.close();
-                                    }
-                                    btn.disabled = false;
-                                } );
-
-                                btn.addEventListener( 'click', function(){
-                                    var nonce = btn.getAttribute( 'data-nonce' );
-                                    var url = ( window.ajaxurl || 'admin-ajax.php' ) + '?action=hitobito_test_connection&nonce=' + encodeURIComponent( nonce );
-
-                                    btn.disabled = true;
-                                    setResult( '#646970', testingLabel );
-
-                                    popup = window.open( url, 'hitobito_connection_test', 'width=500,height=650' );
-
-                                    if ( ! popup ) {
-                                        setResult( '#d63638', blockedLabel );
-                                        btn.disabled = false;
-                                        return;
-                                    }
-
-                                    stopPolling();
-                                    pollTimer = setInterval( function(){
-                                        if ( popup.closed ) {
-                                            stopPolling();
-                                            btn.disabled = false;
-                                        }
-                                    }, 500 );
-                                } );
-                            })();
-                            </script>
                         <?php endif; ?>
 
-                        <?php if ( isset( $section_map[ $id ] ) && null !== $section_map[ $id ] ) : ?>
-                            <table class="form-table" role="presentation">
-                                <?php do_settings_fields( $this->options_page_name, $section_map[ $id ] ); ?>
-                            </table>
+                        <?php if ( 'button' === $id ) : ?>
+                            <?php $this->do_login_button_preview(); ?>
                         <?php endif; ?>
+
+                        <table class="form-table" role="presentation">
+                            <?php do_settings_fields( $this->options_page_name, $section_map[ $id ] ); ?>
+                        </table>
 
                         <?php if ( 'logging' === $id && $this->settings->enable_logging ) : ?>
-                            <h2><?php esc_html_e( 'Logs', 'hitobito-auth' ); ?></h2>
+                            <h2><?php esc_html_e( 'Logs', 'authflowsync-hitobito' ); ?></h2>
                             <div id="logger-table-wrapper">
                                 <?php echo $this->logger->get_logs_table(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- logger escapes all output internally ?>
                             </div>
@@ -801,12 +995,12 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
 
                 <div id="hitobito-settings-footer" style="padding-top:10px;border-top:1px solid #dcdcde;margin-top:20px;">
                     <p class="description" style="margin-bottom:6px;">
-                        <strong><?php esc_html_e( 'Redirect URI', 'hitobito-auth' ); ?></strong>
+                        <strong><?php esc_html_e( 'Redirect URI', 'authflowsync-hitobito' ); ?></strong>
                         <code><?php echo esc_url( $redirect_uri ); ?></code>
                     </p>
                     <p class="description" style="margin-bottom:12px;">
-                        <strong><?php esc_html_e( 'Login Button Shortcode', 'hitobito-auth' ); ?></strong>
-                        <code>[hitobito_login_button]</code>
+                        <strong><?php esc_html_e( 'Login Button Shortcode', 'authflowsync-hitobito' ); ?></strong>
+                        <code>[authflowsync_login_button]</code>
                     </p>
                     <div id="hitobito-submit-wrap">
                         <?php submit_button(); ?>
@@ -815,231 +1009,6 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
             </form>
         </div>
 
-        <script>
-        (function () {
-            var panels      = document.querySelectorAll( '.hitobito-tab-panel' );
-            var links       = document.querySelectorAll( '.hitobito-tab-link' );
-            var STORAGE_KEY = 'hitobito_active_tab';
-
-            function activate( tabId ) {
-                panels.forEach( function ( p ) { p.style.display = 'none'; } );
-                links.forEach(  function ( l ) { l.classList.remove( 'nav-tab-active' ); } );
-
-                var panel = document.getElementById( 'hitobito-tab-' + tabId );
-                if ( panel ) { panel.style.display = ''; }
-
-                links.forEach( function ( l ) {
-                    if ( l.getAttribute( 'data-tab' ) === tabId ) { l.classList.add( 'nav-tab-active' ); }
-                } );
-
-
-                try { sessionStorage.setItem( STORAGE_KEY, tabId ); } catch ( e ) {}
-            }
-
-            // Exposed so hitobito-settings-page.js can switch away from a tab
-            // that Simple Mode just hid (e.g. Logging) without duplicating
-            // this activation logic.
-            window.hitobitoActivateTab = activate;
-
-            links.forEach( function ( link ) {
-                link.addEventListener( 'click', function ( e ) {
-                    e.preventDefault();
-                    activate( link.getAttribute( 'data-tab' ) );
-                } );
-            } );
-
-            var saved = '';
-            try { saved = sessionStorage.getItem( STORAGE_KEY ) || ''; } catch ( e ) {}
-            activate( saved || ( links.length ? links[0].getAttribute( 'data-tab' ) : '' ) );
-        } )();
-        </script>
-        <script>
-        (function () {
-            /* ── Role mapping field warnings ─────────────────────────────────── */
-            var banner     = document.getElementById( 'hitobito-warning-banner' );
-            var bannerList = document.getElementById( 'hitobito-warning-list' );
-            var closeBtn   = document.getElementById( 'hitobito-warning-close' );
-            var dismissed  = false;
-
-            if ( ! banner || ! bannerList ) { return; }
-
-            if ( closeBtn ) {
-                closeBtn.addEventListener( 'click', function () {
-                    dismissed = true;
-                    banner.style.display = 'none';
-                } );
-            }
-
-            /** Split a comma-separated field value into trimmed, non-empty tokens. */
-            function tokenize( value ) {
-                return value.split( ',' )
-                    .map( function ( t ) { return t.trim(); } )
-                    .filter( function ( t ) { return t !== ''; } );
-            }
-
-            /* ── Per-field classifiers ───────────────────────────────────────── */
-            function classifyGroup( input ) {
-                var hasStar = tokenize( input.value ).some( function ( t ) { return t === '*'; } );
-                input.classList.toggle( 'hitobito-field-danger',  hasStar );
-                input.classList.toggle( 'hitobito-field-warning', false );
-            }
-
-            function classifyRoleClass( input ) {
-                var tokens       = tokenize( input.value );
-                var hasPureStar  = tokens.some( function ( t ) { return t === '*'; } );
-                var hasWildPart  = ! hasPureStar && tokens.some( function ( t ) { return t.indexOf( '*' ) !== -1; } );
-                input.classList.toggle( 'hitobito-field-danger',  hasPureStar );
-                input.classList.toggle( 'hitobito-field-warning', hasWildPart );
-            }
-
-            function classifyWpRole( select ) {
-                // Checks the slug (option value), not the translated display name —
-                // so this is language-independent regardless of WordPress locale.
-                var isAdmin = select.value === 'administrator';
-                select.classList.toggle( 'hitobito-field-danger',  isAdmin );
-                select.classList.toggle( 'hitobito-field-warning', false );
-            }
-
-            /**
-             * Classify all three fields in a mapping row. Uses cells() by DOM
-             * index rather than td:nth-child(), which misbehaves on detached rows.
-             */
-            function classifyRow( row ) {
-                var cells = row.cells; // HTMLCollection of <td> elements in this row
-                if ( ! cells ) { return; }
-
-                // col 0 → Group ID
-                if ( cells[0] ) {
-                    var g = cells[0].querySelector( 'input[type="text"]' );
-                    if ( g ) { classifyGroup( g ); }
-                }
-                // col 1 → Role class
-                if ( cells[1] ) {
-                    var r = cells[1].querySelector( 'input[type="text"]' );
-                    if ( r ) { classifyRoleClass( r ); }
-                }
-                // col 2 → WP role dropdown
-                if ( cells[2] ) {
-                    var s = cells[2].querySelector( 'select' );
-                    if ( s ) { classifyWpRole( s ); }
-                }
-            }
-
-            /* ── Banner content builder ──────────────────────────────────────── */
-            function collectWarnings() {
-                var warnings = [];
-                var mappingBody = document.getElementById( 'hitobito-role-mappings-body' );
-                if ( ! mappingBody ) { return warnings; }
-
-                var rows = mappingBody.rows; // HTMLCollection — live, no querySelectorAll needed
-                for ( var n = 0; n < rows.length; n++ ) {
-                    var row   = rows[ n ];
-                    var cells = row.cells;
-                    var num   = n + 1;
-
-                    if ( cells[0] ) {
-                        var g  = cells[0].querySelector( 'input[type="text"]' );
-                        if ( g ) {
-                            var gt = tokenize( g.value );
-                            if ( gt.some( function ( t ) { return t === '*'; } ) ) {
-                                warnings.push( 'Mapping #' + num + ': Group ID is <strong>*</strong> &mdash; applies to <strong>all Hitobito groups</strong>.' );
-                            }
-                        }
-                    }
-
-                    if ( cells[1] ) {
-                        var r  = cells[1].querySelector( 'input[type="text"]' );
-                        if ( r ) {
-                            var rt = tokenize( r.value );
-                            if ( rt.some( function ( t ) { return t === '*'; } ) ) {
-                                warnings.push( 'Mapping #' + num + ': Role class is <strong>*</strong> &mdash; matches <strong>any Hitobito role</strong>.' );
-                            } else if ( rt.some( function ( t ) { return t.indexOf( '*' ) !== -1; } ) ) {
-                                warnings.push( 'Mapping #' + num + ': Role class contains a wildcard &mdash; matches <strong>multiple role types</strong>.' );
-                            }
-                        }
-                    }
-
-                    if ( cells[2] ) {
-                        var s  = cells[2].querySelector( 'select' );
-                        if ( s && s.value === 'administrator' ) {
-                            warnings.push( 'Mapping #' + num + ': WordPress role is <strong>Administrator</strong> &mdash; grants <strong>full site control</strong> to matching users.' );
-                        }
-                    }
-                }
-                return warnings;
-            }
-
-            function updateBanner() {
-                var warnings = collectWarnings();
-                if ( warnings.length === 0 ) {
-                    banner.style.display = 'none';
-                    bannerList.innerHTML = '';
-                    dismissed = false;
-                    return;
-                }
-                bannerList.innerHTML = warnings
-                    .map( function ( w ) { return '<li>' + w + '</li>'; } )
-                    .join( '' );
-                if ( ! dismissed ) {
-                    banner.style.display = '';
-                }
-            }
-
-            /* ── Attach listeners to the mapping table body ──────────────────── */
-            function initMappingBody( mappingBody ) {
-                // Classify all rows present at load time.
-                var rows = mappingBody.rows;
-                for ( var i = 0; i < rows.length; i++ ) { classifyRow( rows[i] ); }
-                updateBanner();
-
-                // Live updates as the user types or changes a dropdown.
-                mappingBody.addEventListener( 'input', function ( e ) {
-                    var row = e.target.closest ? e.target.closest( 'tr' ) : null;
-                    if ( ! row ) {
-                        // Fallback for very old browsers — walk up manually.
-                        var el = e.target;
-                        while ( el && el.nodeName !== 'TR' ) { el = el.parentNode; }
-                        row = el;
-                    }
-                    if ( row ) { classifyRow( row ); }
-                    dismissed = false;
-                    updateBanner();
-                } );
-                mappingBody.addEventListener( 'change', function ( e ) {
-                    var row = e.target.closest ? e.target.closest( 'tr' ) : null;
-                    if ( ! row ) {
-                        var el = e.target;
-                        while ( el && el.nodeName !== 'TR' ) { el = el.parentNode; }
-                        row = el;
-                    }
-                    if ( row ) { classifyRow( row ); }
-                    dismissed = false;
-                    updateBanner();
-                } );
-
-                // Watch for dynamically added rows (via "Add mapping" button).
-                var observer = new MutationObserver( function ( mutations ) {
-                    mutations.forEach( function ( m ) {
-                        m.addedNodes.forEach( function ( node ) {
-                            if ( node.nodeName === 'TR' ) { classifyRow( node ); }
-                        } );
-                    } );
-                    dismissed = false;
-                    updateBanner();
-                } );
-                observer.observe( mappingBody, { childList: true } );
-            }
-
-            // The Users tab may be hidden on load — run init immediately since
-            // querySelector/classList work on hidden elements, but also re-run
-            // once when the Users tab is first activated (in case the tab
-            // switcher rebuilds the DOM in the future).
-            var mappingBody = document.getElementById( 'hitobito-role-mappings-body' );
-            if ( mappingBody ) {
-                initMappingBody( mappingBody );
-            }
-        } )();
-        </script>
         <?php
     }
 
@@ -1068,7 +1037,7 @@ class Hitobito_Settings_Page extends Hitobito_Oidc_Settings_Page {
                    data-toggle-target="simple-mode">
             <label for="<?php print esc_attr( $key ); ?>" class="hitobito-toggle-switch"></label>
             <label for="<?php print esc_attr( $key ); ?>" style="margin: 0; cursor: pointer;">
-                <?php echo $value ? esc_html__( 'Simple Mode (On)', 'hitobito-auth' ) : esc_html__( 'Advanced Mode (Off)', 'hitobito-auth' ); ?>
+                <?php echo $value ? esc_html__( 'Simple Mode (On)', 'authflowsync-hitobito' ) : esc_html__( 'Advanced Mode (Off)', 'authflowsync-hitobito' ); ?>
             </label>
         </div>
         <?php

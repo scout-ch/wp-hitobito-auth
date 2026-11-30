@@ -8,8 +8,8 @@ export WP_CLI_ALLOW_ROOT=1
 # Activate the plugin.
 cd "/app"
 echo "Activating plugin..."
-if ! wp plugin is-active wordpress-hitobito-login 2>/dev/null; then
-	wp plugin activate wordpress-hitobito-login --quiet
+if ! wp plugin is-active authflowsync-hitobito 2>/dev/null; then
+	wp plugin activate authflowsync-hitobito --quiet
 fi
 
 echo "Done!"

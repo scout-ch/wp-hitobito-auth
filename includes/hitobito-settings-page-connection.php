@@ -2,7 +2,7 @@
 /**
  * Connection tab — field definitions and renderer.
  *
- * @package   MiData Auth
+ * @package   AuthFlow Sync for Hitobito
  * @category  Settings
  * @author    Pfadi Laupen
  * @copyright 2025 Pfadi Laupen
@@ -14,14 +14,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Trait Hitobito_Settings_Page_Connection
+ * Trait AuthFlowSync_Settings_Page_Connection
  *
  * All methods related to the Connection tab:
  *  - Hitobito URL dropdown (simple mode) with auto-derived endpoint fields
  *  - Endpoint URL helpers (base map, suffix map, URL normalisation)
  *  - do_select_custom() renderer
  */
-trait Hitobito_Settings_Page_Connection {
+trait AuthFlowSync_Settings_Page_Connection {
 
     /**
      * Provide select options for the Hitobito URL field.
@@ -30,13 +30,13 @@ trait Hitobito_Settings_Page_Connection {
      */
     protected function get_endpoint_url_field_choices() {
         $choices = array(
-            'pbs_prod'   => __( 'PRODUCTION MiData [db.scout.ch]',   'hitobito-auth' ),
-            'pbs_test'   => __( 'TEST MiData [pbs.puzzle.ch]',        'hitobito-auth' ),
-            'jubla_prod' => __( 'PRODUCTION jubla.db [db.jubla.ch]',  'hitobito-auth' ),
-            'jubla_test' => __( 'TEST jubla.db [jubla.puzzle.ch]',    'hitobito-auth' ),
-            'custom'     => __( 'Custom URL…',                        'hitobito-auth' ),
+            'pbs_prod'   => __( 'PRODUCTION MiData [db.scout.ch]',   'authflowsync-hitobito' ),
+            'pbs_test'   => __( 'TEST MiData [pbs.puzzle.ch]',        'authflowsync-hitobito' ),
+            'jubla_prod' => __( 'PRODUCTION jubla.db [db.jubla.ch]',  'authflowsync-hitobito' ),
+            'jubla_test' => __( 'TEST jubla.db [jubla.puzzle.ch]',    'authflowsync-hitobito' ),
+            'custom'     => __( 'Custom URL…',                        'authflowsync-hitobito' ),
         );
-        return apply_filters( 'hitobito_endpoint_url_field_choices', $choices );
+        return apply_filters( 'authflowsync_endpoint_url_field_choices', $choices );
     }
 
     /**
@@ -45,7 +45,7 @@ trait Hitobito_Settings_Page_Connection {
      * @return array<string,string>
      */
     protected function get_endpoint_url_base_map() {
-        return apply_filters( 'hitobito_endpoint_url_base_map', $this->endpoint_url_base_map );
+        return AuthFlowSync_Option_Settings::get_instance_base_urls();
     }
 
     /**
@@ -113,7 +113,7 @@ trait Hitobito_Settings_Page_Connection {
         $select_id          = $field['key'];
         $custom_key         = ! empty( $field['custom_key'] )         ? $field['custom_key']         : $select_id . '_custom';
         $custom_value       = ! empty( $field['custom_value'] )       ? $field['custom_value']       : 'custom';
-        $custom_label       = ! empty( $field['custom_label'] )       ? $field['custom_label']       : __( 'Custom', 'hitobito-auth' );
+        $custom_label       = ! empty( $field['custom_label'] )       ? $field['custom_label']       : __( 'Custom', 'authflowsync-hitobito' );
         $custom_placeholder = isset( $field['custom_placeholder'] )   ? $field['custom_placeholder'] : '';
         $disabled           = ( ! empty( $field['disabled'] ) && boolval( $field['disabled'] ) === true );
 
@@ -138,6 +138,9 @@ trait Hitobito_Settings_Page_Connection {
             <select id="<?php print esc_attr( $select_id ); ?>"
                     name="<?php print esc_attr( $field['name'] ); ?>"
                     class="hitobito-endpoint-select"
+                    data-custom-input="<?php print esc_attr( $custom_input_id ); ?>"
+                    data-custom-value="<?php print esc_attr( $custom_value ); ?>"
+                    data-base-map="<?php print esc_attr( (string) wp_json_encode( $this->get_endpoint_url_base_map() ) ); ?>"
                     <?php echo $disabled ? ' disabled' : ''; ?>>
                 <?php foreach ( $display_options as $value => $text ) : ?>
                     <option value="<?php print esc_attr( $value ); ?>" <?php selected( $value, $select_value ); ?>><?php print esc_html( $text ); ?></option>
@@ -168,38 +171,6 @@ trait Hitobito_Settings_Page_Connection {
             }
         }
         ?>
-        <script>
-        (function(){
-            var selectEl    = document.getElementById('<?php print esc_js( $select_id ); ?>');
-            var inputEl     = document.getElementById('<?php print esc_js( $custom_input_id ); ?>');
-            var customValue = '<?php print esc_js( $custom_value ); ?>';
-            var baseMap     = <?php print wp_json_encode( $this->get_endpoint_url_base_map() ); ?>;
-            var suffixMap   = <?php print wp_json_encode( $suffix_map ); ?>;
-            var hiddenIds   = {};
-            
-            // Expose baseMap to window so HitobitoAutoConfig can access it
-            window.hitobitoEndpointBaseMap = baseMap;
-            
-            <?php foreach ( $suffix_map as $target_key => $suffix ) : ?>
-            hiddenIds['<?php print esc_js( $target_key ); ?>'] = 'hitobito-hidden-<?php print esc_js( $target_key ); ?>';
-            <?php endforeach; ?>
-
-            function toggleCustomInput() {
-                if ( inputEl ) {
-                    inputEl.style.display = ( selectEl && selectEl.value === customValue ) ? '' : 'none';
-                }
-            }
-            function addScheme( v ) {
-                if ( ! v ) { return ''; }
-                return /^https?:\/\//i.test( v ) ? v : 'https://' + v;
-            }
-            // ← Old hidden field updating logic removed - endpoints are now auto-discovered via button
-            // The baseMap and suffixMap variables are still made available to window for HitobitoAutoConfig.js
-            if ( selectEl ) { selectEl.addEventListener( 'change', toggleCustomInput ); }
-            if ( inputEl )  { inputEl.addEventListener( 'input', toggleCustomInput ); }
-            toggleCustomInput();
-        })();
-        </script>
         <?php
         $this->do_field_description( $field );
     }

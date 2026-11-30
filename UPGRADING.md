@@ -2,7 +2,7 @@
 
 This plugin is a fork of [oidc-wp/openid-connect-generic](https://github.com/oidc-wp/openid-connect-generic).
 Upstream's files stay in place; the Hitobito behaviour is layered on top as
-subclasses (`Hitobito_Plugin`, `Hitobito_Client_Wrapper`, …), so an upstream
+subclasses (`AuthFlowSync_Plugin`, `AuthFlowSync_Client_Wrapper`, …), so an upstream
 release is a merge, not a rewrite. Everything runs through one script:
 
 ```bash
@@ -66,21 +66,26 @@ git add -A && git commit          # or: git merge --abort
 **After every merge**, by hand (no check covers these):
 
 - `composer phpstan` and `composer phpunit`, then **log in for real**.
-- **Constructor signatures.** `Hitobito_Plugin::init()` calls
+- **Constructor signatures.** `AuthFlowSync_Plugin::init()` calls
   `new OpenID_Connect_Generic_Client( … )` positionally; 3.11.3 grew it from
   10 to 14 arguments. Check every upstream constructor the Hitobito classes call.
 - **Hooks in upstream `register()` / `init()`.** The Hitobito subclasses mirror
   those bodies (marked `← upstream`); mirror any new hook.
+- **Upgrade steps in upstream `upgrade()`.** `AuthFlowSync_Plugin::upgrade()`
+  replaces it: upstream compares the stored version with its own release
+  numbers (`3.11.4`), and this plugin stores its 0.x version there, so every
+  upstream step would run on every update. Decide per step whether it applies
+  and port it against this plugin's version.
 - **New defaults in upstream `bootstrap()`** go into
-  `Hitobito_Option_Settings::get_tab_defaults()`.
+  `AuthFlowSync_Option_Settings::get_tab_defaults()`.
 - **`composer.json` / `composer.lock` changed?** Refresh `vendor/`, see below.
 
 ## Checks
 
 | command | what it does |
 | --- | --- |
-| `doctor` | Text check: fails if upstream's version of an invariant, an upstream name, or upstream's text domain is back, if a `fork-renames.tsv` row would make `patch` rewrite its own output, if shipped PHP uses heredoc syntax, or if `phpcs.xml.dist`'s text domain differs from the plugin header. Runs in CI and in `merge`. |
-| `patch` | Re-applies invariants, then renames, re-prunes tooling, rewrites upstream's text domain to the one from the plugin header. Idempotent. |
+| `doctor` | Text check: fails if upstream's version of an invariant, an upstream name, or upstream's text domain is back, if a workflow other than this fork's `ci-*.yml` is tracked (it would run with this repository's secrets), if a `fork-renames.tsv` row would make `patch` rewrite its own output, if shipped PHP uses heredoc syntax or literal script/style tags, if an upstream PHP file lacks the `ABSPATH` guard, or if `phpcs.xml.dist`'s text domain differs from the plugin header. Runs in CI and in `merge`. |
+| `patch` | Re-applies invariants, then renames, re-prunes tooling, rewrites upstream's text domain to the one from the plugin header, inserts missing `ABSPATH` guards. Idempotent. |
 | `learn` | Re-derives `fork-invariants.tsv` from the current delta (after refactors). |
 | `verify` | Loads the PHP with WordPress stubbed (local `php`, else a throwaway Docker container; no DB, no dev deps). |
 
@@ -102,15 +107,17 @@ git add -A && git commit          # or: git merge --abort
 
 **What `verify` misses: call sites.** In 3.11.3,
 `OpenID_Connect_Generic_Login_Form::register()` gained a third argument; the
-declaration was fine, the call in `Hitobito_Plugin::init()` was not. Only
+declaration was fine, the call in `AuthFlowSync_Plugin::init()` was not. Only
 `composer phpstan` (config: `phpstan.neon.dist`) finds that.
 
 ## WordPress.org plugin check
 
-The plugin is published on WordPress.org as **`hitobito-auth`**, and its
-automated scan rejects some things upstream does. Two rules affect merges:
+The plugin is published on WordPress.org as **`authflowsync-hitobito`** ("AuthFlow
+Sync for Hitobito"; the first submission as `hitobito-auth` was refused because a
+third-party project name may not lead the plugin name). The review and its automated
+scan reject some things upstream does. These rules affect merges:
 
-- **Text domain must be the slug, `hitobito-auth`.** It is set in the
+- **Text domain must be the slug, `authflowsync-hitobito`.** It is set in the
   `Text Domain:` header of `openid-connect-generic.php`, and `patch` rewrites
   upstream's domain to whatever the header says. `phpcs.xml.dist`
   (`WordPress.WP.I18n` → `text_domain`) must hold the same value; `doctor`
@@ -122,11 +129,43 @@ automated scan rejects some things upstream does. Two rules affect merges:
   `sprintf()`. A multi-line construct can't be a `fork-invariants.tsv` row, so
   `doctor` greps for it instead and `patch` does **not** fix it — if a merge
   brings one back, rewrite it by hand as `sprintf()` or plain strings.
+- **Shortcode output is escaped with `esc_url()`**, not `esc_url_raw()`
+  (`[authflowsync_auth_url]`, and the login button's `href`). Both are
+  `fork-invariants.tsv` rows. `get_authentication_url()` itself stays raw:
+  `wp_redirect()` uses it too, and `esc_url()` would turn `&` into `&#038;`.
+- **No literal script or style tags in PHP**: scripts and styles are
+  enqueued. Upstream's `remove_login_form()` printed one on `login_footer`
+  (priority 99, after footer scripts are printed), so it now calls
+  `wp_print_inline_script_tag()`. A multi-line edit, so `doctor` greps for the
+  tags and `patch` does **not** fix it. The scan is textual: don't write the
+  tags out in comments either.
+- **Bundled libraries must be current.** `firebase/php-jwt` is `^7.2`, which
+  needs PHP 8.0 (`Requires PHP: 8.0`). Upstream pins `^6.10` and `>=7.4`; both
+  are `fork-invariants.tsv` rows on `composer.json`. When `patch` rewrites them,
+  refresh `vendor/` (see below). php-jwt 7 rejects RSA keys under 2048 bits;
+  the Hitobito instances (MiData, jubla.db, production and test) use 2048.
+- **No `ini_set()`** in shipped code: PHP settings may not be changed
+  globally. Upstream's `xdebug.var_display_max_depth` call in the log table is
+  a `fork-invariants.tsv` row.
+- **Every shipped PHP file refuses direct access** (`defined( 'ABSPATH' ) ||
+  exit;`). Upstream's files have no guard, and an inserted line can't be a
+  `fork-invariants.tsv` row, so `patch` inserts it after the file's first
+  docblock in `openid-connect-generic.php`, `includes/openid-connect-generic-*.php`
+  and `includes/functions.php` (new upstream files included), and `doctor`
+  fails if one is missing. The Hitobito layer's own files carry it by hand.
 
 Before uploading a release, run the [Plugin Check](https://wordpress.org/plugins/plugin-check/)
-plugin (`wp plugin check hitobito-auth`). It covers rules `doctor` doesn't.
+plugin (`wp plugin check authflowsync-hitobito`). It covers rules `doctor` doesn't.
+The dev containers (`docker-compose.yml`) mount only the paths the release zip ships
+into `wp-content/plugins/authflowsync-hitobito`, so Plugin Check, in the admin or
+via WP-CLI, sees what WordPress.org receives. If you change what `.gitattributes`
+export-ignores, update those mounts in both services.
 
 ## Fork invariants
+
+Rows quote upstream's raw text. `doctor` and `patch` also match the renamed
+form of that text (`fork-renames.tsv` applied), because once `patch` has run,
+an upstream line sits in the file renamed and a raw match would miss it.
 
 `tools/upstream/fork-invariants.tsv` lists the upstream members widened from
 `private` to `protected`, and two factory calls changed from `self` to
@@ -159,7 +198,7 @@ So every upstream name is renamed per `tools/upstream/fork-renames.tsv`,
 applied by `patch` to all upstream-derived files (`openid-connect-generic.php`,
 `includes/openid-connect-generic-*.php`, `includes/functions.php`, upstream's
 tests, `phpstan.neon.dist`, `HOWTO.md`). Filenames stay upstream's so merges
-line up; `Hitobito_Plugin::hitobito_autoload()` maps `Hitobito_Oidc_*` classes
+line up; `AuthFlowSync_Plugin::authflowsync_autoload()` maps `AuthFlowSync_Oidc_*` classes
 to them. The Composer autoloader is renamed via `config.autoloader-suffix` in
 `composer.json`.
 
@@ -168,7 +207,7 @@ to `fork-renames.tsv`, run `patch`.
 
 **No migration from 0.2.0** (no installs existed): old settings, user links and
 logs are not read, and the redirect URI must be re-registered with Hitobito
-(shown on the settings page). Settings now live in `hitobito_auth_settings`;
+(shown on the settings page). Settings now live in `authflowsync_settings`;
 0.2.0 actually used upstream's `openid_connect_generic_settings`, because
 upstream reads `self::OPTION_NAME`.
 
@@ -211,38 +250,78 @@ has unmerged releases. They always exit 0, hit the network at most once per
 retry next time) or when there is no news, and never overwrite a foreign hook.
 `.git/hooks` is not versioned, hence once per clone. CI reports the same.
 
-## CI (Forgejo Actions on Codeberg)
+## CI (GitHub Actions)
 
-[`.forgejo/workflows/upstream.yml`](.forgejo/workflows/upstream.yml):
+Workflows live in `.github/workflows/` and are named `ci-*.yml` on purpose:
+`patch` prunes upstream's own workflow files by path
+(`pruned-upstream-tooling.txt` lists `.github/workflows/release.yml`, among
+others), so a fork workflow with one of upstream's names would be deleted by
+the next merge, or would conflict with it. Keep the prefix for new workflows.
 
-| job | when | runner |
+| workflow | job | when |
 | --- | --- | --- |
-| `fork-invariants` (`doctor`) | push to `main` / PR touching upstream files or tooling | `codeberg-tiny` |
-| `upstream-release-check` (`check`) | Mondays 06:00 UTC, or manual | `codeberg-tiny-lazy` |
+| `ci-tests.yml` | `phpunit` (MariaDB service, PHP 8.1), `phpstan`, `plugin-check` (Plugin Check on the `git archive` export) | push to `main`, PRs, Mondays 06:00 UTC, manual; also called by `ci-release.yml` |
+| `ci-upstream.yml` | `fork-invariants` (`doctor` + `verify`) | push to `main`, PRs, manual |
+| | `upstream-release-check` (`check`) | Mondays 06:00 UTC, or manual |
+| `ci-release.yml` | `check-version` → `tests` → `build` (zip, archive check, `doctor`, Plugin Check) → `github-release` → `wporg` | tag `v*` (`-alpha.N`/`-beta.N`/`-rc.N`: pre-release, GitHub only); manual run = dry run (zip as artifact, nothing published) |
 
-A red release check *is* the notification. Tags are covered by `release.yml`,
-which runs `doctor` itself. Codeberg asks for minimal pipelines, so these jobs
-are text-only, path-filtered and on the smallest (lazy: up to 24h delay)
-runners — keep it that way.
+A red `upstream-release-check` *is* the notification: upstream has a release
+we have not merged (`upstream.sh status`).
 
-Setup, once: Settings → Units → tick **Actions**. Settings → Actions →
-Runners lists the shared runners as *Global* (*Idle* = online); that confirms
-the labels exist, not that this repo may use them.
+Setup, once (Settings → Secrets and variables → Actions):
 
-Gotchas (most fail silently):
+- environment `wordpress-org` (Settings → Environments): required reviewers
+  (approve each WordPress.org deploy), deployment refs limited to tags `v*`, and
+  the **environment** secrets `SVN_USERNAME` / `SVN_PASSWORD` (a WordPress.org
+  account with commit access; the SVN password from the wordpress.org profile's
+  Account & Security, not the login password). Not repository secrets: any
+  workflow on any branch can read those.
+- variable `WPORG_DEPLOY` = `true` to deploy tags to WordPress.org. Without it a
+  tag only creates the GitHub Release.
+- variable `WPORG_SLUG` if the WordPress.org slug is not `authflowsync-hitobito`.
+- a tag ruleset for `v*` (only maintainers create release tags). `check-version`
+  also refuses to publish a tag whose commit is not on `main`.
 
-- **`runs-on`**: only `codeberg-tiny` / `-small` / `-medium` (plus `-lazy`
-  variants). `docker` or `ubuntu-latest` match nothing and the job waits
-  forever for a runner.
-- **Trigger filters swallow runs** without any error: a push outside a
-  `branches:` filter or `paths:` filter produces no run at all. Prefer `if:` on
-  a job when you want visibility.
-- **The Actions sidebar lists workflows from the default branch only**; runs
-  from other branches still appear.
-- **Unset secrets expand to empty strings.** Passing `token: ${{ secrets.X }}`
-  to `actions/checkout` with X unset fails with *"Input required and not
-  supplied: token"*. This workflow uses no secrets.
-- **`'runs-on' key not defined in <job>`** in logs is noise; read further down.
-- **RAM quota includes filesystem writes**, plus 2 GB scratch per container.
-- **Public, free-licence repos only** per Codeberg's policy; not enforced for
-  private repos, but don't rely on it.
+Actions are pinned to commit SHAs (comment = version); bump them deliberately.
+
+The Group Explorer (`tools/hitobito-group-explorer`) is a public submodule,
+referenced by HTTPS in `.gitmodules`, so CI and every clone fetch it without
+credentials. `git archive` never includes submodules, so `build` adds its
+`dist/hitobito-group-explorer.html` as `assets/hitobito-group-explorer.html`.
+Existing clones that still have the old SSH URL: `git submodule sync`.
+
+The `wporg` job deploys exactly the checked zip: it syncs it into SVN `trunk/`,
+`.wordpress-org/` into SVN `assets/` (banners, icons, screenshots), copies
+`trunk` to `tags/<version>` and refuses to overwrite an existing tag.
+
+Releasing: bump `Version:` and `const VERSION` in `openid-connect-generic.php`
+and `Stable tag:` in `readme.txt` (`check-version` fails on any mismatch),
+add the changelog entry, then `git tag v<version> && git push origin v<version>`.
+
+Pre-releases: tag `v<X.Y.Z>-alpha.N`, `-beta.N` or `-rc.N` (e.g. `v0.4.0-rc.1`).
+`Version:`, `const VERSION` and `Stable tag:` carry the full version (`0.4.0-rc.1`):
+Plugin Check reports `Stable tag` != `Version` as an error. Harmless, since a
+pre-release never reaches WordPress.org; the next stable release sets all three again.
+The result is a GitHub Release marked *Pre-release* (never *Latest*), with the zip
+for testers; the `wporg` job is skipped, because everything in WordPress.org SVN
+reaches every site. PHP's `version_compare()` orders `0.4.0-rc.1` before `0.4.0`.
+Other tag shapes (`v1.0`, `v1.0.0-test`) fail `check-version`.
+`check-version` also refuses a version that is not newer than every existing
+`v*` tag (`v1.2.3` after `v1.3.2`, or `v1.3.2-rc.1` after `v1.3.2`): sites would
+never update to it. Comparison and its self-test: `tools/release/check-version-order.py`
+(`--self-test` runs the cases).
+
+Local runs: `ci-local -l` lists the jobs, `ci-local -W .github/workflows/ci-tests.yml -j phpunit`
+runs one with act. The MariaDB service is reached on `127.0.0.1` both on GitHub
+and under act (published port, job on the host network); not as `db`, which
+under act can resolve to another database. `plugin-check` does not run under
+act (wp-env refuses to run as root): use the dev container's `plugin-check`.
+
+Gotchas:
+
+- **`schedule` runs only from the default branch**, and GitHub disables
+  scheduled workflows in public repositories after 60 days without activity
+  (Actions tab → enable again).
+- **Unset secrets expand to empty strings.** The jobs that need one check it
+  and fail with a message saying which.
+- **`pull_request` from forks** gets no secrets; only `ci-release.yml` uses any.

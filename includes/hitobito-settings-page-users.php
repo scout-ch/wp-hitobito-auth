@@ -2,7 +2,7 @@
 /**
  * Users tab — field renderers and role-mapping helpers.
  *
- * @package   MiData Auth
+ * @package   AuthFlow Sync for Hitobito
  * @category  Settings
  * @author    Pfadi Laupen
  * @copyright 2025 Pfadi Laupen
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Trait Hitobito_Settings_Page_Users
+ * Trait AuthFlowSync_Settings_Page_Users
  *
  * All methods related to the Users tab:
  *  - do_user_format_group()   — compact multi-field format-string editor
@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *  - get_wp_role_mapping_choices() / get_role_none_value()
  *  - sanitize_role_mapping_entries()
  */
-trait Hitobito_Settings_Page_Users {
+trait AuthFlowSync_Settings_Page_Users {
 
     /**
      * Render all user-field format strings as one compact group: a label and
@@ -43,7 +43,7 @@ trait Hitobito_Settings_Page_Users {
                 <div class="hfg-header-empty"></div>
                 <div class="hfg-header-empty"></div>
                 <div class="hfg-header-label">
-                    <?php esc_html_e( 'Update on login', 'hitobito-auth' ); ?>
+                    <?php esc_html_e( 'Update on login', 'authflowsync-hitobito' ); ?>
                 </div>
             </div>
             <?php foreach ( $sub_fields as $key => $label ) :
@@ -76,7 +76,7 @@ trait Hitobito_Settings_Page_Users {
                                    <?php checked( $update_val, true ); ?>>
                         <?php else : ?>
                             <span class="hfg-never">
-                                <?php esc_html_e( 'never', 'hitobito-auth' ); ?>
+                                <?php esc_html_e( 'never', 'authflowsync-hitobito' ); ?>
                             </span>
                         <?php endif; ?>
                     </div>
@@ -111,24 +111,26 @@ trait Hitobito_Settings_Page_Users {
 
         $role_choices = $this->get_wp_role_mapping_choices();
         $next_index   = count( $stored );
+        // Blank row for "Add mapping"; read by hitobito-settings-users.js.
+        $template_html = $this->render_role_mapping_row( $base_name, $role_choices, array( 'group' => '', 'role' => '', 'wp_role' => '' ), '__index__', false );
         ?>
         <div class="hitobito-role-mappings-field">
             <table class="widefat striped hitobito-role-mappings-table">
                 <thead>
                     <tr>
                         <th>
-                            <?php esc_html_e( 'Group ID(s)', 'hitobito-auth' ); ?>
-                            <br><small><?php esc_html_e( 'comma-separated or *', 'hitobito-auth' ); ?></small>
+                            <?php esc_html_e( 'Group ID(s)', 'authflowsync-hitobito' ); ?>
+                            <br><small><?php esc_html_e( 'comma-separated or *', 'authflowsync-hitobito' ); ?></small>
                         </th>
                         <th>
-                            <?php esc_html_e( 'Role class(es)', 'hitobito-auth' ); ?>
-                            <br><small><?php esc_html_e( 'comma-separated or *', 'hitobito-auth' ); ?></small>
+                            <?php esc_html_e( 'Role class(es)', 'authflowsync-hitobito' ); ?>
+                            <br><small><?php esc_html_e( 'comma-separated or *', 'authflowsync-hitobito' ); ?></small>
                         </th>
-                        <th><?php esc_html_e( 'WordPress role', 'hitobito-auth' ); ?></th>
-                        <th><?php esc_html_e( 'Actions', 'hitobito-auth' ); ?></th>
+                        <th><?php esc_html_e( 'WordPress role', 'authflowsync-hitobito' ); ?></th>
+                        <th><?php esc_html_e( 'Actions', 'authflowsync-hitobito' ); ?></th>
                     </tr>
                 </thead>
-                <tbody id="hitobito-role-mappings-body" data-next-index="<?php print esc_attr( strval( $next_index ) ); ?>">
+                <tbody id="hitobito-role-mappings-body" data-next-index="<?php print esc_attr( strval( $next_index ) ); ?>" data-row-template="<?php print esc_attr( $template_html ); ?>">
                     <?php foreach ( $stored as $index => $mapping ) : ?>
                         <?php $this->render_role_mapping_row( $base_name, $role_choices, $mapping, strval( $index ) ); ?>
                     <?php endforeach; ?>
@@ -136,41 +138,10 @@ trait Hitobito_Settings_Page_Users {
             </table>
             <p>
                 <button type="button" class="button" id="hitobito-add-role-mapping">
-                    <?php esc_html_e( 'Add mapping', 'hitobito-auth' ); ?>
+                    <?php esc_html_e( 'Add mapping', 'authflowsync-hitobito' ); ?>
                 </button>
             </p>
         </div>
-        <?php
-        $template_html = $this->render_role_mapping_row( $base_name, $role_choices, array( 'group' => '', 'role' => '', 'wp_role' => '' ), '__index__', false );
-        ?>
-        <script>
-        (function(){
-            var body = document.getElementById('hitobito-role-mappings-body');
-            if ( ! body ) { return; }
-            var templateHtml = <?php print wp_json_encode( $template_html ); ?>;
-            var addButton = document.getElementById('hitobito-add-role-mapping');
-
-            function addRow() {
-                var nextIndex = parseInt( body.getAttribute('data-next-index'), 10 );
-                if ( isNaN( nextIndex ) ) { nextIndex = body.children.length; }
-                var tmp = document.createElement('tbody');
-                tmp.innerHTML = templateHtml.replace(/__index__/g, nextIndex);
-                if ( tmp.firstElementChild ) { body.appendChild( tmp.firstElementChild ); }
-                body.setAttribute( 'data-next-index', nextIndex + 1 );
-            }
-
-            if ( addButton ) {
-                addButton.addEventListener( 'click', function( e ) { e.preventDefault(); addRow(); } );
-            }
-            body.addEventListener( 'click', function( e ) {
-                if ( e.target && e.target.classList.contains('hitobito-delete-role-mapping') ) {
-                    e.preventDefault();
-                    var row = e.target.closest('tr');
-                    if ( row ) { row.parentNode.removeChild( row ); }
-                }
-            });
-        })();
-        </script>
         <?php
         $this->do_field_description( $field );
 
@@ -192,7 +163,7 @@ trait Hitobito_Settings_Page_Users {
         ?>
         <p style="margin-top:16px;padding-top:12px;border-top:1px solid #dcdcde;">
             <button type="button" class="button" id="hitobito-group-explorer-toggle">
-                <?php esc_html_e( 'Explore Groups', 'hitobito-auth' ); ?>
+                <?php esc_html_e( 'Explore Groups', 'authflowsync-hitobito' ); ?>
             </button>
         </p>
         <div id="hitobito-group-explorer-error" class="notice notice-error inline" style="display:none;margin:8px 0 12px;max-width:700px;">
@@ -202,82 +173,8 @@ trait Hitobito_Settings_Page_Users {
             <iframe id="hitobito-group-explorer-frame"
                     data-src="<?php echo esc_url( $group_explorer_src ); ?>"
                     style="width:100%;height:700px;border:none;outline:none;background:transparent;"
-                    title="<?php esc_attr_e( 'Hitobito Group Explorer', 'hitobito-auth' ); ?>"></iframe>
+                    title="<?php esc_attr_e( 'Hitobito Group Explorer', 'authflowsync-hitobito' ); ?>"></iframe>
         </div>
-        <script>
-        (function(){
-            var btn       = document.getElementById('hitobito-group-explorer-toggle');
-            var wrap      = document.getElementById('hitobito-group-explorer-wrap');
-            var frame     = document.getElementById('hitobito-group-explorer-frame');
-            var errorBox  = document.getElementById('hitobito-group-explorer-error');
-            var errorText = document.getElementById('hitobito-group-explorer-error-text');
-            var issuerField = document.getElementById('issuer');
-            if ( ! btn || ! wrap || ! frame || ! errorBox || ! errorText ) { return; }
-
-            var openLabel      = <?php echo wp_json_encode( __( 'Explore Groups', 'hitobito-auth' ) ); ?>;
-            var closeLabel     = <?php echo wp_json_encode( __( 'Hide Group Explorer', 'hitobito-auth' ) ); ?>;
-            var noIssuerText   = <?php echo wp_json_encode( __( 'Set an Issuer URL on the Connection tab first — the Group Explorer needs it to know which Hitobito wagon to load.', 'hitobito-auth' ) ); ?>;
-            var notAvailableText = <?php echo wp_json_encode( __( 'The Group Explorer app is not available in this install.', 'hitobito-auth' ) ); ?>;
-
-            // Bare hostname from the Issuer field: subdomains kept, protocol,
-            // port, path and trailing slash stripped. Delegates to the
-            // browser's own URL parser instead of hand-rolled regex/slicing
-            // so odd input (a path, a query string, a bracketed IPv6 host...)
-            // is handled the same way a real browser would handle it.
-            function issuerDomain() {
-                var raw = ( issuerField ? issuerField.value : '' ).trim();
-                if ( ! raw ) { return ''; }
-                var withProto = /^https?:\/\//i.test( raw ) ? raw : 'https://' + raw;
-                try {
-                    return new URL( withProto ).hostname;
-                } catch ( e ) {
-                    return '';
-                }
-            }
-
-            function isVisible( el ) {
-                return el.style.display !== 'none';
-            }
-
-            btn.addEventListener('click', function(){
-                if ( isVisible( wrap ) || isVisible( errorBox ) ) {
-                    wrap.style.display = 'none';
-                    errorBox.style.display = 'none';
-                    btn.textContent = openLabel;
-                    return;
-                }
-
-                if ( ! frame.getAttribute('data-src') ) {
-                    errorText.textContent = notAvailableText;
-                    errorBox.style.display = '';
-                    btn.textContent = closeLabel;
-                    return;
-                }
-
-                var domain = issuerDomain();
-
-                if ( ! domain ) {
-                    errorText.textContent = noIssuerText;
-                    errorBox.style.display = '';
-                    btn.textContent = closeLabel;
-                    return;
-                }
-
-                // (Re)load if this is the first open, or the Issuer changed
-                // since the iframe was last loaded.
-                if ( frame.getAttribute('data-loaded-domain') !== domain ) {
-                    var url = new URL( frame.getAttribute('data-src'), window.location.href );
-                    url.searchParams.set( 'wagon', domain );
-                    url.searchParams.set( 'hideBack', '1' );
-                    frame.setAttribute( 'src', url.toString() );
-                    frame.setAttribute( 'data-loaded-domain', domain );
-                }
-
-                wrap.style.display = '';
-                btn.textContent = closeLabel;
-            });
-        })();
-        </script>
         <?php
     }
 
@@ -302,7 +199,7 @@ trait Hitobito_Settings_Page_Users {
         if ( $wp_role_value && ! isset( $role_choices[ $wp_role_value ] ) ) {
             $role_choices[ $wp_role_value ] = sprintf(
                 /* translators: %s: role slug */
-                __( '%s (missing)', 'hitobito-auth' ),
+                __( '%s (missing)', 'authflowsync-hitobito' ),
                 $wp_role_value
             );
         }
@@ -314,14 +211,14 @@ trait Hitobito_Settings_Page_Users {
                 <input type="text"
                        name="<?php print esc_attr( $base_name . '[' . $index . '][group]' ); ?>"
                        value="<?php print esc_attr( $group_value ); ?>"
-                       placeholder="<?php esc_attr_e( '1558, 1559 or *', 'hitobito-auth' ); ?>"
+                       placeholder="<?php esc_attr_e( '1558, 1559 or *', 'authflowsync-hitobito' ); ?>"
                        class="regular-text">
             </td>
             <td>
                 <input type="text"
                        name="<?php print esc_attr( $base_name . '[' . $index . '][role]' ); ?>"
                        value="<?php print esc_attr( $role_value ); ?>"
-                       placeholder="<?php esc_attr_e( 'Group::Layer::Role, … or *', 'hitobito-auth' ); ?>"
+                       placeholder="<?php esc_attr_e( 'Group::Layer::Role, … or *', 'authflowsync-hitobito' ); ?>"
                        class="regular-text">
             </td>
             <td>
@@ -336,7 +233,7 @@ trait Hitobito_Settings_Page_Users {
             </td>
             <td>
                 <button type="button" class="button-link delete hitobito-delete-role-mapping">
-                    <?php esc_html_e( 'Remove', 'hitobito-auth' ); ?>
+                    <?php esc_html_e( 'Remove', 'authflowsync-hitobito' ); ?>
                 </button>
             </td>
         </tr>
@@ -362,15 +259,15 @@ trait Hitobito_Settings_Page_Users {
 
         $roles   = function_exists( 'get_editable_roles' ) ? get_editable_roles() : array();
         $choices = array(
-            '' => __( 'Select a role…', 'hitobito-auth' ),
-            $this->get_role_none_value() => __( 'No role (None)', 'hitobito-auth' ),
+            '' => __( 'Select a role…', 'authflowsync-hitobito' ),
+            $this->get_role_none_value() => __( 'No role (None)', 'authflowsync-hitobito' ),
         );
 
         foreach ( $roles as $slug => $details ) {
             $choices[ $slug ] = isset( $details['name'] ) ? $details['name'] : $slug;
         }
 
-        return apply_filters( 'hitobito_role_mappings_wp_choices', $choices );
+        return apply_filters( 'authflowsync_role_mappings_wp_choices', $choices );
     }
 
     /**
@@ -379,7 +276,7 @@ trait Hitobito_Settings_Page_Users {
      * @return string
      */
     protected function get_role_none_value() {
-        return defined( 'Hitobito_Auth_Flow::ROLE_NONE' ) ? constant( 'Hitobito_Auth_Flow::ROLE_NONE' ) : 'none';
+        return defined( 'AuthFlowSync_Auth_Flow::ROLE_NONE' ) ? constant( 'AuthFlowSync_Auth_Flow::ROLE_NONE' ) : 'none';
     }
 
     /**
@@ -427,7 +324,7 @@ trait Hitobito_Settings_Page_Users {
      * Render the "Role mapping bypass users" checkbox table.
      *
      * Each Hitobito-linked user gets a row with a checkbox. Checking the box
-     * sets wp_usermeta 'hitobito_bypass_role_mapping' = 1 on that user when
+     * sets wp_usermeta 'authflowsync_bypass_role_mapping' = 1 on that user when
      * the settings form is saved.  The auth flow reads that meta directly —
      * nothing is stored in the plugin settings option itself.
      *
@@ -439,14 +336,14 @@ trait Hitobito_Settings_Page_Users {
         $option_name = $this->settings->get_option_name();
 
         $hitobito_users = get_users( array(
-            'meta_key' => 'hitobito-auth-subject-identity',
+            'meta_key' => 'authflowsync-subject-identity',
             'number'   => -1,
             'orderby'  => 'display_name',
             'order'    => 'ASC',
         ) );
 
         if ( empty( $hitobito_users ) ) {
-            echo '<div id="' . esc_attr( $field['key'] ) . '"><p class="description">' . esc_html__( 'No Hitobito-linked users found yet. Users appear here after their first login via Hitobito.', 'hitobito-auth' ) . '</p></div>';
+            echo '<div id="' . esc_attr( $field['key'] ) . '"><p class="description">' . esc_html__( 'No Hitobito-linked users found yet. Users appear here after their first login via Hitobito.', 'authflowsync-hitobito' ) . '</p></div>';
             $this->do_field_description( $field );
             return;
         }
@@ -455,7 +352,7 @@ trait Hitobito_Settings_Page_Users {
         $bypassed_users = array();
         $normal_users   = array();
         foreach ( $hitobito_users as $wp_user ) {
-            if ( get_user_meta( $wp_user->ID, 'hitobito_bypass_role_mapping', true ) ) {
+            if ( get_user_meta( $wp_user->ID, 'authflowsync_bypass_role_mapping', true ) ) {
                 $bypassed_users[] = $wp_user;
             } else {
                 $normal_users[] = $wp_user;
@@ -465,8 +362,8 @@ trait Hitobito_Settings_Page_Users {
         $cb_name = $option_name . '[bypass_user_ids][]';
 
         // Helper closure to render a table row.
-        $render_row = function( $wp_user, $is_bypassed ) use ( $cb_name, $option_name ) {
-            $hid   = get_user_meta( $wp_user->ID, 'hitobito-auth-subject-identity', true );
+        $render_row = function( $wp_user, $is_bypassed ) use ( $cb_name ) {
+            $hid   = get_user_meta( $wp_user->ID, 'authflowsync-subject-identity', true );
             $roles = implode( ', ', array_values( $wp_user->roles ) );
             $search_val = mb_strtolower( $wp_user->display_name . ' ' . $wp_user->user_login );
             ?>
@@ -490,10 +387,10 @@ trait Hitobito_Settings_Page_Users {
             <thead>
                 <tr>
                     <th style="width:36px;"></th>
-                    <th><?php esc_html_e( 'User',          'hitobito-auth' ); ?></th>
-                    <th><?php esc_html_e( 'Username',      'hitobito-auth' ); ?></th>
-                    <th><?php esc_html_e( 'Hitobito ID',   'hitobito-auth' ); ?></th>
-                    <th><?php esc_html_e( 'Current roles', 'hitobito-auth' ); ?></th>
+                    <th><?php esc_html_e( 'User',          'authflowsync-hitobito' ); ?></th>
+                    <th><?php esc_html_e( 'Username',      'authflowsync-hitobito' ); ?></th>
+                    <th><?php esc_html_e( 'Hitobito ID',   'authflowsync-hitobito' ); ?></th>
+                    <th><?php esc_html_e( 'Current roles', 'authflowsync-hitobito' ); ?></th>
                 </tr>
             </thead>
         <?php };
@@ -505,7 +402,7 @@ trait Hitobito_Settings_Page_Users {
             <p style="margin:0 0 6px;font-weight:600;font-size:13px;max-width:700px;">
                 <?php
                 /* translators: %d: number of bypassed users */
-                printf( esc_html( _n( '%d user bypasses role mapping', '%d users bypass role mapping', count( $bypassed_users ), 'hitobito-auth' ) ), count( $bypassed_users ) );
+                printf( esc_html( _n( '%d user bypasses role mapping', '%d users bypass role mapping', count( $bypassed_users ), 'authflowsync-hitobito' ) ), count( $bypassed_users ) );
                 ?>
             </p>
             <table class="widefat striped hitobito-bypass-table" style="margin-bottom:12px;max-width:700px;">
@@ -523,7 +420,7 @@ trait Hitobito_Settings_Page_Users {
                     <?php
                     printf(
                         /* translators: %d: number of remaining users not already shown above. */
-                        esc_html( _n( 'Add bypass for %d other user…', 'Add bypass for %d other users…', count( $normal_users ), 'hitobito-auth' ) ),
+                        esc_html( _n( 'Add bypass for %d other user…', 'Add bypass for %d other users…', count( $normal_users ), 'authflowsync-hitobito' ) ),
                         count( $normal_users )
                     );
                     ?>
@@ -531,7 +428,7 @@ trait Hitobito_Settings_Page_Users {
                 <div style="padding:8px 12px 12px;">
                     <input type="text"
                            class="hitobito-bypass-search"
-                           placeholder="<?php esc_attr_e( 'Filter by name or username…', 'hitobito-auth' ); ?>"
+                           placeholder="<?php esc_attr_e( 'Filter by name or username…', 'authflowsync-hitobito' ); ?>"
                            style="width:100%;margin-bottom:8px;box-sizing:border-box;">
                     <div style="max-height:320px;overflow-y:auto;border:1px solid #dcdcde;">
                         <table class="widefat striped hitobito-bypass-table" id="hitobito-bypass-normal-table" style="border:none;">
@@ -549,41 +446,6 @@ trait Hitobito_Settings_Page_Users {
 
         <!-- Ensures an empty array is submitted when no checkboxes are ticked -->
         <input type="hidden" name="<?php echo esc_attr( $option_name . '[bypass_user_ids_submitted]' ); ?>" value="1">
-        <script>
-        (function(){
-            /* Arrow rotation on toggle */
-            document.querySelectorAll( '.hitobito-bypass-table' ).forEach( function( tbl ) {
-                var det = tbl.closest( 'details' );
-                if ( ! det ) { return; }
-                var arrow = det.querySelector( 'summary span' );
-                if ( ! arrow ) { return; }
-                det.addEventListener( 'toggle', function() {
-                    arrow.style.transform = det.open ? 'rotate(90deg)' : '';
-                    /* Clear search when closing so it doesn't hide rows next open */
-                    if ( ! det.open ) {
-                        var s = det.querySelector( '.hitobito-bypass-search' );
-                        if ( s ) {
-                            s.value = '';
-                            det.querySelectorAll( 'tbody tr' ).forEach( function(r){ r.style.display = ''; } );
-                        }
-                    }
-                } );
-            } );
-
-            /* Search filter */
-            document.querySelectorAll( '.hitobito-bypass-search' ).forEach( function( input ) {
-                input.addEventListener( 'input', function() {
-                    var q    = input.value.toLowerCase();
-                    var det  = input.closest( 'details' );
-                    if ( ! det ) { return; }
-                    det.querySelectorAll( 'tbody tr' ).forEach( function( row ) {
-                        var s = row.getAttribute( 'data-search' ) || '';
-                        row.style.display = ( ! q || s.indexOf( q ) !== -1 ) ? '' : 'none';
-                    } );
-                } );
-            } );
-        })();
-        </script>
         <?php
         $this->do_field_description( $field );
     }
@@ -593,15 +455,15 @@ trait Hitobito_Settings_Page_Users {
      *
      * Lists every WordPress user with an editable Hitobito ID field and a
      * per-row AJAX Save button. Changes are written directly to wp_usermeta
-     * (hitobito-auth-subject-identity) without a page reload.
+     * (authflowsync-subject-identity) without a page reload.
      *
      * @param array<string,mixed> $field Field definition.
      *
      * @return void
      */
     public function do_user_identity_manager( $field ) {
-        $nonce     = wp_create_nonce( 'hitobito_save_user_identity' );
-        $meta_key  = 'hitobito-auth-subject-identity';
+        $nonce     = wp_create_nonce( 'authflowsync_save_user_identity' );
+        $meta_key  = 'authflowsync-subject-identity';
 
         $all_users = get_users( array(
             'number'  => -1,
@@ -612,8 +474,8 @@ trait Hitobito_Settings_Page_Users {
         <div id="<?php echo esc_attr( $field['key'] ); ?>">
         <div class="notice notice-warning inline" style="max-width:700px;margin:0 0 12px 0;padding:10px 14px;background:#fffbeb !important;">
             <p style="margin:0;font-size:13px;">
-                <strong style="color:#c5221f;"><?php esc_html_e( 'Warning:', 'hitobito-auth' ); ?></strong>
-                <?php esc_html_e( 'Linking a WordPress account to a Hitobito ID means that the next time that Hitobito person logs in, their data will be applied to this WordPress account and they will gain access to it. Setting an incorrect ID can grant another person access to an existing account.', 'hitobito-auth' ); ?>
+                <strong style="color:#c5221f;"><?php esc_html_e( 'Warning:', 'authflowsync-hitobito' ); ?></strong>
+                <?php esc_html_e( 'Linking a WordPress account to a Hitobito ID means that the next time that Hitobito person logs in, their data will be applied to this WordPress account and they will gain access to it. Setting an incorrect ID can grant another person access to an existing account.', 'authflowsync-hitobito' ); ?>
             </p>
         </div>
 
@@ -622,22 +484,22 @@ trait Hitobito_Settings_Page_Users {
                 <span class="huid-arrow" style="font-size:11px;color:#646970;transition:transform .15s;">&#9654;</span>
                 <?php printf(
                     /* translators: %d: total number of users listed below. */
-                    esc_html( _n( 'Manage Hitobito link for %d user…', 'Manage Hitobito links for %d users…', count( $all_users ), 'hitobito-auth' ) ),
+                    esc_html( _n( 'Manage Hitobito link for %d user…', 'Manage Hitobito links for %d users…', count( $all_users ), 'authflowsync-hitobito' ) ),
                     count( $all_users )
                 ); ?>
             </summary>
             <div style="padding:8px 12px 12px;">
                 <input type="text"
                        id="huid-search"
-                       placeholder="<?php esc_attr_e( 'Filter by name or username…', 'hitobito-auth' ); ?>"
+                       placeholder="<?php esc_attr_e( 'Filter by name or username…', 'authflowsync-hitobito' ); ?>"
                        style="width:100%;margin-bottom:8px;box-sizing:border-box;">
 
                 <table class="widefat striped" id="huid-table" style="table-layout:auto;">
                     <thead>
                         <tr>
-                            <th style="width:30%;"><?php esc_html_e( 'Display Name',  'hitobito-auth' ); ?></th>
-                            <th style="width:25%;"><?php esc_html_e( 'Username',       'hitobito-auth' ); ?></th>
-                            <th style="width:20%;"><?php esc_html_e( 'Hitobito ID',    'hitobito-auth' ); ?></th>
+                            <th style="width:30%;"><?php esc_html_e( 'Display Name',  'authflowsync-hitobito' ); ?></th>
+                            <th style="width:25%;"><?php esc_html_e( 'Username',       'authflowsync-hitobito' ); ?></th>
+                            <th style="width:20%;"><?php esc_html_e( 'Hitobito ID',    'authflowsync-hitobito' ); ?></th>
                             <th></th>
                         </tr>
                     </thead>
@@ -654,7 +516,7 @@ trait Hitobito_Settings_Page_Users {
                                        data-user-id="<?php echo esc_attr( $wp_user->ID ); ?>"
                                        data-original="<?php echo esc_attr( $hid ); ?>"
                                        value="<?php echo esc_attr( $hid ); ?>"
-                                       placeholder="<?php esc_attr_e( 'not linked', 'hitobito-auth' ); ?>"
+                                       placeholder="<?php esc_attr_e( 'not linked', 'authflowsync-hitobito' ); ?>"
                                        style="width:100%;box-sizing:border-box;min-width:80px;">
                             </td>
                             <td style="white-space:nowrap;">
@@ -662,7 +524,7 @@ trait Hitobito_Settings_Page_Users {
                                         class="button huid-save"
                                         data-user-id="<?php echo esc_attr( $wp_user->ID ); ?>"
                                         data-nonce="<?php echo esc_attr( $nonce ); ?>">
-                                    <?php esc_html_e( 'Save', 'hitobito-auth' ); ?>
+                                    <?php esc_html_e( 'Save', 'authflowsync-hitobito' ); ?>
                                 </button>
                                 <span class="huid-status" style="margin-left:6px;font-size:12px;"></span>
                             </td>
@@ -674,72 +536,6 @@ trait Hitobito_Settings_Page_Users {
         </details>
         </div>
 
-        <script>
-        (function(){
-            /* Arrow toggle */
-            var det = document.getElementById('huid-table');
-            det = det ? det.closest('details') : null;
-            if ( det ) {
-                var arrow = det.querySelector('.huid-arrow');
-                det.addEventListener('toggle', function(){
-                    if ( arrow ) { arrow.style.transform = det.open ? 'rotate(90deg)' : ''; }
-                });
-            }
-
-            /* Client-side search filter */
-            var search = document.getElementById('huid-search');
-            if ( search ) {
-                search.addEventListener('input', function(){
-                    var q = search.value.toLowerCase();
-                    document.querySelectorAll('#huid-table tbody tr').forEach(function(row){
-                        row.style.display = ( ! q || row.getAttribute('data-search').indexOf( q ) !== -1 ) ? '' : 'none';
-                    });
-                });
-            }
-
-            /* Per-row save */
-            document.querySelectorAll('.huid-save').forEach(function(btn){
-                btn.addEventListener('click', function(){
-                    var uid    = btn.getAttribute('data-user-id');
-                    var nonce  = btn.getAttribute('data-nonce');
-                    var input  = document.querySelector('.huid-input[data-user-id="' + uid + '"]');
-                    var status = btn.parentNode.querySelector('.huid-status');
-                    if ( ! input ) { return; }
-
-                    var hid = input.value.trim();
-                    btn.disabled = true;
-                    if ( status ) { status.textContent = '…'; status.style.color = '#646970'; }
-
-                    var fd = new FormData();
-                    fd.append('action',      'hitobito_save_user_identity');
-                    fd.append('nonce',       nonce);
-                    fd.append('user_id',     uid);
-                    fd.append('hitobito_id', hid);
-
-                    fetch(ajaxurl, { method: 'POST', body: fd })
-                        .then(function(r){ return r.json(); })
-                        .then(function(resp){
-                            btn.disabled = false;
-                            if ( status ) {
-                                if ( resp.success ) {
-                                    status.textContent = '✓ ' + ( resp.data && resp.data.message ? resp.data.message : 'Saved' );
-                                    status.style.color = '#1e7e34';
-                                    input.setAttribute('data-original', hid);
-                                } else {
-                                    status.textContent = '✗ ' + ( resp.data || 'Error' );
-                                    status.style.color = '#c5221f';
-                                }
-                                setTimeout(function(){ status.textContent = ''; }, 4000);
-                            }
-                        })
-                        .catch(function(){
-                            btn.disabled = false;
-                            if ( status ) { status.textContent = '✗ Error'; status.style.color = '#c5221f'; }
-                        });
-                });
-            });
-        })();
-        </script>
         <?php
         $this->do_field_description( $field );
     }

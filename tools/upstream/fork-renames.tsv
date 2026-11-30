@@ -23,30 +23,30 @@
 #   - no fork text may contain any upstream text
 #   - no upstream text may be empty
 
-# Classes. Hitobito_Oidc, not Hitobito_OIDC: the OIDC_ constant row below is
+# Classes. AuthFlowSync_Oidc, not AuthFlowSync_OIDC: the OIDC_ constant row below is
 # case-sensitive and would otherwise match the class names it produced.
-OpenID_Connect_Generic	Hitobito_Oidc
+OpenID_Connect_Generic	AuthFlowSync_Oidc
 
 # Shortcodes.
-openid_connect_generic_login_button	hitobito_login_button
-openid_connect_generic_auth_url	hitobito_auth_url
+openid_connect_generic_login_button	authflowsync_login_button
+openid_connect_generic_auth_url	authflowsync_auth_url
 
 # Hooks, user meta, options, cron event, cookies, transients, settings slug.
-openid_connect_generic_	hitobito_auth_
-openid-connect-generic-	hitobito-auth-
-'openid-connect-generic'	'hitobito-auth'
-openid-connect-modify-	hitobito-auth-modify-
-openid_connect_jwks_	hitobito_auth_jwks_
+openid_connect_generic_	authflowsync_
+openid-connect-generic-	authflowsync-
+'openid-connect-generic'	'authflowsync-hitobito'
+openid-connect-modify-	authflowsync-modify-
+openid_connect_jwks_	authflowsync_jwks_
 
 # Redirect URI (admin-ajax action, rewrite rule, query var).
-openid-connect-authorize	hitobito-auth-authorize
+openid-connect-authorize	authflowsync-authorize
 
 # Login button wrapper class.
-openid-connect-login-button	hitobito-auth-login-button
+openid-connect-login-button	authflowsync-login-button
 
 # Global helper functions.
-oidcg_	hitobito_auth_
+oidcg_	authflowsync_
 
 # wp-config.php constants. Upstream lets these override stored settings, so a
 # shared name would feed one plugin's client ID and endpoints to the other.
-OIDC_	HITOBITO_AUTH_
+OIDC_	AUTHFLOWSYNC_

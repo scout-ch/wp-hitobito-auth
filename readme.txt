@@ -1,10 +1,10 @@
-=== Hitobito Auth ===
+=== AuthFlow Sync for Hitobito ===
 Contributors: pfadilaupen
 Tags: hitobito, sso, openidconnect, login, roles
-Requires at least: 6.8.3
+Requires at least: 6.8
 Tested up to: 7.1
-Stable tag: 0.2.3
-Requires PHP: 7.4
+Stable tag: 0.3.0-beta.1
+Requires PHP: 8.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,7 +12,7 @@ Log in to WordPress with a Hitobito account (MiData, jubla.db, …) and map Hito
 
 == Description ==
 
-Hitobito Auth connects a WordPress site to a [Hitobito](https://hitobito.com) instance
+AuthFlow Sync for Hitobito connects a WordPress site to a [Hitobito](https://hitobito.com) instance
 using OpenID Connect, so members sign in with the account they already have. It goes
 beyond plain single sign-on: a rule set decides which WordPress role somebody gets from
 the Hitobito groups and role classes they hold, and that role is re-evaluated on every
@@ -41,6 +41,12 @@ login.
 * **Levelled logging** — off, one structured entry per login, or verbose for debugging
   OAuth traffic.
 
+= Not affiliated with Hitobito =
+
+AuthFlow Sync for Hitobito is an independent plugin by Pfadi Laupen. It is not made,
+endorsed or supported by the Hitobito project, Puzzle ITC, or the organisations that
+run Hitobito instances. "Hitobito" is used only to say which software it connects to.
+
 = Relationship to OpenID Connect Generic =
 
 This plugin is a fork of
@@ -49,9 +55,58 @@ and contributors, and **this release is built on upstream version 3.11.3**.
 
 = Status =
 
-Version 0.2.x is a pre-release. It works, but the version number is deliberately below
+Version 0.x is a pre-release. It works, but the version number is deliberately below
 1.0.0 while configuration, defaults and the settings UI are still being finished. Expect
 settings to move before 1.0.0. Pin a specific version if you deploy it to production.
+
+== External services ==
+
+This plugin talks to Hitobito instances only. Nothing is sent anywhere until an
+administrator configures it, and it never contacts the plugin authors.
+
+= Your Hitobito instance (required) =
+
+Hitobito is membership software that associations run on their own servers. The plugin
+connects to the one instance whose URL the site administrator enters, for example MiData
+(db.scout.ch, run by Pfadibewegung Schweiz) or jubla.db (db.jubla.ch, run by Jungwacht
+Blauring Schweiz). Their test instances (pbs.puzzle.ch, jubla.puzzle.ch) are run by
+Puzzle ITC. It is used to sign people in with their Hitobito account and to read the
+groups and roles that decide their WordPress role.
+
+What is sent, and when:
+
+* **Auto-configure** (an administrator clicks it on the settings page): the site requests
+  the instance's public `/.well-known/openid-configuration` document. No user data is sent.
+* **Test Connection** (an administrator clicks it): the client ID, client secret and
+  redirect URI are sent to the instance's authorization and token endpoints.
+* **Each Hitobito login**: the visitor's browser is sent to the instance's login page with
+  the client ID, requested scopes, redirect URI and a random state value. The site then
+  sends the returned authorization code, the client ID and client secret to the token
+  endpoint, and the access token to the userinfo endpoint. In return it receives the
+  person's Hitobito ID, name, nickname, email address, groups and roles, which are stored
+  in the WordPress user account.
+* **Token verification**: the instance's public signing keys (JWKS) are downloaded and
+  cached. No user data is sent.
+
+Terms and privacy are those of the organisation running your instance, for example:
+
+* MiData (Pfadibewegung Schweiz): [privacy policy](https://pfadi.swiss/de/verband/datenschutz/),
+  [MiData data use](https://pfadi.swiss/media/files/36/datennutzung-midata-pbs_v10_de.pdf)
+* jubla.db (Jungwacht Blauring Schweiz): [privacy policy](https://www.jubla.ch/footer/datenschutz)
+* Test instances (Puzzle ITC): [privacy policy](https://www.puzzle.ch/datenschutz)
+* Hitobito software: [hitobito.com privacy policy](https://hitobito.com/de/datenschutz)
+
+= Hitobito instances (optional, Group Explorer) =
+
+The Group Explorer on the Users tab shows which groups and role classes a Hitobito
+instance offers, to help write role mappings. It only runs when an administrator clicks
+"Explore Groups". The administrator's browser then requests the instance's public, read-only
+`/api/group_types` endpoint (for the configured instance, or another one the administrator
+picks in the explorer), without cookies or credentials. No site, user or Hitobito account
+data is sent; the instance sees the request like any page the browser loads (IP address,
+browser type). If the instance does not allow the request, the explorer shows the snapshot of
+the structure bundled with the plugin instead, and nothing more is requested. The terms and
+privacy policies are those of the organisation running the instance (see above).
 
 == Frequently Asked Questions ==
 
@@ -61,15 +116,31 @@ Any of them. Endpoints are discovered from the instance you point the plugin at,
 MiData, jubla.db, a Puzzle test instance or a self-hosted deployment all work the same
 way.
 
+= Do I have to click "Auto-configure"? =
+
+No. Choosing an instance and saving reads its endpoints. If the instance can't be reached
+then, or the endpoints were never configured, Hitobito's standard endpoints of the selected
+instance are used, so a fresh install only needs the Client ID and Client Secret. Endpoints
+you configured yourself (advanced settings) are never replaced, except when you choose
+another instance.
+
+The instance can also be set in `wp-config.php`, with a key (`pbs_prod`, `pbs_test`,
+`jubla_prod`, `jubla_test`) or a URL:
+
+`define( 'AUTHFLOWSYNC_ENDPOINT_URL', 'pbs_prod' );`
+
+More instances can be added with the `authflowsync_endpoint_url_base_map` and
+`authflowsync_endpoint_url_field_choices` filters.
+
 = Which redirect URI do I register with Hitobito? =
 
 You do not have to work it out by hand: the exact URL for your site is shown at the
-bottom of **Settings > Hitobito Auth**, under "Redirect URI". Copy it from there, since
+bottom of **Settings > AuthFlow Sync for Hitobito**, under "Redirect URI". Copy it from there, since
 it already accounts for your settings.
 
 It normally looks like this:
 
-`https://example.com/wp-admin/admin-ajax.php?action=hitobito-auth-authorize`
+`https://example.com/wp-admin/admin-ajax.php?action=authflowsync-authorize`
 
 Your Hitobito administrator needs this URL in advance, because it has to be registered
 with the OAuth application that issues your Client ID and Client Secret.
@@ -89,17 +160,31 @@ that WordPress account at their next login.
 
 = What happens if multiple role mappings apply? =
 
-The user gets all of the resulting roles. To see those roles in the user profile you can
-use the [Multiple Roles](https://wordpress.org/plugins/multiple-roles/) plugin by
-Christian Neumann. As a side note: if any one of the matching mappings resolves to the
-"None" role, the login is rejected — even when other mappings would have granted a role.
+The user gets all of the resulting roles; the topmost matching mapping sets the primary
+role. If your mappings can give someone more than one role, we recommend also installing
+the [Multiple Roles](https://wordpress.org/plugins/multiple-roles/) plugin by Christian
+Neumann. WordPress itself only handles one role per user in its admin screens:
+
+* The user list and profile page show only one of the roles, so you can't see what the
+  person actually has.
+* Saving the profile page sets the single role selected there and **removes all other
+  roles**. This happens even if you only changed something unrelated, such as the email
+  address.
+
+The removed roles come back at the person's next Hitobito login, because roles are
+re-evaluated every time. Until then they are missing, and that can lock someone out of
+what they need. Multiple Roles shows all roles as checkboxes and keeps them when a profile
+is saved.
+
+If any one of the matching mappings resolves to the "None" role, the login is rejected,
+even when other mappings would have granted a role.
 
 = Does it send data anywhere else? =
 
 The plugin communicates with the Hitobito instance you configure and with your own site.
-If you use the integrated Role Explorer by selecting "Explore Groups", the plugin also
-retrieves files from GitHub that are required for the Role Explorer. GitHub is only
-contacted when this feature is used.
+If you use the integrated Group Explorer by selecting "Explore Groups", the administrator's
+browser also reads the public group and role structure of a Hitobito instance. No other
+service is contacted. See "External services" for what is sent and when.
 
 == Screenshots ==
 
@@ -110,6 +195,27 @@ contacted when this feature is used.
    instance.
 
 == Changelog ==
+
+= 0.3.0 =
+* Based on OpenID Connect Generic 3.11.5 (was 3.11.3). Security: the login state is bound to the browser that started the login and can be used once; authorization requests carry a nonce that is checked against the ID token; PKCE (S256) is sent with every login (new "Use PKCE" setting under advanced Connection settings, on by default).
+* Logins started from a page rendered after headers were sent now go through the login page once, to set the browser cookie.
+* New **Login button** settings tab (from wp-hitobito-auth): text, normal and hover colours (text, background, border, icon) and an optional icon from the media library, with a live preview. Default text is now "Login with Hitobito". The button also carries the `wp-element-button` class, so block themes such as Twenty Twenty-Five style it like their own buttons.
+* Choosing a Hitobito instance now configures it on save, without "Auto-configure", and a selected instance without configured endpoints uses Hitobito's standard endpoints (ported from wp-hitobito-auth). New constant `AUTHFLOWSYNC_ENDPOINT_URL` preselects the instance.
+* `[authflowsync_login_button]` and `[authflowsync_auth_url]` ignore the `endpoint_login`, `client_id`, `redirect_uri` and `scope` attributes: anyone allowed to write shortcodes could otherwise publish a login link to another identity provider. `button_text`, `redirect_to` and `acr_values` still work.
+* Group Explorer updated to 1.1.0: it reads groups, roles, labels and permissions from the Hitobito instance's public `/api/group_types` and falls back to a bundled snapshot; it no longer contacts GitHub.
+* Linking existing WordPress users by email (only possible with the `AUTHFLOWSYNC_LINK_EXISTING_USERS` constant) now requires a verified email, which Hitobito does not confirm: such logins are refused. Link accounts by Hitobito ID on the Users tab instead.
+* Renamed to **AuthFlow Sync for Hitobito** (slug and text domain `authflowsync-hitobito`), as requested by the WordPress.org plugin review. The plugin is not affiliated with the Hitobito project.
+* All internal names now use the `authflowsync` prefix: hooks (`authflowsync-…`), options, user meta, `AUTHFLOWSYNC_*` constants, AJAX actions and the shortcodes `[authflowsync_login_button]` and `[authflowsync_auth_url]`. Settings and user links from 0.2.x are not migrated.
+* **Redirect URI changed** to `…/admin-ajax.php?action=authflowsync-authorize` (or `/authflowsync-authorize`). Register the new URL in your Hitobito OAuth application.
+* "Requires at least" now names the major WordPress version (6.8).
+* Every PHP file now refuses direct access.
+* Admin scripts and styles are enqueued instead of printed inline.
+* Admin notices only appear on the Plugins screen and the plugin's own settings page.
+* Bundled firebase/php-jwt updated to 7.2.1. **Requires PHP 8.0** (the bundled libraries already needed it).
+* readme: new "External services" section (Hitobito instance, GitHub for the Group Explorer) and a note that the plugin is not affiliated with Hitobito.
+* Group Explorer updated to 1.0.3 (now GPL-2.0-or-later).
+* Role mappings: the settings page now says correctly that every matching row grants its role, and recommends the Multiple Roles plugin when users can get several roles.
+* Shortcode output (`[authflowsync_auth_url]`, `[authflowsync_login_button]`) is escaped with `esc_url()`.
 
 = 0.2.3 =
 * Text domain changed to `hitobito-auth` and heredoc removed so the plugin passes the WordPress.org upload check.

@@ -2,7 +2,7 @@
 /**
  * Hitobito Plugin subclass.
  *
- * @package   MiData Auth
+ * @package   AuthFlow Sync for Hitobito
  * @category  General
  * @author    Pfadi Laupen
  * @copyright 2025 Pfadi Laupen
@@ -14,18 +14,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Hitobito_Plugin class.
+ * AuthFlowSync_Plugin class.
  *
- * Extends Hitobito_Oidc to wire in the Hitobito settings, client
+ * Extends AuthFlowSync_Oidc to wire in the Hitobito settings, client
  * wrapper, role mapper and settings page in place of the upstream defaults.
  *
  * Upgrading: see UPGRADING.md. This file only needs changing if upstream
  * changes bootstrap() or init() itself.
  */
-class Hitobito_Plugin extends Hitobito_Oidc {
+class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 
 	/**
-	 * Autoloader for Hitobito_ prefixed classes.
+	 * Autoloader for AuthFlowSync_ prefixed classes.
 	 *
 	 * Registered by bootstrap() alongside the upstream autoloader.
 	 * Looks in the same includes/ directory as the upstream autoloader.
@@ -34,17 +34,21 @@ class Hitobito_Plugin extends Hitobito_Oidc {
 	 *
 	 * @return void
 	 */
-	public static function hitobito_autoload( $class ) {
-		if ( strncmp( $class, 'Hitobito_', 9 ) !== 0 ) {
+	public static function authflowsync_autoload( $class ) {
+		$prefix          = 'AuthFlowSync_';
+		$upstream_prefix = 'AuthFlowSync_Oidc_';
+
+		if ( strncmp( $class, $prefix, strlen( $prefix ) ) !== 0 ) {
 			return;
 		}
 
 		// The bundled upstream classes were renamed (tools/upstream/fork-renames.tsv)
 		// but keep upstream's filenames, so merges still line up file for file.
-		if ( strncmp( $class, 'Hitobito_Oidc_', 14 ) === 0 ) {
-			$filename = 'openid-connect-generic-' . strtolower( str_replace( '_', '-', substr( $class, 14 ) ) ) . '.php';
+		// The fork's own classes live in includes/hitobito-*.php.
+		if ( strncmp( $class, $upstream_prefix, strlen( $upstream_prefix ) ) === 0 ) {
+			$filename = 'openid-connect-generic-' . strtolower( str_replace( '_', '-', substr( $class, strlen( $upstream_prefix ) ) ) ) . '.php';
 		} else {
-			$filename = strtolower( str_replace( '_', '-', $class ) ) . '.php';
+			$filename = 'hitobito-' . strtolower( str_replace( '_', '-', substr( $class, strlen( $prefix ) ) ) ) . '.php';
 		}
 		$filepath = __DIR__ . '/' . $filename;
 
@@ -74,21 +78,21 @@ class Hitobito_Plugin extends Hitobito_Oidc {
 
 		require_once $autoloader;
 
-		// Upstream autoloader (handles Hitobito_Oidc_ prefix).
-		spl_autoload_register( array( 'Hitobito_Oidc', 'autoload' ) );
+		// Upstream autoloader (handles AuthFlowSync_Oidc_ prefix).
+		spl_autoload_register( array( 'AuthFlowSync_Oidc', 'autoload' ) );
 
 		// ← Hitobito
-		spl_autoload_register( array( 'Hitobito_Plugin', 'hitobito_autoload' ) );
+		spl_autoload_register( array( 'AuthFlowSync_Plugin', 'authflowsync_autoload' ) );
 
 		// ← Hitobito
-		Hitobito_OpenID_Discovery::register();
+		AuthFlowSync_OpenID_Discovery::register();
 
 		// ← Hitobito: defaults live in hitobito-option-settings.php.
-		$settings = new Hitobito_Option_Settings();
+		$settings = new AuthFlowSync_Option_Settings();
 
 		// ← Hitobito: levelled logger.
-		$log_level = isset( $settings->log_level ) ? intval( $settings->log_level ) : Hitobito_Option_Logger::LEVEL_OFF;
-		$logger = new Hitobito_Option_Logger( $log_level, $settings->log_limit );
+		$log_level = isset( $settings->log_level ) ? intval( $settings->log_level ) : AuthFlowSync_Option_Logger::LEVEL_OFF;
+		$logger = new AuthFlowSync_Option_Logger( $log_level, $settings->log_limit );
 
 		$plugin = new self( $settings, $logger );
 
@@ -117,10 +121,10 @@ class Hitobito_Plugin extends Hitobito_Oidc {
 	 */
 	public function init() {
 		// ← upstream
-		$this->settings = apply_filters( 'hitobito-auth-settings', $this->settings );
+		$this->settings = apply_filters( 'authflowsync-settings', $this->settings );
 
 		// ← upstream (identical)
-		$this->client = new Hitobito_Oidc_Client(
+		$this->client = new AuthFlowSync_Oidc_Client(
 			$this->settings->client_id,
 			$this->settings->client_secret,
 			$this->settings->scope,
@@ -138,7 +142,7 @@ class Hitobito_Plugin extends Hitobito_Oidc {
 		);
 
 		// ← Hitobito: use our wrapper (inherits the full upstream callback).
-		$this->client_wrapper = Hitobito_Client_Wrapper::register( $this->client, $this->settings, $this->logger );
+		$this->client_wrapper = AuthFlowSync_Client_Wrapper::register( $this->client, $this->settings, $this->logger );
 
 		// ← upstream (identical)
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
@@ -148,18 +152,105 @@ class Hitobito_Plugin extends Hitobito_Oidc {
 		// ← Hitobito: use our subclass so make_error_output() shows a generic,
 		// nicely-styled "Login failed" message instead of leaking internal
 		// error reasons on the public login screen.
-		Hitobito_Login_Form::register( $this->settings, $this->client_wrapper, $this->client );
+		AuthFlowSync_Login_Form::register( $this->settings, $this->client_wrapper, $this->client );
 
-		add_shortcode( 'hitobito_auth_url', array( $this->client_wrapper, 'get_authentication_url' ) );
+		// ← fork: escaped for HTML output (WordPress.org review); the method stays raw for wp_redirect().
+		// ← Hitobito: same attribute restriction as the login button.
+		add_shortcode( 'authflowsync_auth_url', function ( $atts ) { return esc_url( $this->client_wrapper->get_authentication_url( AuthFlowSync_Login_Form::restrict_shortcode_atts( $atts ) ) ); } );
 
-		add_action( 'hitobito-auth-cron-daily', array( $this, 'cron_states_garbage_collection' ) );
+		add_action( 'authflowsync-cron-daily', array( $this, 'cron_states_garbage_collection' ) );
 
 		$this->upgrade();
 
 		if ( is_admin() ) {
 			// ← Hitobito: use our tabbed settings page.
-			Hitobito_Settings_Page::register( $this->settings, $this->logger );
+			AuthFlowSync_Settings_Page::register( $this->settings, $this->logger );
+			// ← Hitobito: upstream's admin_notice_link_unverified_users() and its
+			// dismiss handler are not hooked. The notice is only flagged by
+			// upstream's upgrade step, which upgrade() above does not run.
 		}
+	}
+
+	/**
+	 * Run version-dependent upgrade steps.
+	 *
+	 * ← Hitobito: replaces upstream's upgrade(), whose steps compare the stored
+	 * version against upstream release numbers (e.g. '3.11.4'). This plugin
+	 * stores its own 0.x version there, so those steps would run on every
+	 * update, forever: upstream's 3.11.4 step turns PKCE off and links users
+	 * without a verified email. Neither applies here: PKCE stays on (its default)
+	 * and user linking by email is hidden (accounts are linked by Hitobito ID).
+	 * The `ep_*` migration is for pre-3.x upstream settings, which never existed
+	 * under this plugin's option name.
+	 *
+	 * When upstream adds an upgrade step, decide here whether it applies, and
+	 * compare against this plugin's version.
+	 *
+	 * @return void
+	 */
+	public function upgrade() {
+		$last_version = get_option( 'authflowsync-plugin-version', 0 );
+
+		if ( version_compare( self::VERSION, $last_version, '>' ) ) {
+			self::setup_cron_jobs();
+			update_option( 'authflowsync-plugin-version', self::VERSION );
+		}
+	}
+
+	/**
+	 * Whether the current admin screen is one this plugin may show notices on:
+	 * the Plugins list and its own settings page.
+	 *
+	 * ← Hitobito. Notices elsewhere would "hijack the admin dashboard"
+	 * (WordPress.org guideline 11); upstream shows its JWKS notice everywhere.
+	 *
+	 * @return bool
+	 */
+	protected static function is_own_admin_screen() {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+
+		return $screen && in_array( $screen->id, array( 'plugins', 'settings_page_authflowsync-settings' ), true );
+	}
+
+	/**
+	 * Admin notice when no JWKS endpoint is configured.
+	 *
+	 * ← Hitobito: replaces upstream's notice, which showed on every admin
+	 * page, named the upstream plugin and listed other identity providers.
+	 * Same conditions, limited to is_own_admin_screen().
+	 *
+	 * @return void
+	 */
+	public function admin_notice_jwks_required() {
+		if ( ! current_user_can( 'manage_options' ) || ! self::is_own_admin_screen() ) {
+			return;
+		}
+
+		// Only when the plugin is in use (a login endpoint is set) but the
+		// JWKS endpoint that ID token signatures are verified against is not.
+		if ( ! empty( $this->settings->endpoint_jwks ) || empty( $this->settings->endpoint_login ) ) {
+			return;
+		}
+
+		$settings_url = admin_url( 'options-general.php?page=authflowsync-settings' );
+		?>
+		<div class="notice notice-error">
+			<p>
+				<strong><?php esc_html_e( 'AuthFlow Sync for Hitobito: JWKS endpoint missing', 'authflowsync-hitobito' ); ?></strong>
+			</p>
+			<p>
+				<?php
+				echo wp_kses_post(
+					sprintf(
+						/* translators: %s: URL of the plugin settings page */
+						__( 'Without the JWKS endpoint, Hitobito login tokens cannot be verified securely. Open the <a href="%s">plugin settings</a> and use "Auto-configure" on the Connection tab to fill in all endpoints from your Hitobito instance.', 'authflowsync-hitobito' ),
+						esc_url( $settings_url )
+					)
+				);
+				?>
+			</p>
+		</div>
+		<?php
 	}
 
 	/**
@@ -171,19 +262,19 @@ class Hitobito_Plugin extends Hitobito_Oidc {
 	 * @return void
 	 */
 	public static function admin_notice_missing_dependencies() {
-		if ( ! current_user_can( 'activate_plugins' ) ) {
+		if ( ! current_user_can( 'activate_plugins' ) || ! self::is_own_admin_screen() ) {
 			return;
 		}
 		?>
 		<div class="notice notice-error">
 			<p>
-				<strong><?php esc_html_e( 'Hitobito Auth is inactive: dependencies are missing.', 'hitobito-auth' ); ?></strong>
+				<strong><?php esc_html_e( 'AuthFlow Sync for Hitobito is inactive: dependencies are missing.', 'authflowsync-hitobito' ); ?></strong>
 			</p>
 			<p>
-				<?php esc_html_e( 'The plugin needs its bundled libraries to verify Hitobito login tokens, and vendor/autoload.php was not found. Login via Hitobito is unavailable until this is resolved; the rest of the site is unaffected.', 'hitobito-auth' ); ?>
+				<?php esc_html_e( 'The plugin needs its bundled libraries to verify Hitobito login tokens, and vendor/autoload.php was not found. Login via Hitobito is unavailable until this is resolved; the rest of the site is unaffected.', 'authflowsync-hitobito' ); ?>
 			</p>
 			<p>
-				<?php esc_html_e( 'Install the official release archive, or from a source checkout run:', 'hitobito-auth' ); ?>
+				<?php esc_html_e( 'Install the official release archive, or from a source checkout run:', 'authflowsync-hitobito' ); ?>
 				<code>composer install --no-dev --optimize-autoloader</code>
 			</p>
 		</div>
@@ -200,8 +291,8 @@ class Hitobito_Plugin extends Hitobito_Oidc {
 	 * @return void
 	 */
 	public function enqueue_admin_scripts( $hook ) {
-		// Only enqueue on OpenID Connect settings pages.
-		if ( false === strpos( $hook, 'openid' ) && false === strpos( $hook, 'hitobito' ) ) {
+		// Only enqueue on this plugin's settings page (settings_page_authflowsync-settings).
+		if ( false === strpos( $hook, 'authflowsync' ) ) {
 			return;
 		}
 
@@ -209,7 +300,7 @@ class Hitobito_Plugin extends Hitobito_Oidc {
 
 		if ( file_exists( $auto_config_js ) ) {
 			wp_enqueue_script(
-				'hitobito-auto-config',
+				'authflowsync-auto-config',
 				plugins_url( 'includes/js/hitobito-auto-config.js', dirname( __FILE__ ) ),
 				array(),
 				filemtime( $auto_config_js ),
@@ -218,10 +309,10 @@ class Hitobito_Plugin extends Hitobito_Oidc {
 
 			// Pass nonce for AJAX security.
 			wp_localize_script(
-				'hitobito-auto-config',
-				'hitobitoConfig',
+				'authflowsync-auto-config',
+				'authflowsyncConfig',
 				array(
-					'nonce' => wp_create_nonce( 'hitobito-discovery' ),
+					'nonce' => wp_create_nonce( 'authflowsync-discovery' ),
 					'ajax_url' => admin_url( 'admin-ajax.php' ),
 				)
 			);

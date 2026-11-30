@@ -83,7 +83,7 @@ tools/local-env/*
 node_modules/
 
 # Build output. Previously ignored only by accident, via the bare `vendor` rule
-# that also matched build/wordpress-hitobito-login/vendor/.
+# that also matched build/authflowsync-hitobito/vendor/.
 /build/
 
 # ── vendor/ ──────────────────────────────────────────────────────────────────
