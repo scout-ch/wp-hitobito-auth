@@ -74,7 +74,6 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
         'enable_pkce',
 
         // Users tab
-        'role_mapping_bypass_users',
         'user_identity_manager',
         'redirect_user_back',
         'redirect_on_logout',
@@ -300,11 +299,6 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
                     $callback = 'do_user_format_group';
                     break;
 
-                case 'bypass_users':
-                    // ← Hitobito: Bypass users selector
-                    $callback = 'do_bypass_users';
-                    break;
-
                 case 'user_identity_manager':
                     // ← Hitobito: User identity manager
                     $callback = 'do_user_identity_manager';
@@ -406,7 +400,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
             // Users tab
             'hitobito_role_mappings' => array(
                 'title'       => __( 'Role mappings', 'authflowsync-hitobito' ),
-                'description' => __( 'Each row is a rule: if a Hitobito user\'s group and role class both match, they get the selected WordPress role. Enter one or more Group IDs (e.g. <code>1558, 1559</code>) and one or more Role classes (e.g. <code>Group::Pfadi::Einheitsleitung, Group::Pfadi::Mitleitung</code>) separated by commas, or use <code>*</code> to match anything. Every matching row grants its role; the topmost matching row sets the primary role – so put more specific rules above general ones. If users can match several rows, also install the <a href="https://wordpress.org/plugins/multiple-roles/" target="_blank" rel="noopener noreferrer">Multiple Roles</a> plugin: without it, WordPress shows only one role per user and replaces all of them with that one when a profile is saved.', 'authflowsync-hitobito' ),
+                'description' => __( 'Each row is a rule: if a Hitobito user\'s group and role class both match, they get the selected WordPress role. Enter one or more Group IDs (e.g. <code>1558, 1559</code>) and one or more Role classes (e.g. <code>Group::Pfadi::Einheitsleitung, Group::Pfadi::Mitleitung</code>) separated by commas, or use <code>*</code> to match anything. Every matching row grants its role; the topmost matching row sets the primary role – so put more specific rules above general ones. If users can match several rows, also install the <a href="https://wordpress.org/plugins/multiple-roles/" target="_blank" rel="noopener noreferrer">Multiple Roles</a> plugin: without it, WordPress shows only one role per user and replaces all of them with that one when a profile is saved.<br><strong>Roles with admin rights</strong> (greyed out) cannot be assigned. Users who already hold such a role keep it, the mapping only changes their other roles, and their login is never refused.', 'authflowsync-hitobito' ),
                 'type'        => 'role_mappings',
                 'section'     => 'user_settings',
             ),
@@ -423,12 +417,6 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
                     'displayname_format' => __( 'Display Name', 'authflowsync-hitobito' ),
                     'email_format'       => __( 'Email',        'authflowsync-hitobito' ),
                 ),
-            ),
-            'role_mapping_bypass_users' => array(
-                'title'       => __( 'Role Mapping Bypass', 'authflowsync-hitobito' ),
-                'description' => __( 'Users selected here are <strong>excluded from automatic role mapping</strong> on every login. Their WordPress roles are left exactly as-is and must be managed manually by an administrator. This is intended for site admins and other privileged accounts that should not be overwritten by Hitobito group/role mappings.<br>Profile fields (name, email, …) are still updated normally from Hitobito data.', 'authflowsync-hitobito' ),
-                'type'        => 'bypass_users',
-                'section'     => 'user_settings',
             ),
             'user_identity_manager' => array(
                 'title'       => __( 'Link / Update Existing Users', 'authflowsync-hitobito' ),
@@ -645,8 +633,12 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
         $role_mapping_input = null;
         if ( isset( $input['hitobito_role_mappings'] ) && is_array( $input['hitobito_role_mappings'] ) ) {
             $role_mapping_input = $input['hitobito_role_mappings'];
-            unset( $input['hitobito_role_mappings'] );
+        } elseif ( ! empty( $input['hitobito_role_mappings_submitted'] ) ) {
+            // The rules table was on the form but every row was removed: no
+            // rules, rather than keeping the stored ones (or the default).
+            $role_mapping_input = array();
         }
+        unset( $input['hitobito_role_mappings'], $input['hitobito_role_mappings_submitted'] );
 
         $options        = parent::sanitize_settings( $input );
         $current_values = $this->settings->get_values();
@@ -723,35 +715,8 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
             $options['hitobito_role_mappings'] = $this->sanitize_role_mapping_entries( $role_mapping_input );
         }
 
-        // ── Bypass users — write to wp_usermeta, not to the settings option ──
-        // The form submits bypass_user_ids_submitted=1 always, and
-        // bypass_user_ids[] only for checked rows.  We compare against every
-        // Hitobito-linked user and set/delete the meta accordingly.
-        // Writes user meta, so check the capability here as well: options.php
-        // already did, but this callback also runs on any update_option() call.
-        if ( ! empty( $input['bypass_user_ids_submitted'] ) && current_user_can( 'manage_options' ) ) {
-            $checked_ids = isset( $input['bypass_user_ids'] ) && is_array( $input['bypass_user_ids'] )
-                ? array_map( 'intval', $input['bypass_user_ids'] )
-                : array();
-
-            $all_hitobito_users = get_users( array(
-                'meta_key' => 'authflowsync-subject-identity',
-                'number'   => -1,
-                'fields'   => 'ids',
-            ) );
-
-            foreach ( $all_hitobito_users as $uid ) {
-                $uid = intval( $uid );
-                if ( in_array( $uid, $checked_ids, true ) ) {
-                    update_user_meta( $uid, 'authflowsync_bypass_role_mapping', '1' );
-                } else {
-                    delete_user_meta( $uid, 'authflowsync_bypass_role_mapping' );
-                }
-            }
-        }
-
-        // Remove the old settings-array key if it exists (migration).
-        unset( $options['role_mapping_bypass_users'] );
+        // Remove the settings-array key of the removed bypass list.
+        unset( $options['role_mapping_bypass_users'], $options['bypass_user_ids'], $options['bypass_user_ids_submitted'] );
 
         if ( isset( $options['endpoint_url'] ) && 'custom' === $options['endpoint_url'] ) {
             $options['endpoint_url'] = $custom_endpoint_input;

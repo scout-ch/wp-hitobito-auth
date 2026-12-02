@@ -218,7 +218,7 @@ class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 		$roles_after  = isset( $d['roles_after'] )  ? array_values( (array) $d['roles_after'] )  : array();
 		$changed      = ! empty( $d['roles_changed'] );
 		$all_removed  = $changed && empty( $roles_after );
-		$bypassed     = ! empty( $d['role_mapping_bypassed'] );
+		$privileged   = ! empty( $d['privileged_user'] );
 
 		// Build a unified per-role diff: all roles that existed before OR after.
 		$all_roles = array_values( array_unique( array_merge( $roles_before, $roles_after ) ) );
@@ -238,8 +238,8 @@ class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 				<?php else : ?>
 					<span class="hlc-badge-ok">Login</span>
 				<?php endif; ?>
-				<?php if ( $bypassed ) : ?>
-					<span class="hlc-badge-warn">Role mapping skipped</span>
+				<?php if ( $privileged ) : ?>
+					<span class="hlc-badge-warn"><?php esc_html_e( 'Privileged roles kept', 'authflowsync-hitobito' ); ?></span>
 				<?php endif; ?>
 			</div>
 

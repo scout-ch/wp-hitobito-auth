@@ -90,12 +90,12 @@ class AuthFlowSync_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 		add_filter( 'authflowsync-remember-me', '__return_true' );
 
 		// Create a user and log in using the login function of the client wrapper.
-		// Bypass Hitobito's role-mapping gate (AuthFlowSync_Auth_Flow::handle_existing_user_login())
-		// so login_user() actually reaches the upstream behaviour under test here -
-		// without this, a user with no matching role mapping is denied before
-		// session tokens are ever set.
-		$user = $this->factory()->user->create_and_get( array( 'user_login' => 'test-remember-me-user' ) );
-		update_user_meta( $user->ID, 'authflowsync_bypass_role_mapping', true );
+		// An administrator, so Hitobito's role mapping (AuthFlowSync_Auth_Flow::
+		// handle_existing_user_login()) lets login_user() reach the upstream
+		// behaviour under test here: it never refuses a user holding a
+		// privileged role, while one with no matching role mapping is denied
+		// before session tokens are ever set.
+		$user = $this->factory()->user->create_and_get( array( 'user_login' => 'test-remember-me-user', 'role' => 'administrator' ) );
 		$this->client_wrapper->login_user( $user, array(
 			'expires_in' => 5 * MINUTE_IN_SECONDS,
 		), array(), array(), '' );
@@ -440,10 +440,9 @@ class AuthFlowSync_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 	 * @group UserOptionTests
 	 */
 	public function test_login_user_stores_tokens_with_user_option() {
-		$user = $this->factory()->user->create_and_get();
-		// Bypass Hitobito's role-mapping gate - see the comment in
+		// An administrator, past Hitobito's role mapping - see the comment in
 		// test_plugin_client_wrapper_remember_me() above for why this is needed.
-		update_user_meta( $user->ID, 'authflowsync_bypass_role_mapping', true );
+		$user = $this->factory()->user->create_and_get( array( 'role' => 'administrator' ) );
 
 		$token_response = array(
 			'access_token'  => 'test_access_token',

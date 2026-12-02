@@ -193,6 +193,11 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 
 		if ( version_compare( self::VERSION, $last_version, '>' ) ) {
 			self::setup_cron_jobs();
+
+			// The role mapping bypass list was replaced by AuthFlowSync_Role_Guard,
+			// which keeps privileged roles automatically. Drop its user meta.
+			delete_metadata( 'user', 0, 'authflowsync_bypass_role_mapping', '', true );
+
 			update_option( 'authflowsync-plugin-version', self::VERSION );
 		}
 	}

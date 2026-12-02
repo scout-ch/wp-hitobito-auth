@@ -138,97 +138,126 @@
 	            .filter( function ( t ) { return t !== ''; } );
 	    }
 
-	    /* ── Per-field classifiers ───────────────────────────────────────── */
-	    function classifyGroup( input ) {
-	        var hasStar = tokenize( input.value ).some( function ( t ) { return t === '*'; } );
-	        input.classList.toggle( 'hitobito-field-danger',  hasStar );
-	        input.classList.toggle( 'hitobito-field-warning', false );
+	    function escapeHtml( text ) {
+	        var div = document.createElement( 'div' );
+	        div.textContent = text;
+	        return div.innerHTML;
 	    }
 
-	    function classifyRoleClass( input ) {
-	        var tokens       = tokenize( input.value );
-	        var hasPureStar  = tokens.some( function ( t ) { return t === '*'; } );
-	        var hasWildPart  = ! hasPureStar && tokens.some( function ( t ) { return t.indexOf( '*' ) !== -1; } );
-	        input.classList.toggle( 'hitobito-field-danger',  hasPureStar );
-	        input.classList.toggle( 'hitobito-field-warning', hasWildPart );
-	    }
-
-	    function classifyWpRole( select ) {
-	        // Checks the slug (option value), not the translated display name —
-	        // so this is language-independent regardless of WordPress locale.
-	        var isAdmin = select.value === 'administrator';
-	        select.classList.toggle( 'hitobito-field-danger',  isAdmin );
-	        select.classList.toggle( 'hitobito-field-warning', false );
-	    }
-
-	    /**
-	     * Classify all three fields in a mapping row. Uses cells() by DOM
-	     * index rather than td:nth-child(), which misbehaves on detached rows.
+	    /*
+	     * ── Tiered warnings ─────────────────────────────────────────────────
+	     *
+	     * A rule's tier comes from two things:
+	     *
+	     * Reach, from its wildcards (an empty field is saved as "*"):
+	     *   exact    no wildcard
+	     *   pattern  a partial wildcard, e.g. Group::Abteilung::*
+	     *   wide     group or role class is "*"
+	     *   all      both are "*": every person in the Hitobito instance
+	     *
+	     * Impact of the target, set by the server on each option
+	     * (data-impact, AuthFlowSync_Role_Guard::impact_of()):
+	     *   none (No role, Decline login), low, medium, high, admin
 	     */
-	    function classifyRow( row ) {
-	        var cells = row.cells; // HTMLCollection of <td> elements in this row
-	        if ( ! cells ) { return; }
+	    var TIERS = {
+	        none:   { exact: '',     pattern: '',        wide: '',        all: '' },
+	        low:    { exact: '',     pattern: '',        wide: 'info',    all: 'warning' },
+	        medium: { exact: '',     pattern: 'info',    wide: 'warning', all: 'danger' },
+	        high:   { exact: '',     pattern: 'warning', wide: 'danger',  all: 'danger' },
+	        admin:  { exact: 'danger', pattern: 'danger', wide: 'danger',  all: 'danger' }
+	    };
+	    var TIER_ORDER = [ 'danger', 'warning', 'info' ];
+	    var IMPACT_TEXT = {
+	        low:    'can log in to the dashboard and at most write drafts',
+	        medium: 'can <strong>publish</strong> their own posts and upload files',
+	        high:   'can <strong>edit and publish everyone\'s content</strong> and may embed scripts'
+	    };
+	    var FIELD_CLASSES = { danger: 'hitobito-field-danger', warning: 'hitobito-field-warning', info: 'hitobito-field-info' };
 
-	        // col 0 → Group ID
-	        if ( cells[0] ) {
-	            var g = cells[0].querySelector( 'input[type="text"]' );
-	            if ( g ) { classifyGroup( g ); }
-	        }
-	        // col 1 → Role class
-	        if ( cells[1] ) {
-	            var r = cells[1].querySelector( 'input[type="text"]' );
-	            if ( r ) { classifyRoleClass( r ); }
-	        }
-	        // col 2 → WP role dropdown
-	        if ( cells[2] ) {
-	            var s = cells[2].querySelector( 'select' );
-	            if ( s ) { classifyWpRole( s ); }
+	    function hasStar( tokens ) { return tokens.length === 0 || tokens.some( function ( t ) { return t === '*'; } ); }
+	    function hasPattern( tokens ) { return tokens.some( function ( t ) { return t !== '*' && t.indexOf( '*' ) !== -1; } ); }
+
+	    /** Read one rule row: its fields, reach, impact and tier. */
+	    function readRow( row ) {
+	        var cells = row.cells;
+	        if ( ! cells || cells.length < 3 ) { return null; }
+	        var g = cells[0].querySelector( 'input[type="text"]' );
+	        var r = cells[1].querySelector( 'input[type="text"]' );
+	        var s = cells[2].querySelector( 'select' );
+	        if ( ! g || ! r || ! s ) { return null; }
+
+	        var gt  = tokenize( g.value );
+	        var rt  = tokenize( r.value );
+	        var opt = s.options[ s.selectedIndex ];
+	        var groupAll = hasStar( gt );
+	        var roleAll  = hasStar( rt );
+	        var reach    = ( groupAll && roleAll ) ? 'all'
+	            : ( groupAll || roleAll ) ? 'wide'
+	            : ( hasPattern( gt ) || hasPattern( rt ) ) ? 'pattern'
+	            : 'exact';
+	        var impact = ( opt && opt.value !== '' && opt.getAttribute( 'data-impact' ) ) || 'none';
+
+	        return {
+	            group: g, role: r, select: s,
+	            groupTokens: gt, roleTokens: rt, groupAll: groupAll, roleAll: roleAll,
+	            reach: reach, impact: impact,
+	            target: opt ? opt.textContent.trim() : '',
+	            tier: ( TIERS[ impact ] || TIERS.none )[ reach ]
+	        };
+	    }
+
+	    /** Highlight the fields that make a rule risky, in its tier's colour. */
+	    function classifyRow( row ) {
+	        var info = readRow( row );
+	        if ( ! info ) { return; }
+	        var cls = info.tier ? FIELD_CLASSES[ info.tier ] : '';
+	        var wild = { group: info.groupAll || hasPattern( info.groupTokens ), role: info.roleAll || hasPattern( info.roleTokens ) };
+	        [ [ info.group, wild.group ], [ info.role, wild.role ], [ info.select, info.tier !== '' ] ].forEach( function ( pair ) {
+	            Object.keys( FIELD_CLASSES ).forEach( function ( t ) {
+	                pair[0].classList.toggle( FIELD_CLASSES[ t ], !! cls && pair[1] && FIELD_CLASSES[ t ] === cls );
+	            } );
+	        } );
+	    }
+
+	    /** Who a rule reaches, in words. */
+	    function describeReach( info ) {
+	        var groups = escapeHtml( info.groupTokens.join( ', ' ) );
+	        var roles  = escapeHtml( info.roleTokens.join( ', ' ) );
+	        switch ( info.reach ) {
+	            case 'all':  return '<strong>every person</strong> in the Hitobito instance';
+	            case 'wide': return info.groupAll
+	                ? 'everyone with role class <code>' + roles + '</code> in <strong>any group</strong>'
+	                : 'everyone in group(s) <code>' + groups + '</code>, <strong>whatever their role</strong>';
+	            default:     return 'several role types (<code>' + roles + '</code>) in group(s) <code>' + groups + '</code>';
 	        }
 	    }
 
-	    /* ── Banner content builder ──────────────────────────────────────── */
+	    /** One warning per risky rule: [ tier, html ]. */
 	    function collectWarnings() {
 	        var warnings = [];
 	        var mappingBody = document.getElementById( 'hitobito-role-mappings-body' );
 	        if ( ! mappingBody ) { return warnings; }
 
-	        var rows = mappingBody.rows; // HTMLCollection — live, no querySelectorAll needed
-	        for ( var n = 0; n < rows.length; n++ ) {
-	            var row   = rows[ n ];
-	            var cells = row.cells;
-	            var num   = n + 1;
-
-	            if ( cells[0] ) {
-	                var g  = cells[0].querySelector( 'input[type="text"]' );
-	                if ( g ) {
-	                    var gt = tokenize( g.value );
-	                    if ( gt.some( function ( t ) { return t === '*'; } ) ) {
-	                        warnings.push( 'Mapping #' + num + ': Group ID is <strong>*</strong> &mdash; applies to <strong>all Hitobito groups</strong>.' );
-	                    }
-	                }
+	        for ( var n = 0; n < mappingBody.rows.length; n++ ) {
+	            var info = readRow( mappingBody.rows[ n ] );
+	            if ( ! info || ! info.tier ) { continue; }
+	            var label = 'Rule #' + ( n + 1 ) + ': ';
+	            if ( info.impact === 'admin' ) {
+	                warnings.push( [ 'danger', label + '<strong>' + escapeHtml( info.target ) + '</strong> has <strong>admin rights</strong> and cannot be assigned &mdash; the rule is ignored at login and removed when you save.' ] );
+	                continue;
 	            }
-
-	            if ( cells[1] ) {
-	                var r  = cells[1].querySelector( 'input[type="text"]' );
-	                if ( r ) {
-	                    var rt = tokenize( r.value );
-	                    if ( rt.some( function ( t ) { return t === '*'; } ) ) {
-	                        warnings.push( 'Mapping #' + num + ': Role class is <strong>*</strong> &mdash; matches <strong>any Hitobito role</strong>.' );
-	                    } else if ( rt.some( function ( t ) { return t.indexOf( '*' ) !== -1; } ) ) {
-	                        warnings.push( 'Mapping #' + num + ': Role class contains a wildcard &mdash; matches <strong>multiple role types</strong>.' );
-	                    }
-	                }
-	            }
-
-	            if ( cells[2] ) {
-	                var s  = cells[2].querySelector( 'select' );
-	                if ( s && s.value === 'administrator' ) {
-	                    warnings.push( 'Mapping #' + num + ': WordPress role is <strong>Administrator</strong> &mdash; grants <strong>full site control</strong> to matching users.' );
-	                }
-	            }
+	            warnings.push( [ info.tier, label + describeReach( info ) + ' becomes <strong>' + escapeHtml( info.target ) + '</strong> and ' + IMPACT_TEXT[ info.impact ] + '.' ] );
 	        }
-	        return warnings;
+
+	        return warnings.sort( function ( a, b ) { return TIER_ORDER.indexOf( a[0] ) - TIER_ORDER.indexOf( b[0] ); } );
 	    }
+
+	    var TITLES = {
+	        danger:  'Check these role mappings: they give many people wide rights.',
+	        warning: 'These role mappings reach many people:',
+	        info:    'Good to know about these role mappings:'
+	    };
+	    var NOTICE_CLASSES = { danger: 'notice-error', warning: 'notice-warning', info: 'notice-info' };
 
 	    function updateBanner() {
 	        var warnings = collectWarnings();
@@ -238,8 +267,14 @@
 	            dismissed = false;
 	            return;
 	        }
+	        var top = warnings[0][0];
+	        Object.keys( NOTICE_CLASSES ).forEach( function ( t ) {
+	            banner.classList.toggle( NOTICE_CLASSES[ t ], t === top );
+	        } );
+	        var title = banner.querySelector( '.hwb-title' );
+	        if ( title ) { title.textContent = TITLES[ top ]; }
 	        bannerList.innerHTML = warnings
-	            .map( function ( w ) { return '<li>' + w + '</li>'; } )
+	            .map( function ( w ) { return '<li class="hwb-item hwb-' + w[0] + '"><span class="hwb-tier">' + w[0] + '</span> ' + w[1] + '</li>'; } )
 	            .join( '' );
 	        if ( ! dismissed ) {
 	            banner.style.display = '';
