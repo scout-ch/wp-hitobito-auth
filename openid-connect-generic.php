@@ -18,12 +18,12 @@
  * @wordpress-plugin
  * Plugin Name:       AuthFlow Sync for Hitobito
  * Plugin URI:        https://pfadilaupen.ch/code/wordpress-hitobito-login
- * Description:       Connect your Website to Hitobito (e.g. MiData, jubla.db) and use it for Authorization with Role Mapping.
+ * Description:       Log in to WordPress with a Hitobito account (MiData, jubla.db, …) and map Hitobito groups and roles onto WordPress roles.
  * Version:           0.3.0-beta.1
  * Requires at least: 6.8
  * Requires PHP:      8.0
- * Author:            Pfadi Laupen
- * Author URI:        https://pfadilaupen.ch/code
+ * Author:            Pfadibewegung Schweiz
+ * Author URI:        https://pfadi.swiss
  * Text Domain:       authflowsync-hitobito
  * Domain Path:       /languages
  * License:           GPL-2.0+

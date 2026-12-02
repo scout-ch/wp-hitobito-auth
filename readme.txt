@@ -44,7 +44,7 @@ login.
 
 = Not affiliated with Hitobito =
 
-AuthFlow Sync for Hitobito is an independent plugin by Pfadi Laupen. It is not made,
+AuthFlow Sync for Hitobito is an independent plugin by Pfadibewegung Schweiz. It is not made,
 endorsed or supported by the Hitobito project, Puzzle ITC, or the organisations that
 run Hitobito instances. "Hitobito" is used only to say which software it connects to.
 
@@ -198,6 +198,7 @@ service is contacted. See "External services" for what is sent and when.
 == Changelog ==
 
 = 0.3.0 =
+* Author is now Pfadibewegung Schweiz, with a new plugin description. The Plugins screen has a **Settings** link to the plugin's settings page.
 * **Rule targets "No role" and "Decline login".** "No role" gives the person an account without any WordPress role: they can log in but have no rights. "Decline login" (formerly "None", saved rules keep working) refuses the login and never creates an account. The dropdown groups its choices into Login, WordPress role and Not assignable (admin rights). Fresh installs start with one catch-all rule `*` / `*` → No role.
 * Removing every role mapping and saving now really removes them; before, the stored rules were kept.
 * People who cannot use the dashboard (no `read` capability, e.g. "No role") are no longer sent to wp-admin after logging in, where WordPress only says "Sorry, you are not allowed to access this page". They go back to the page they came from, or to the home page; whether or not "Redirect Back to Origin Page" is on.
