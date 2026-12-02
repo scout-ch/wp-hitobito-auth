@@ -134,7 +134,28 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 		// Add asset enqueuing hook.
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_settings_assets' ) );
 
+		// "Settings" link in the plugin's row on the Plugins screen.
+		$basename = plugin_basename( dirname( __DIR__ ) . '/openid-connect-generic.php' );
+		add_filter( 'plugin_action_links_' . $basename, array( $settings_page, 'plugin_action_links' ) );
+
 		return $settings_page;
+	}
+
+	/**
+	 * Put a "Settings" link first in the plugin's row on the Plugins screen.
+	 *
+	 * @param array<string|int, string> $links The row's action links.
+	 *
+	 * @return array<string|int, string>
+	 */
+	public function plugin_action_links( $links ) {
+		$settings_link = sprintf(
+			'<a href="%s">%s</a>',
+			esc_url( admin_url( 'options-general.php?page=' . $this->options_page_name ) ),
+			esc_html__( 'Settings', 'authflowsync-hitobito' )
+		);
+
+		return array( 'settings' => $settings_link ) + $links;
 	}
 
 	/**
