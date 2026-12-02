@@ -157,69 +157,6 @@ class AuthFlowSync_Auth_Flow {
 	}
 
 	/**
-	 * Execute the flow using the user claim returned by Hitobito.
-	 *
-	 * @param array      $user_claim     Hitobito user payload (with roles array).
-	 * @param array      $token_response Token response (used for scope decisions).
-	 * @param WP_User|null $existing_user Optional WP_User already found by the caller.
-	 *
-	 * @return AuthFlowSync_Auth_Flow_Result
-	 */
-	public function handle( array $user_claim, array $token_response = array(), WP_User $existing_user = null ) {
-		$result = new AuthFlowSync_Auth_Flow_Result();
-		$result->context['token_scope'] = isset( $token_response['scope'] ) ? $token_response['scope'] : '';
-
-		$hitobito_id = $this->extract_hitobito_id( $user_claim );
-		$result->hitobito_id = $hitobito_id;
-
-		if ( $existing_user ) {
-			$result->existing_user = $existing_user;
-		} else {
-			$result->existing_user = $this->find_user_by_hitobito_id( $hitobito_id );
-		}
-
-		$result->context['existing_user_found'] = (bool) $result->existing_user;
-
-		if ( ! $result->existing_user ) {
-			if ( ! $this->settings->create_if_does_not_exist ) {
-				return $result->deny( 'hitobito-create-disabled', __( 'User is unknown and creation of new accounts is disabled.', 'authflowsync-hitobito' ) );
-			}
-			$result->mark_new_user();
-		}
-
-		$mappings = $this->resolve_role_mappings( $user_claim );
-		$result->applied_mapping = ! empty( $mappings ) ? $mappings[0] : null;
-
-		if ( empty( $mappings ) ) {
-			if ( $result->is_new_user ) {
-				// New user with no mapping → cannot create.
-				return $result->deny( 'hitobito-no-mapping', __( 'No matching Hitobito role mapping found.', 'authflowsync-hitobito' ) );
-			}
-			// Existing user with no mapping → clear roles and allow login.
-			$result->set_target_roles( array() );
-			return $result->allow();
-		}
-
-		$target_roles = $this->target_roles_from_mappings( $mappings );
-		if ( is_wp_error( $target_roles ) ) {
-			return $result->deny( $target_roles->get_error_code(), $target_roles->get_error_message() );
-		}
-
-		if ( $result->is_new_user ) {
-			if ( empty( $target_roles ) ) {
-				return $result->deny( 'hitobito-mapping-missing-role', __( 'New users require a valid role mapping.', 'authflowsync-hitobito' ) );
-			}
-			$result->set_target_roles( $target_roles );
-			return $result->allow();
-		}
-
-		// Existing user: apply the mapped roles.
-		$result->set_target_roles( $target_roles );
-
-		return $result->allow();
-	}
-
-	/**
 	 * Extracts the Hitobito subject id from the claim.
 	 *
 	 * @param array $user_claim Hitobito payload.
@@ -517,41 +454,59 @@ class AuthFlowSync_Auth_Flow {
 	 * Filter callback: authflowsync-user-creation-test.
 	 *
 	 * Blocks new-user creation when no valid Hitobito mapping exists or the
-	 * account is explicitly excluded.  Returning a WP_Error causes the upstream
-	 * create_new_user() to propagate it back as an error redirect.
+	 * account is explicitly excluded (diagram: C → G and C → H).
+	 *
+	 * Refusals return false, never a WP_Error: upstream's create_new_user()
+	 * only checks `! $create_user`, and a WP_Error object is truthy, so it
+	 * would create the account anyway. The reason goes to the log instead.
 	 *
 	 * @param bool  $allowed    Whether creation is currently allowed.
 	 * @param array $user_claim Hitobito user payload.
 	 *
-	 * @return bool|WP_Error
+	 * @return bool
 	 */
 	public function filter_user_creation_test( $allowed, array $user_claim ) {
 		if ( ! $allowed ) {
-			return $allowed;
+			return false;
 		}
 
+		$refusal  = null;
 		$mappings = $this->resolve_role_mappings( $user_claim );
 
 		if ( empty( $mappings ) ) {
-			return new WP_Error(
+			$refusal = new WP_Error(
 				'hitobito-no-mapping',
 				__( 'No matching Hitobito role mapping found.', 'authflowsync-hitobito' )
 			);
+		} else {
+			$target_roles = $this->target_roles_from_mappings( $mappings );
+			if ( is_wp_error( $target_roles ) ) {
+				$refusal = $target_roles;
+			} elseif ( empty( $target_roles ) ) {
+				$refusal = new WP_Error(
+					'hitobito-mapping-missing-role',
+					__( 'New users require a valid role mapping.', 'authflowsync-hitobito' )
+				);
+			}
 		}
 
-		$target_roles = $this->target_roles_from_mappings( $mappings );
-		if ( is_wp_error( $target_roles ) ) {
-			return $target_roles;
+		if ( null === $refusal ) {
+			return true;
 		}
 
-		if ( empty( $target_roles ) ) {
-			return new WP_Error(
-				'hitobito-mapping-missing-role',
-				__( 'New users require a valid role mapping.', 'authflowsync-hitobito' )
-			);
-		}
+		$this->logger->log(
+			array(
+				/* translators: %s: Hitobito person id */
+				'username'    => sprintf( __( 'New user (Hitobito %s)', 'authflowsync-hitobito' ), $this->extract_hitobito_id( $user_claim ) ),
+				'hitobito_id' => $this->extract_hitobito_id( $user_claim ),
+				'error_code'  => $refusal->get_error_code(),
+				'reason'      => $refusal->get_error_message(),
+				'new_user'    => true,
+			),
+			'hitobito-login-denied'
+		);
 
-		return true;
+		return false;
 	}
 
 	/**

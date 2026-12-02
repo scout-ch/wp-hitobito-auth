@@ -197,6 +197,7 @@ service is contacted. See "External services" for what is sent and when.
 == Changelog ==
 
 = 0.3.0 =
+* **Security fix:** with "Create user if does not exist" on, people without a matching role mapping, or with a mapping to "None", were still created as subscribers and logged in. They are now refused, as the login flow describes; the reason is in the log.
 * Based on OpenID Connect Generic 3.11.5 (was 3.11.3). Security: the login state is bound to the browser that started the login and can be used once; authorization requests carry a nonce that is checked against the ID token; PKCE (S256) is sent with every login (new "Use PKCE" setting under advanced Connection settings, on by default).
 * Logins started from a page rendered after headers were sent now go through the login page once, to set the browser cookie.
 * New **Login button** settings tab (from wp-hitobito-auth): text, normal and hover colours (text, background, border, icon) and an optional icon from the media library, with a live preview. Default text is now "Login with Hitobito". The button also carries the `wp-element-button` class, so block themes such as Twenty Twenty-Five style it like their own buttons.
