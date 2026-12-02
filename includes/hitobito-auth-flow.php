@@ -14,104 +14,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Value object describing the decision taken by the Hitobito auth flow.
- */
-class AuthFlowSync_Auth_Flow_Result {
-
-	/** @var string allow|deny */
-	public $status = 'deny';
-
-	/** @var string|null */
-	public $error_code = null;
-
-	/** @var string */
-	public $error_message = '';
-
-	/** @var bool */
-	public $is_new_user = false;
-
-	/** @var bool */
-	public $should_create_user = false;
-
-	/** @var bool */
-	public $should_update_role = false;
-
-	/** @var string[] */
-	public $target_roles = array();
-
-	/** @var array|null */
-	public $applied_mapping = null;
-
-	/** @var WP_User|null */
-	public $existing_user = null;
-
-	/** @var string|null */
-	public $hitobito_id = null;
-
-	/** @var array */
-	public $context = array();
-
-	/**
-	 * @return bool
-	 */
-	public function is_allowed() {
-		return 'allow' === $this->status;
-	}
-
-	/**
-	 * Mark the flow as denied.
-	 *
-	 * @param string $code    Short error code.
-	 * @param string $message Human readable reason.
-	 *
-	 * @return $this
-	 */
-	public function deny( $code, $message ) {
-		$this->status = 'deny';
-		$this->error_code = $code;
-		$this->error_message = $message;
-		return $this;
-	}
-
-	/**
-	 * Mark the flow as allowed.
-	 *
-	 * @return $this
-	 */
-	public function allow() {
-		$this->status = 'allow';
-		$this->error_code = null;
-		$this->error_message = '';
-		return $this;
-	}
-
-	/**
-	 * Helper used by the flow to request user creation.
-	 *
-	 * @return void
-	 */
-	public function mark_new_user() {
-		$this->is_new_user = true;
-		$this->should_create_user = true;
-	}
-
-	/**
-	 * @param string|string[] $roles Target role(s) that should be applied.
-	 * @param bool            $should_update Whether the WP user should be updated with these roles.
-	 *
-	 * @return void
-	 */
-	public function set_target_roles( $roles, $should_update = true ) {
-		if ( empty( $roles ) ) {
-			$this->target_roles = array();
-		} else {
-			$this->target_roles = (array) $roles;
-		}
-		$this->should_update_role = (bool) $should_update;
-	}
-}
-
-/**
  * AuthFlowSync_Auth_Flow class.
  *
  * Implements the flow described in the specification: identify existing
@@ -147,11 +49,15 @@ class AuthFlowSync_Auth_Flow {
 	const ROLE_NO_ROLE = 'no_role';
 
 	/**
+	 * Plugin settings.
+	 *
 	 * @var AuthFlowSync_Oidc_Option_Settings
 	 */
 	protected $settings;
 
 	/**
+	 * Plugin logger.
+	 *
 	 * @var AuthFlowSync_Oidc_Option_Logger
 	 */
 	protected $logger;
@@ -165,6 +71,9 @@ class AuthFlowSync_Auth_Flow {
 
 	/**
 	 * AuthFlowSync_Auth_Flow constructor.
+	 *
+	 * @param AuthFlowSync_Oidc_Option_Settings $settings Plugin settings.
+	 * @param AuthFlowSync_Oidc_Option_Logger   $logger   Plugin logger.
 	 */
 	public function __construct( AuthFlowSync_Oidc_Option_Settings $settings, AuthFlowSync_Oidc_Option_Logger $logger ) {
 		$this->settings = $settings;
@@ -244,7 +153,7 @@ class AuthFlowSync_Auth_Flow {
 		}
 
 		// Collect all matches; deduplicate per wp_role keeping highest priority.
-		$matched = array(); // keyed by wp_role
+		$matched = array(); // keyed by wp_role.
 
 		foreach ( $roles as $hitobito_role ) {
 			foreach ( $mappings as $mapping ) {
@@ -271,9 +180,12 @@ class AuthFlowSync_Auth_Flow {
 
 		// Sort by priority descending.
 		$results = array_values( $matched );
-		usort( $results, function ( $a, $b ) {
-			return intval( $b['priority'] ) - intval( $a['priority'] );
-		} );
+		usort(
+			$results,
+			function ( $a, $b ) {
+				return intval( $b['priority'] ) - intval( $a['priority'] );
+			}
+		);
 
 		$results = apply_filters( 'authflowsync_flow_role_mappings', $results, $user_claim );
 
@@ -314,8 +226,9 @@ class AuthFlowSync_Auth_Flow {
 	}
 
 	/**
-	 * @deprecated Use resolve_role_mappings() instead.
 	 * Returns the single highest-priority matching mapping, or null.
+	 *
+	 * @deprecated Use resolve_role_mappings() instead.
 	 *
 	 * @param array $user_claim The Hitobito user payload.
 	 *
@@ -381,8 +294,8 @@ class AuthFlowSync_Auth_Flow {
 	 * @return bool
 	 */
 	protected function does_mapping_match_role( array $mapping, array $role ) {
-		$group_id   = isset( $role['group_id'] )   ? (string) $role['group_id']   : '';
-		$role_class = isset( $role['role_class'] )  ? (string) $role['role_class'] : '';
+		$group_id   = isset( $role['group_id'] ) ? (string) $role['group_id'] : '';
+		$role_class = isset( $role['role_class'] ) ? (string) $role['role_class'] : '';
 
 		$group_match = $this->matches_group_list( $mapping['group'], $group_id );
 		$role_match  = $this->matches_role_pattern_list( $mapping['role'], $role_class );
@@ -726,7 +639,10 @@ class AuthFlowSync_Auth_Flow {
 				}
 				$old_val = $before[ $field ] ?? '';
 				if ( $old_val !== (string) $new_val ) {
-					$changes[ $field ] = array( 'from' => $old_val, 'to' => (string) $new_val );
+					$changes[ $field ] = array(
+						'from' => $old_val,
+						'to' => (string) $new_val,
+					);
 				}
 			}
 

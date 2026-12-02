@@ -260,7 +260,7 @@ the next merge, or would conflict with it. Keep the prefix for new workflows.
 
 | workflow | job | when |
 | --- | --- | --- |
-| `ci-tests.yml` | `phpunit` (MariaDB service, PHP 8.1), `phpstan`, `plugin-check` (Plugin Check on the `git archive` export) | push to `main`, PRs, Mondays 06:00 UTC, manual; also called by `ci-release.yml` |
+| `ci-tests.yml` | `phpunit` (MariaDB service, PHP 8.1), `phpstan`, `phpcs` (WordPress Coding Standards, `phpcs.xml.dist`), `plugin-check` (Plugin Check on the `git archive` export) | push to `main`, PRs, Mondays 06:00 UTC, manual; also called by `ci-release.yml` |
 | `ci-upstream.yml` | `fork-invariants` (`doctor` + `verify`) | push to `main`, PRs, manual |
 | | `upstream-release-check` (`check`) | Mondays 06:00 UTC, or manual |
 | `ci-release.yml` | `check-version` → `tests` → `build` (zip, archive check, `doctor`, Plugin Check) → `github-release` → `wporg` | tag `v*` (`-alpha.N`/`-beta.N`/`-rc.N`: pre-release, GitHub only); manual run = dry run (zip as artifact, nothing published) |

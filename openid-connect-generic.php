@@ -185,7 +185,12 @@ class AuthFlowSync_Oidc {
 		AuthFlowSync_Oidc_Login_Form::register( $this->settings, $this->client_wrapper, $this->client );
 
 		// Add a shortcode to get the auth URL.
-		add_shortcode( 'authflowsync_auth_url', function ( $atts ) { return esc_url( $this->client_wrapper->get_authentication_url( $atts ) ); } );
+		add_shortcode(
+			'authflowsync_auth_url',
+			function ( $atts ) {
+				return esc_url( $this->client_wrapper->get_authentication_url( $atts ) );
+			}
+		);
 
 		// Add actions to our scheduled cron jobs.
 		add_action( 'authflowsync-cron-daily', array( $this, 'cron_states_garbage_collection' ) );

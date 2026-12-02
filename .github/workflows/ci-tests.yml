@@ -95,6 +95,26 @@ jobs:
       # `upstream.sh verify` cannot see (see UPGRADING.md).
       - run: vendor/bin/phpstan --memory-limit=1024M --no-progress
 
+  phpcs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.1'
+          tools: composer:v2, cs2pr
+          coverage: none
+      - run: composer install --no-interaction --no-progress
+      # WordPress Coding Standards (phpcs.xml.dist). Findings are shown in
+      # the log and as annotations on the PR's changed lines.
+      - name: Run phpcs
+        run: vendor/bin/phpcs -q --report-full --report-checkstyle=phpcs-report.xml
+      - name: Annotate findings
+        if: failure()
+        run: cs2pr phpcs-report.xml
+
   plugin-check:
     runs-on: ubuntu-latest
     steps:
