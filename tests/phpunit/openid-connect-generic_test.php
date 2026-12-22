@@ -267,6 +267,9 @@ class AuthFlowSync_Oidc_Test extends WP_UnitTestCase {
 	 * @return AuthFlowSync_Oidc_Option_Settings
 	 */
 	private function run_upgrade( array $stored_settings, ?string $last_version ): AuthFlowSync_Oidc_Option_Settings {
+		// ← fork: AuthFlowSync_Plugin::upgrade() replaces upstream's steps, see hitobito-plugin_test.php.
+		$this->markTestSkipped( "Upstream's upgrade steps don't run in this plugin." );
+
 		update_option( AuthFlowSync_Oidc_Option_Settings::OPTION_NAME, $stored_settings );
 		if ( null === $last_version ) {
 			delete_option( 'authflowsync-plugin-version' );

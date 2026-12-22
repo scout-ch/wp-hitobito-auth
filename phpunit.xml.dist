@@ -5,7 +5,11 @@
 	colors="true"
 >
 	<testsuites>
-		<testsuite name="default">
+		<!-- Runs first: an upstream test in includes/ replaces the plugin instance this file reads. -->
+		<testsuite name="plugin">
+			<file>./tests/phpunit/openid-connect-generic_test.php</file>
+		</testsuite>
+		<testsuite name="includes">
 			<directory suffix="_test.php">./tests/phpunit/includes</directory>
 		</testsuite>
 	</testsuites>

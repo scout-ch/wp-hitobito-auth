@@ -29,6 +29,12 @@ class AuthFlowSync_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 
 		parent::setUp();
 
+		// ← fork: these tests cover upstream's own behaviour, so the Hitobito role mapping
+		// (no matching rule, no account) stays out of them. WordPress restores the hooks after each test.
+		remove_all_filters( 'authflowsync-user-creation-test' );
+		remove_all_filters( 'authflowsync-alter-user-data' );
+		remove_all_filters( 'authflowsync-alter-user-claim' );
+
 		remove_all_filters( 'session_token_manager' );
 		$user_id        = self::factory()->user->create();
 		$this->manager  = WP_Session_Tokens::get_instance( $user_id );
@@ -671,11 +677,6 @@ class AuthFlowSync_Oidc_Client_Wrapper_Test extends WP_UnitTestCase {
 		$logger = $this->createMock( AuthFlowSync_Oidc_Option_Logger::class );
 
 		$client_wrapper = new AuthFlowSync_Oidc_Client_Wrapper( $client, $settings, $logger );
-
-		// This tests upstream's storage of the subject identity. The claim has
-		// no Hitobito roles, so the plugin's creation test (registered on the
-		// bootstrapped instance) would refuse the account; take it out.
-		remove_all_filters( 'authflowsync-user-creation-test' );
 
 		$subject_identity = 'test_subject_123';
 		$user_claim = array(

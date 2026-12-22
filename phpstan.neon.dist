@@ -31,6 +31,6 @@ parameters:
     # ones instantiated (see fork-invariants.tsv and UPGRADING.md).
     - '/^Unsafe usage of new static\(\)\.$/'
     # add_action( 'plugins_loaded', array( ..., 'instance' ) ): the return value is ignored.
-    - '/^Action callback returns AuthFlowSync_Oidc but should not return anything\.$/'
+    - '/^Action callback returns AuthFlowSync_Oidc\|null but should not return anything\.$/'
 
   treatPhpDocTypesAsCertain: false

@@ -56,11 +56,11 @@ jobs:
         with:
           persist-credentials: false
 
-      # The suite is pinned to the WordPress 6.2 test libraries (composer.json),
-      # validated on PHP 8.1 - the same version the dev container uses.
+      # The suite is pinned to the WordPress 6.7 test libraries (composer.json).
+      # PHP 8.2 is the oldest version the plugin supports.
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
-          php-version: '8.1'
+          php-version: '8.2'
           extensions: mysqli, xml, mbstring, zip, curl
           tools: composer:v2
           coverage: none
@@ -87,7 +87,7 @@ jobs:
           persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
-          php-version: '8.1'
+          php-version: '8.2'
           tools: composer:v2
           coverage: none
       - run: composer install --no-interaction --no-progress
@@ -103,7 +103,7 @@ jobs:
           persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
-          php-version: '8.1'
+          php-version: '8.2'
           tools: composer:v2, cs2pr
           coverage: none
       - run: composer install --no-interaction --no-progress
