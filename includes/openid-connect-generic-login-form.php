@@ -43,6 +43,13 @@ class AuthFlowSync_Oidc_Login_Form {
 	private $client;
 
 	/**
+	 * Whether a login button with an icon has been made on this page.
+	 *
+	 * @var bool
+	 */
+	private $icon_used = false;
+
+	/**
 	 * The class constructor.
 	 *
 	 * @param AuthFlowSync_Oidc_Option_Settings $settings       A plugin settings object instance.
@@ -72,6 +79,10 @@ class AuthFlowSync_Oidc_Login_Form {
 
 		// Add a shortcode for the login button.
 		add_shortcode( 'authflowsync_login_button', array( $login_form, 'make_login_button' ) );
+
+		// Print the CSS for the login button icon.
+		add_action( 'wp_footer', array( $login_form, 'print_icon_styles' ) );
+		add_action( 'login_footer', array( $login_form, 'print_icon_styles' ) );
 
 		$login_form->handle_redirect_login_type_auto();
 	}
@@ -115,7 +126,9 @@ class AuthFlowSync_Oidc_Login_Form {
 		}
 
 		// Login button is appended to existing messages in case of error.
-		$message .= $this->make_login_button();
+		if ( 'shortcode' !== $this->settings->login_type ) {
+			$message .= $this->make_login_button();
+		}
 
 		return $message;
 	}
@@ -172,6 +185,14 @@ class AuthFlowSync_Oidc_Login_Form {
 		$text = apply_filters( 'authflowsync-login-button-text', $atts['button_text'] );
 		$text = esc_html( $text );
 
+		// The icon is drawn by print_icon_styles() in the button's text colour.
+		$icon     = '';
+		$icon_url = $this->settings->login_button_icon;
+		if ( ! empty( $icon_url ) ) {
+			$this->icon_used = true;
+			$icon = '<span class="authflowsync-login-button-icon" aria-hidden="true"></span>';
+		}
+
 		$href = $this->client_wrapper->get_authentication_url(
 			array(
 				'endpoint_login' => $atts['endpoint_login'],
@@ -184,16 +205,37 @@ class AuthFlowSync_Oidc_Login_Form {
 		);
 		$href = esc_url( $href );
 
-		// No heredoc: the WordPress.org plugin check rejects it (see UPGRADING.md).
+		// No heredoc: the WordPress.org plugin check rejects it.
 		$login_button = sprintf(
 			'<div class="authflowsync-login-button" style="margin: 1em 0; text-align: center;">' . "\n" .
-			"\t" . '<a class="button button-large" href="%1$s">%2$s</a>' . "\n" .
+			"\t" . '<a class="button button-large" href="%1$s">%2$s%3$s</a>' . "\n" .
 			'</div>',
 			$href,
+			$icon,
 			$text
 		);
 
 		return $login_button;
+	}
+
+	/**
+	 * Print the CSS that draws the login button icon in the button's text colour.
+	 *
+	 * @return void
+	 */
+	public function print_icon_styles() {
+		// esc_url_raw() removes quotes and angle brackets, so the URL cannot break out of the CSS.
+		$icon_url = esc_url_raw( $this->settings->login_button_icon );
+		if ( ! $this->icon_used || empty( $icon_url ) ) {
+			return;
+		}
+		$mask = 'url("' . $icon_url . '") center/contain no-repeat';
+
+		// Through the styles API: the WordPress.org review rejects style tags printed from PHP. Upstream does the same from 3.13.
+		$handle = 'authflowsync-login-button-icon';
+		wp_register_style( $handle, false, array(), AuthFlowSync_Oidc::VERSION );
+		wp_add_inline_style( $handle, '.authflowsync-login-button-icon{display:inline-block;width:1.6em;height:1.6em;margin-right:0.5em;vertical-align:middle;background-color:currentColor;-webkit-mask:' . $mask . ';mask:' . $mask . '}' );
+		wp_print_styles( $handle );
 	}
 
 	/**

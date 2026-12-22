@@ -21,7 +21,7 @@
  * Description:       Log in to WordPress with a Hitobito account (MiData, jubla.db, …) and map Hitobito groups and roles onto WordPress roles.
  * Version:           0.3.0-beta.1
  * Requires at least: 6.8
- * Requires PHP:      8.0
+ * Requires PHP:      8.2
  * Author:            Pfadibewegung Schweiz
  * Author URI:        https://pfadi.swiss
  * Text Domain:       authflowsync-hitobito
@@ -36,17 +36,24 @@ defined( 'ABSPATH' ) || exit;
 Notes
   Spec Doc - http://openid.net/specs/openid-connect-basic-1_0-32.html
 
+  Hooks are documented with examples in the wiki: https://github.com/oidc-wp/openid-connect-generic/wiki/Hooks-and-Filters-Reference
+  Keep this list in sync when adding or changing a hook.
+
   Filters
   - authflowsync-alter-request       - 3 args: request array, plugin settings, specific request op
   - authflowsync-settings-fields     - modify the fields provided on the settings page
   - authflowsync-settings            - modify settings values early in plugin bootstrap.
   - authflowsync-login-button-text   - modify the login button text
-  - authflowsync-cookie-redirect-url - modify the redirect url stored as a cookie
+  - authflowsync-client-redirect-to  - modify the URL the user is sent to after logging in
+  - authflowsync-cookie-redirect-url - deprecated since 3.8.2, use authflowsync-client-redirect-to
+  - authflowsync-redirect-uri        - 2 args: redirect URI sent to the IDP, plugin settings
   - authflowsync-user-login-test     - (bool) should the user be logged in based on their claim
   - authflowsync-user-creation-test  - (bool) should the user be created based on their claim
   - authflowsync-auth-url            - modify the authentication url
   - authflowsync-alter-user-claim    - modify the user_claim before a new user is created
   - authflowsync-alter-user-data     - modify user data before a new user is created
+  - authflowsync-remember-me         - 6 args: (bool) remember the login, $user, token response, id_token claim, user claim, subject identity
+  - authflowsync-browser-cookie-name - modify the name of the cookie that ties the login state to the browser
   - authflowsync-modify-token-response-before-validation - modify the token response before validation
   - authflowsync-modify-id-token-claim-before-validation - modify the token claim before validation
   - authflowsync-new-state-value     - modify the user's state value before it us saved.
@@ -58,10 +65,9 @@ Notes
   - authflowsync-redirect-user-back              - 2 args: $redirect_url, $user. Allows interruption of redirect during login.
   - authflowsync-user-logged-in                  - 1 arg: $user, fires when user is logged in.
   - authflowsync-cron-daily                      - daily cron action
+  - authflowsync-no-state-provided               - the authorization response has no state.
   - authflowsync-state-not-found                 - the given state does not exist in the database, regardless of its expiration.
   - authflowsync-state-expired                   - the given state exists, but expired before this login attempt.
-
-  Callable actions
 
   User Meta (since v3.10.4 prefixed with the blog database prefix, for example wp_2_authflowsync-subject-identity)
   - [[BLOG_DB_PREFIX]]authflowsync-subject-identity    - the identity of the user provided by the idp
@@ -70,8 +76,14 @@ Notes
   - [[BLOG_DB_PREFIX]]authflowsync-last-token-response - the user's most recent token response
 
   Options
-  - authflowsync_settings     - plugin settings
-  - authflowsync-valid-states - locally stored generated states
+  - authflowsync_settings                - plugin settings
+  - authflowsync-logs                    - plugin log, when logging is enabled
+  - authflowsync-plugin-version          - plugin version, used for upgrades
+  - authflowsync-notice-link-unverified  - shows the notice about the Link Users Without Verified Email setting
+  - authflowsync-notice-redirect-uri     - the redirect URI used before 3.12.0, for the notice about its change
+
+  Transients
+  - authflowsync-state--<state>          - generated login states
 */
 
 
@@ -105,6 +117,13 @@ class AuthFlowSync_Oidc {
 	 * @var string
 	 */
 	const NOTICE_LINK_UNVERIFIED_OPTION = 'authflowsync-notice-link-unverified';
+
+	/**
+	 * Option holding the redirect URI used before 3.12.0, for the admin notice about its change.
+	 *
+	 * @var string
+	 */
+	const NOTICE_REDIRECT_URI_OPTION = 'authflowsync-notice-redirect-uri';
 
 	/**
 	 * Plugin settings.
@@ -202,7 +221,23 @@ class AuthFlowSync_Oidc {
 			add_action( 'admin_notices', array( $this, 'admin_notice_jwks_required' ) );
 			add_action( 'admin_notices', array( $this, 'admin_notice_link_unverified_users' ) );
 			add_action( 'admin_init', array( $this, 'dismiss_admin_notice_link_unverified_users' ) );
+			add_action( 'admin_notices', array( $this, 'admin_notice_redirect_uri_changed' ) );
+			add_action( 'admin_init', array( $this, 'dismiss_admin_notice_redirect_uri_changed' ) );
+			// Runs on every save, even when nothing changed.
+			add_filter( 'pre_update_option_' . $this->settings->get_option_name(), array( $this, 'reset_jwks_retry_wait' ) );
 		}
+	}
+
+	/**
+	 * Let the next login fetch the JWKS at once after the settings are saved.
+	 *
+	 * @param mixed $value The settings being saved.
+	 *
+	 * @return mixed The settings, unchanged.
+	 */
+	public function reset_jwks_retry_wait( $value ) {
+		AuthFlowSync_Oidc_JWT_Validator::reset_retry_waits();
+		return $value;
 	}
 
 	/**
@@ -216,10 +251,18 @@ class AuthFlowSync_Oidc {
 		$redirect_uri = admin_url( 'admin-ajax.php?action=authflowsync-authorize' );
 
 		if ( $settings->alternate_redirect_uri ) {
-			$redirect_uri = site_url( '/authflowsync-authorize' );
+			$redirect_uri = home_url( '/authflowsync-authorize' );
 		}
 
-		return $redirect_uri;
+		/**
+		 * Filters the redirect URI sent to the identity provider.
+		 *
+		 * This changes only the URI that is sent; requests to it must still reach the plugin's callback.
+		 *
+		 * @param string                                 $redirect_uri The redirect URI.
+		 * @param AuthFlowSync_Oidc_Option_Settings $settings     The plugin settings.
+		 */
+		return apply_filters( 'authflowsync-redirect-uri', $redirect_uri, $settings );
 	}
 
 	/**
@@ -270,6 +313,30 @@ class AuthFlowSync_Oidc {
 			$content = __( 'Private site', 'authflowsync-hitobito' );
 		}
 		return $content;
+	}
+
+	/**
+	 * Display admin notice when the plugin's dependencies are missing.
+	 *
+	 * @return void
+	 */
+	public static function admin_notice_missing_dependencies() {
+		if ( ! current_user_can( 'activate_plugins' ) ) {
+			return;
+		}
+		?>
+		<div class="notice notice-error">
+			<p>
+				<?php
+				printf(
+					/* translators: %s: the composer install command */
+					esc_html__( 'OpenID Connect Generic is not running because its dependencies are missing. Install the plugin from WordPress.org, or run %s in the plugin folder.', 'authflowsync-hitobito' ),
+					'<code>composer install --no-dev</code>'
+				);
+				?>
+			</p>
+		</div>
+		<?php
 	}
 
 	/**
@@ -388,6 +455,77 @@ class AuthFlowSync_Oidc {
 	}
 
 	/**
+	 * Display admin notice after an upgrade changed the alternate redirect URI.
+	 *
+	 * @return void
+	 */
+	public function admin_notice_redirect_uri_changed() {
+		$old_redirect_uri = get_option( self::NOTICE_REDIRECT_URI_OPTION );
+		if ( ! current_user_can( 'manage_options' ) || empty( $old_redirect_uri ) ) {
+			return;
+		}
+
+		$new_redirect_uri = $this->get_redirect_uri( $this->settings );
+
+		// Nothing to update at the identity provider once the URIs match again.
+		if ( $old_redirect_uri === $new_redirect_uri ) {
+			delete_option( self::NOTICE_REDIRECT_URI_OPTION );
+			return;
+		}
+
+		$dismiss_url = wp_nonce_url( add_query_arg( 'authflowsync-dismiss', 'redirect-uri' ), 'authflowsync-dismiss-redirect-uri' );
+		?>
+		<div class="notice notice-warning">
+			<p>
+				<strong><?php esc_html_e( 'OpenID Connect Generic - Your redirect URI has changed', 'authflowsync-hitobito' ); ?></strong>
+			</p>
+			<p>
+				<?php esc_html_e( 'With Alternate Redirect URI enabled and WordPress installed in a subdirectory, the redirect URI is now based on your site address instead of the WordPress address. If your identity provider doesn\'t allow the new redirect URI yet, logins with it will fail until you add it. You can keep the old one allowed as well.', 'authflowsync-hitobito' ); ?>
+			</p>
+			<p>
+				<?php esc_html_e( 'Old:', 'authflowsync-hitobito' ); ?> <code><?php echo esc_html( $old_redirect_uri ); ?></code><br>
+				<?php esc_html_e( 'New:', 'authflowsync-hitobito' ); ?> <code><?php echo esc_html( $new_redirect_uri ); ?></code>
+			</p>
+			<p>
+				<?php
+				echo wp_kses_post(
+					sprintf(
+						/* translators: %s is the filter name */
+						__( 'If your server already routes the old URI to the plugin, you can keep sending it with the %s filter.', 'authflowsync-hitobito' ),
+						'<code>authflowsync-redirect-uri</code>'
+					)
+				);
+				?>
+			</p>
+			<p>
+				<a href="<?php echo esc_url( $dismiss_url ); ?>"><?php esc_html_e( 'I have updated my identity provider', 'authflowsync-hitobito' ); ?></a>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Dismiss the notice about the changed redirect URI.
+	 *
+	 * @return void
+	 */
+	public function dismiss_admin_notice_redirect_uri_changed() {
+		if ( ! isset( $_GET['authflowsync-dismiss'] ) || 'redirect-uri' !== sanitize_key( wp_unslash( $_GET['authflowsync-dismiss'] ) ) ) {
+			return;
+		}
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		check_admin_referer( 'authflowsync-dismiss-redirect-uri' );
+		delete_option( self::NOTICE_REDIRECT_URI_OPTION );
+
+		wp_safe_redirect( remove_query_arg( array( 'authflowsync-dismiss', '_wpnonce' ) ) );
+		exit;
+	}
+
+	/**
 	 * Handle plugin upgrades
 	 *
 	 * @return void
@@ -423,6 +561,14 @@ class AuthFlowSync_Oidc {
 				}
 
 				$settings->save();
+			}
+
+			// Before 3.12.0 the alternate redirect URI used the WordPress address; tell affected sites it changed.
+			if ( ! empty( $last_version ) && version_compare( $last_version, '3.12.0', '<' ) && ! empty( $settings->alternate_redirect_uri ) ) {
+				$old_redirect_uri = site_url( '/authflowsync-authorize' );
+				if ( home_url( '/authflowsync-authorize' ) !== $old_redirect_uri ) {
+					update_option( self::NOTICE_REDIRECT_URI_OPTION, $old_redirect_uri );
+				}
 			}
 
 			// Update the stored version number.
@@ -513,7 +659,16 @@ class AuthFlowSync_Oidc {
 	 * @return void
 	 */
 	public static function bootstrap() {
-		require_once __DIR__ . '/vendor/autoload.php';
+		// Composer installs load dependencies through the project's autoloader instead.
+		if ( file_exists( __DIR__ . '/vendor/autoload.php' ) ) {
+			require_once __DIR__ . '/vendor/autoload.php';
+		}
+
+		if ( ! class_exists( \Firebase\JWT\JWT::class ) ) {
+			add_action( 'admin_notices', array( __CLASS__, 'admin_notice_missing_dependencies' ) );
+			add_action( 'network_admin_notices', array( __CLASS__, 'admin_notice_missing_dependencies' ) );
+			return;
+		}
 
 		$settings = new AuthFlowSync_Oidc_Option_Settings(
 			// Default settings values.
@@ -521,6 +676,7 @@ class AuthFlowSync_Oidc {
 				// OAuth client settings.
 				'login_type'           => defined( 'AUTHFLOWSYNC_LOGIN_TYPE' ) ? AUTHFLOWSYNC_LOGIN_TYPE : 'button',
 				'login_button_text'    => '',
+				'login_button_icon'    => '',
 				'client_id'            => defined( 'AUTHFLOWSYNC_CLIENT_ID' ) ? AUTHFLOWSYNC_CLIENT_ID : '',
 				'client_secret'        => defined( 'AUTHFLOWSYNC_CLIENT_SECRET' ) ? AUTHFLOWSYNC_CLIENT_SECRET : '',
 				'scope'                => defined( 'AUTHFLOWSYNC_CLIENT_SCOPE' ) ? AUTHFLOWSYNC_CLIENT_SCOPE : 'openid email name with_roles',
@@ -529,6 +685,7 @@ class AuthFlowSync_Oidc {
 				'endpoint_token'       => defined( 'AUTHFLOWSYNC_ENDPOINT_TOKEN_URL' ) ? AUTHFLOWSYNC_ENDPOINT_TOKEN_URL : '',
 				'endpoint_end_session' => defined( 'AUTHFLOWSYNC_ENDPOINT_LOGOUT_URL' ) ? AUTHFLOWSYNC_ENDPOINT_LOGOUT_URL : '',
 				'endpoint_jwks'        => defined( 'AUTHFLOWSYNC_ENDPOINT_JWKS_URL' ) ? AUTHFLOWSYNC_ENDPOINT_JWKS_URL : '',
+				'issuer'               => defined( 'AUTHFLOWSYNC_ISSUER' ) ? AUTHFLOWSYNC_ISSUER : '',
 				'jwks_cache_ttl'       => 3600,
 				'acr_values'           => defined( 'AUTHFLOWSYNC_ACR_VALUES' ) ? AUTHFLOWSYNC_ACR_VALUES : '',
 
@@ -574,7 +731,7 @@ class AuthFlowSync_Oidc {
 	/**
 	 * Create (if needed) and return a singleton of self.
 	 *
-	 * @return AuthFlowSync_Oidc
+	 * @return AuthFlowSync_Oidc|null Null if the plugin's dependencies are missing.
 	 */
 	public static function instance() {
 		if ( null === self::$_instance ) {

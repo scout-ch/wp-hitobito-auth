@@ -29,6 +29,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * @property string $login_type           How the client (login form) should provide login options.
  * @property string $login_button_text    Customizable text for the OpenID Connect login button.
+ * @property string $login_button_icon    URL of an image shown on the OpenID Connect login button.
  * @property string $client_id            The ID the client will be recognized as when connecting the to Identity provider server.
  * @property string $client_secret        The secret key the IDP server expects from the client.
  * @property string $scope                The list of scopes this client should access.
@@ -128,7 +129,7 @@ class AuthFlowSync_Oidc_Option_Settings {
 		$this->default_settings = $default_settings;
 		$this->values = array();
 
-		$this->values = (array) get_option( self::OPTION_NAME, $this->default_settings );
+		$this->values = (array) get_option( $this->get_option_name(), $this->default_settings );
 
 		// For each defined environment variable/constant be sure the settings key is set.
 		foreach ( $this->environment_settings as $key => $constant ) {
@@ -221,6 +222,6 @@ class AuthFlowSync_Oidc_Option_Settings {
 			}
 		}
 
-		update_option( self::OPTION_NAME, $this->values );
+		update_option( $this->get_option_name(), $this->values );
 	}
 }

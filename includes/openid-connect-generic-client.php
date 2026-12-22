@@ -132,11 +132,12 @@ class AuthFlowSync_Oidc_Client {
 	/**
 	 * Default name of the cookie that identifies the browser that started a login.
 	 *
-	 * Managed hosts such as Pantheon only pass cookies with WordPress-style names to PHP.
+	 * Managed hosts such as WP Engine and Pantheon strip most cookies from cacheable requests,
+	 * but pass cookies whose names start with `wordpress_` to PHP.
 	 *
 	 * @var string
 	 */
-	const BROWSER_COOKIE = 'wp-authflowsync_browser';
+	const BROWSER_COOKIE = 'wordpress_authflowsync_browser';
 
 	/**
 	 * Allow HTTP requests to internal/private network endpoints.
@@ -246,6 +247,15 @@ class AuthFlowSync_Oidc_Client {
 	}
 
 	/**
+	 * Provide the configured scope requested from the IDP.
+	 *
+	 * @return string
+	 */
+	public function get_scope() {
+		return $this->scope;
+	}
+
+	/**
 	 * Validate the request for login authentication
 	 *
 	 * @param array<string> $request The authentication request results.
@@ -313,10 +323,6 @@ class AuthFlowSync_Oidc_Client {
 	 */
 	public function request_authentication_token( $code, $code_verifier = '' ) {
 
-		// Add Host header - required for when the openid-connect endpoint is behind a reverse-proxy.
-		$parsed_url = wp_parse_url( $this->endpoint_token );
-		$host = $parsed_url['host'];
-
 		$request = array(
 			'body' => array(
 				'code'          => $code,
@@ -324,9 +330,9 @@ class AuthFlowSync_Oidc_Client {
 				'client_secret' => $this->client_secret,
 				'redirect_uri'  => $this->redirect_uri,
 				'grant_type'    => 'authorization_code',
-				'scope'         => $this->scope,
 			),
-			'headers' => array( 'Host' => $host ),
+			// Add Host header - required for when the openid-connect endpoint is behind a reverse-proxy.
+			'headers' => array( 'Host' => $this->get_host_header( $this->endpoint_token ) ),
 		);
 
 		if ( ! empty( $this->acr_values ) ) {
@@ -440,14 +446,7 @@ class AuthFlowSync_Oidc_Client {
 		$request['headers']['Authorization'] = 'Bearer ' . $access_token;
 
 		// Add Host header - required for when the openid-connect endpoint is behind a reverse-proxy.
-		$parsed_url = wp_parse_url( $this->endpoint_userinfo );
-		$host = $parsed_url['host'];
-
-		if ( ! empty( $parsed_url['port'] ) ) {
-			$host .= ":{$parsed_url['port']}";
-		}
-
-		$request['headers']['Host'] = $host;
+		$request['headers']['Host'] = $this->get_host_header( $this->endpoint_userinfo );
 
 		// Attempt the request including the access token in the query string for backwards compatibility.
 		$start_time = microtime( true );
@@ -468,6 +467,40 @@ class AuthFlowSync_Oidc_Client {
 		}
 
 		return $response;
+	}
+
+	/**
+	 * Build the Host header value for a request to an endpoint.
+	 *
+	 * The port is included when the URL has a non-default one, as RFC 9110 section 7.2 requires.
+	 * Identity providers such as Authentik build the token issuer from this header.
+	 *
+	 * @param string $endpoint_url The endpoint URL.
+	 *
+	 * @return string The host, with ":port" when the port isn't the scheme's default.
+	 */
+	private function get_host_header( $endpoint_url ) {
+		$parsed_url = wp_parse_url( $endpoint_url );
+
+		if ( empty( $parsed_url['host'] ) ) {
+			return '';
+		}
+
+		$host = $parsed_url['host'];
+
+		if ( ! empty( $parsed_url['port'] ) ) {
+			$default_ports = array(
+				'http'  => 80,
+				'https' => 443,
+			);
+			$scheme = isset( $parsed_url['scheme'] ) ? strtolower( $parsed_url['scheme'] ) : '';
+
+			if ( ! isset( $default_ports[ $scheme ] ) || $default_ports[ $scheme ] !== $parsed_url['port'] ) {
+				$host .= ':' . $parsed_url['port'];
+			}
+		}
+
+		return $host;
 	}
 
 	/**
@@ -945,7 +978,7 @@ class AuthFlowSync_Oidc_Client {
 		if ( ! isset( $id_token_claim['exp'] ) ) {
 			return new WP_Error( 'missing-exp', __( 'Token missing expiration claim.', 'authflowsync-hitobito' ), $id_token_claim );
 		}
-		if ( time() >= $id_token_claim['exp'] ) {
+		if ( time() - AuthFlowSync_Oidc_JWT_Validator::ALLOWED_CLOCK_SKEW >= $id_token_claim['exp'] ) {
 			return new WP_Error( 'token-expired', __( 'Token has expired.', 'authflowsync-hitobito' ), $id_token_claim );
 		}
 
@@ -982,7 +1015,8 @@ class AuthFlowSync_Oidc_Client {
 				return new WP_Error( 'missing-iss', __( 'Token missing issuer claim.', 'authflowsync-hitobito' ), $id_token_claim );
 			}
 
-			if ( rtrim( $id_token_claim['iss'], '/' ) !== rtrim( $expected_issuer, '/' ) ) {
+			$tid = isset( $id_token_claim['tid'] ) ? $id_token_claim['tid'] : null;
+			if ( ! AuthFlowSync_Oidc_JWT_Validator::issuer_matches( $id_token_claim['iss'], $expected_issuer, $tid ) ) {
 				$this->logger->log(
 					sprintf(
 						'Issuer mismatch - Expected: "%s", Received: "%s". Configure the correct issuer in Settings > OpenID Connect Client > Issuer field, or via the AUTHFLOWSYNC_ISSUER constant.',
@@ -1057,7 +1091,8 @@ class AuthFlowSync_Oidc_Client {
 		}
 
 		// Make sure the id_token sub equals the user_claim sub, according to spec.
-		if ( $id_token_claim['sub'] !== $user_claim['sub'] ) {
+		$id_token_sub = $this->get_sub_as_string( $id_token_claim );
+		if ( '' === $id_token_sub || $id_token_sub !== $this->get_sub_as_string( $user_claim ) ) {
 			return new WP_Error( 'incorrect-user-claim', __( 'Incorrect user claim.', 'authflowsync-hitobito' ), func_get_args() );
 		}
 
@@ -1069,6 +1104,28 @@ class AuthFlowSync_Oidc_Client {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Get a claim set's sub as a string.
+	 *
+	 * Some IDPs send a numeric sub as an integer in one response and a string
+	 * in another. Any other type counts as missing.
+	 *
+	 * @param mixed $claim The claim set.
+	 *
+	 * @return string The sub, or an empty string if it is missing or not a string or integer.
+	 */
+	private function get_sub_as_string( $claim ) {
+		if ( ! is_array( $claim ) || ! isset( $claim['sub'] ) ) {
+			return '';
+		}
+
+		if ( is_int( $claim['sub'] ) ) {
+			return (string) $claim['sub'];
+		}
+
+		return is_string( $claim['sub'] ) ? $claim['sub'] : '';
 	}
 
 	/**

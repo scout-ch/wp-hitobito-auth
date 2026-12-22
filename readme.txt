@@ -4,7 +4,7 @@ Tags: hitobito, sso, openidconnect, login, roles
 Requires at least: 6.8
 Tested up to: 7.1
 Stable tag: 0.3.0-beta.1
-Requires PHP: 8.0
+Requires PHP: 8.2
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -52,7 +52,7 @@ run Hitobito instances. "Hitobito" is used only to say which software it connect
 
 This plugin is a fork of
 [OpenID Connect Generic](https://github.com/oidc-wp/openid-connect-generic) by daggerhart
-and contributors, and **this release is built on upstream version 3.11.3**.
+and contributors, and **this release is built on upstream version 3.12.1**.
 
 = Status =
 

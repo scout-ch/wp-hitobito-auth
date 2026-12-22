@@ -82,6 +82,9 @@ On the settings page for this plugin (Dashboard > Settings > OpenID Connect Gene
 - Userinfo Endpoint URL: `AUTHFLOWSYNC_ENDPOINT_USERINFO_URL`
 - Token Validation Endpoint URL: `AUTHFLOWSYNC_ENDPOINT_TOKEN_URL`
 - End Session Endpoint URL: `AUTHFLOWSYNC_ENDPOINT_LOGOUT_URL`
+- JWKS URI: `AUTHFLOWSYNC_ENDPOINT_JWKS_URL`
+- Issuer: `AUTHFLOWSYNC_ISSUER`
+- ACR Values: `AUTHFLOWSYNC_ACR_VALUES`
 - OpenID scope: `AUTHFLOWSYNC_CLIENT_SCOPE` (space separated)
 - OpenID login type: `AUTHFLOWSYNC_LOGIN_TYPE` ('button' or 'auto')
 - Enforce privacy: `AUTHFLOWSYNC_ENFORCE_PRIVACY` (boolean)

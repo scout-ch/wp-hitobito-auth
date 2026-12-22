@@ -18,7 +18,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return string
  */
 function authflowsync_get_authentication_url() {
-	return \AuthFlowSync_Oidc::instance()->client_wrapper->get_authentication_url();
+	$plugin = \AuthFlowSync_Oidc::instance();
+	if ( ! $plugin ) {
+		return '';
+	}
+	return $plugin->client_wrapper->get_authentication_url();
 }
 
 /**
@@ -30,5 +34,9 @@ function authflowsync_get_authentication_url() {
  * @return WP_Error|array
  */
 function authflowsync_refresh_user_claim( $user, $token_response ) {
-	return \AuthFlowSync_Oidc::instance()->client_wrapper->refresh_user_claim( $user, $token_response );
+	$plugin = \AuthFlowSync_Oidc::instance();
+	if ( ! $plugin ) {
+		return new WP_Error( 'missing-dependencies', __( 'OpenID Connect Generic is not running because its dependencies are missing.', 'authflowsync-hitobito' ) );
+	}
+	return $plugin->client_wrapper->refresh_user_claim( $user, $token_response );
 }

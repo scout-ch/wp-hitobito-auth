@@ -109,8 +109,10 @@ class AuthFlowSync_Oidc_Client_Wrapper {
 		add_filter( 'authflowsync-alter-request', array( $client_wrapper, 'alter_request' ), 10, 2 );
 
 		// Ensure tokens are refreshed before they expire.
+		// Priority 11 runs after the default priority-10 init callbacks, ensuring
+		// session and auth state are fully initialised before checking token freshness.
 		if ( $settings->token_refresh_enable ) {
-			add_action( 'init', array( $client_wrapper, 'ensure_tokens_still_fresh' ) );
+			add_action( 'init', array( $client_wrapper, 'ensure_tokens_still_fresh' ), 11 );
 		}
 
 		if ( is_admin() ) {
@@ -183,7 +185,7 @@ class AuthFlowSync_Oidc_Client_Wrapper {
 				$redirect_url = home_url( '?' . $wp->query_string );
 			}
 			if ( ! empty( $wp->request ) ) {
-				$redirect_url = home_url( add_query_arg( null, null ) );
+				$redirect_url = home_url( add_query_arg( array() ) );
 				// @phpstan-ignore-next-line
 				if ( $wp->did_permalink ) {
 					$redirect_url = home_url( add_query_arg( $_GET, trailingslashit( $wp->request ) ) );
@@ -810,6 +812,9 @@ class AuthFlowSync_Oidc_Client_Wrapper {
 	 * @return void
 	 */
 	public function login_user( $user, $token_response, $id_token_claim, $user_claim, $subject_identity ): void {
+		// Capture the time so that access token expiration can be calculated later.
+		$token_response['time'] = time();
+
 		// Store the tokens for future reference.
 		update_user_option( $user->ID, 'authflowsync-last-token-response', $token_response );
 		update_user_option( $user->ID, 'authflowsync-last-id-token-claim', $id_token_claim );
@@ -843,6 +848,12 @@ class AuthFlowSync_Oidc_Client_Wrapper {
 	 */
 	public function save_refresh_token( $manager, $token, $token_response ): void {
 		if ( ! $this->settings->token_refresh_enable ) {
+			return;
+		}
+
+		// A refresh response may leave out the refresh token, in which case the
+		// current one stays valid (RFC 6749 section 6). Keep it.
+		if ( empty( $token_response['refresh_token'] ) ) {
 			return;
 		}
 
@@ -885,23 +896,32 @@ class AuthFlowSync_Oidc_Client_Wrapper {
 			)
 		);
 
-		// If we found existing users, grab the first one returned.
+		// Return the first user whose stored identity is the same string.
+		foreach ( $user_query->get_results() as $user ) {
+			$stored_identities = array_merge(
+				get_user_meta( $user->ID, 'authflowsync-subject-identity', false ),
+				get_user_meta( $user->ID, $wpdb->get_blog_prefix() . 'authflowsync-subject-identity', false )
+			);
+			if ( in_array( strval( $subject_identity ), array_map( 'strval', $stored_identities ), true ) ) {
+				return $user;
+			}
+		}
+
 		if ( $user_query->get_total() > 0 ) {
-			$users = $user_query->get_results();
-			return $users[0];
+			$this->logger->log( 'No user has exactly this subject identity; users with a similar one were ignored.', __METHOD__ );
 		}
 
 		return false;
 	}
 
 	/**
-	 * Avoid user_login collisions by incrementing.
+	 * Get the user name the IDP provides, before it is sanitized.
 	 *
 	 * @param array $user_claim The IDP authenticated user claim data.
 	 *
-	 * @return string|WP_Error
+	 * @return mixed The claim value, or an empty string when there is none.
 	 */
-	private function get_username_from_claim( $user_claim ) {
+	private function get_desired_username_from_claim( $user_claim ) {
 
 		// @var string $desired_username
 		$desired_username = '';
@@ -920,6 +940,20 @@ class AuthFlowSync_Oidc_Client_Wrapper {
 			$tmp = explode( '@', $user_claim['email'] );
 			$desired_username = $tmp[0];
 		}
+
+		return $desired_username;
+	}
+
+	/**
+	 * Avoid user_login collisions by incrementing.
+	 *
+	 * @param array $user_claim The IDP authenticated user claim data.
+	 *
+	 * @return string|WP_Error
+	 */
+	private function get_username_from_claim( $user_claim ) {
+
+		$desired_username = $this->get_desired_username_from_claim( $user_claim );
 		if ( empty( $desired_username ) ) {
 			// Nothing to build a name from.
 			return new WP_Error( 'no-username', __( 'No appropriate username found.', 'authflowsync-hitobito' ), $user_claim );
@@ -1082,7 +1116,13 @@ class AuthFlowSync_Oidc_Client_Wrapper {
 			foreach ( $matches[0] as $match ) {
 				$key = substr( $match[0], 1, -1 );
 				$string .= substr( $format, $i, $match[1] - $i );
-				if ( ! $this->get_claim( $key, $user_claim, $info ) ) {
+				$found = $this->get_claim( $key, $user_claim, $info );
+				// A multivalued claim, such as Azure AD B2C's "emails", gives its first value.
+				if ( $found && is_array( $info ) ) {
+					$info = array_is_list( $info ) ? reset( $info ) : null;
+					$found = is_string( $info );
+				}
+				if ( ! $found ) {
 					if ( $error_on_missing_key ) {
 						return new WP_Error(
 							'incomplete-user-claim',
@@ -1234,12 +1274,30 @@ class AuthFlowSync_Oidc_Client_Wrapper {
 		// Before trying to create the user, first check if a matching user exists.
 		if ( $this->settings->link_existing_users ) {
 			$uid = null;
+			$claimed_value = '';
+			$stored_value = '';
 			if ( $this->settings->identify_with_username ) {
 				$uid = username_exists( $username );
+				if ( ! empty( $uid ) ) {
+					// Compare the user name before it is sanitized, without any email domain.
+					$desired_username = $this->get_desired_username_from_claim( $user_claim );
+					$claimed_value = is_scalar( $desired_username ) ? explode( '@', (string) $desired_username )[0] : '';
+					$stored_value = get_userdata( $uid )->user_login;
+				}
 			} else {
 				$uid = email_exists( $email );
+				if ( ! empty( $uid ) ) {
+					$claimed_value = trim( $email );
+					$stored_value = get_userdata( $uid )->user_email;
+				}
 			}
 			if ( ! empty( $uid ) ) {
+				// The matched user must have this same value, ignoring ASCII letter case.
+				if ( $this->lowercase_ascii( $claimed_value ) !== $this->lowercase_ascii( $stored_value ) ) {
+					$this->logger->log( "Existing user ($uid) not linked: its stored value differs from the claim.", __METHOD__ );
+					return new WP_Error( 'link-user-mismatch', __( 'Your login could not be linked to an existing account. Contact the site administrator.', 'authflowsync-hitobito' ), $user_claim );
+				}
+
 				$can_link = $this->validate_existing_user_link( $uid, $subject_identity, $user_claim );
 				if ( is_wp_error( $can_link ) ) {
 					return $can_link;
@@ -1331,9 +1389,10 @@ class AuthFlowSync_Oidc_Client_Wrapper {
 	 * Check whether an existing WordPress user may be linked to the authenticated IDP identity.
 	 *
 	 * Matching by email requires the IDP to confirm the email is verified, unless the
-	 * site opts in to linking without verification. Matching by user name always
-	 * requires that opt-in. An existing link to a different IDP identity is only
-	 * replaced when the email is verified.
+	 * site opts in to linking without verification. The confirmation only counts for
+	 * the address in the email claim. Matching by user name always
+	 * requires that opt-in. A user already linked to a different IDP identity is
+	 * never linked to another one.
 	 *
 	 * @param int                  $uid              The matched WordPress user ID.
 	 * @param string               $subject_identity The authenticated user's identity with the IDP.
@@ -1346,6 +1405,20 @@ class AuthFlowSync_Oidc_Client_Wrapper {
 		$by_username = ! empty( $this->settings->identify_with_username );
 		$error_message = __( 'Your login could not be linked to an existing account. Contact the site administrator.', 'authflowsync-hitobito' );
 
+		// email_verified is about the email claim, so it only counts when that is the linked address.
+		if ( ! $by_username && true === $email_verified ) {
+			$linked_email = $this->get_email_from_claim( $user_claim );
+			$claim_email = isset( $user_claim['email'] ) ? $user_claim['email'] : '';
+			if (
+				! is_string( $linked_email ) ||
+				! is_string( $claim_email ) ||
+				'' === trim( $claim_email ) ||
+				$this->lowercase_ascii( trim( $linked_email ) ) !== $this->lowercase_ascii( trim( $claim_email ) )
+			) {
+				$email_verified = null;
+			}
+		}
+
 		if ( ! $by_username && false === $email_verified ) {
 			return new WP_Error( 'link-email-not-verified', $error_message, $user_claim );
 		}
@@ -1355,12 +1428,24 @@ class AuthFlowSync_Oidc_Client_Wrapper {
 		}
 
 		$existing_identity = get_user_option( 'authflowsync-subject-identity', $uid );
-		$can_replace = ! $by_username && true === $email_verified;
-		if ( ! empty( $existing_identity ) && strval( $existing_identity ) !== strval( $subject_identity ) && ! $can_replace ) {
+		if ( ! empty( $existing_identity ) && strval( $existing_identity ) !== strval( $subject_identity ) ) {
 			return new WP_Error( 'link-identity-mismatch', $error_message, $user_claim );
 		}
 
 		return true;
+	}
+
+	/**
+	 * Lowercase the letters A to Z only.
+	 *
+	 * Used in place of strtolower(), which follows the locale before PHP 8.2.
+	 *
+	 * @param string $value The text to lowercase.
+	 *
+	 * @return string
+	 */
+	private function lowercase_ascii( $value ) {
+		return strtr( $value, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz' );
 	}
 
 	/**
