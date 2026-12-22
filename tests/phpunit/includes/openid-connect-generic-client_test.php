@@ -213,6 +213,34 @@ class OpenID_Connect_Generic_Client_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test validate_id_token_claim allows a token that expired within the allowed clock skew.
+	 *
+	 * @group ClientTests
+	 */
+	public function test_validate_id_token_claim_allows_clock_skew() {
+		$client = $this->create_client(
+			array(
+				'endpoint_login' => 'https://example.com/authorize',
+				'client_id'      => 'test_client',
+			)
+		);
+
+		$id_token_claim = array(
+			'sub' => 'user123',
+			'iss' => 'https://example.com',
+			'aud' => 'test_client',
+			'exp' => time() - 30,
+			'iat' => time() - 3600,
+		);
+		$this->assertTrue( $client->validate_id_token_claim( $id_token_claim ) );
+
+		$id_token_claim['exp'] = time() - 300;
+		$result = $client->validate_id_token_claim( $id_token_claim );
+		$this->assertWPError( $result );
+		$this->assertSame( 'token-expired', $result->get_error_code() );
+	}
+
+	/**
 	 * Test validate_id_token_claim rejects wrong audience.
 	 *
 	 * @group ClientTests
@@ -290,6 +318,93 @@ class OpenID_Connect_Generic_Client_Test extends WP_UnitTestCase {
 
 		$result = $client->validate_id_token_claim( $id_token_claim );
 		$this->assertTrue( $result );
+	}
+
+	/**
+	 * Test validate_id_token_claim with the Entra multitenant {tenantid} issuer.
+	 *
+	 * @group ClientTests
+	 * @group IssuerValidation
+	 */
+	public function test_validate_id_token_claim_with_tenantid_issuer() {
+		$client = $this->create_client(
+			array(
+				'endpoint_login' => 'https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize',
+				'issuer'         => 'https://login.microsoftonline.com/{tenantid}/v2.0',
+			)
+		);
+
+		$tid = '72f988bf-86f1-41af-91ab-2d7cd011db47';
+		$id_token_claim = array(
+			'sub' => 'user123',
+			'iss' => "https://login.microsoftonline.com/$tid/v2.0",
+			'tid' => $tid,
+			'aud' => 'test_client',
+			'exp' => time() + 3600,
+			'iat' => time(),
+		);
+
+		$this->assertTrue( $client->validate_id_token_claim( $id_token_claim ) );
+
+		$id_token_claim['tid'] = '9188040d-6c67-4c5b-b112-36a304b66dad';
+		$result = $client->validate_id_token_claim( $id_token_claim );
+		$this->assertWPError( $result );
+		$this->assertSame( 'invalid-iss', $result->get_error_code() );
+
+		unset( $id_token_claim['tid'] );
+		$result = $client->validate_id_token_claim( $id_token_claim );
+		$this->assertWPError( $result );
+		$this->assertSame( 'invalid-iss', $result->get_error_code() );
+	}
+
+	/**
+	 * Test validate_user_claim compares the userinfo sub with the id_token sub.
+	 *
+	 * @group ClientTests
+	 *
+	 * @dataProvider user_claim_sub_provider
+	 *
+	 * @param array $user_claim     The userinfo claims.
+	 * @param array $id_token_claim The id_token claims.
+	 * @param bool  $valid          Whether the claims should match.
+	 */
+	public function test_validate_user_claim_sub( $user_claim, $id_token_claim, $valid ) {
+		$client = $this->create_client();
+		$result = $client->validate_user_claim( $user_claim, $id_token_claim );
+
+		if ( $valid ) {
+			$this->assertTrue( $result );
+		} else {
+			$this->assertWPError( $result );
+			$this->assertSame( 'incorrect-user-claim', $result->get_error_code() );
+		}
+	}
+
+	/**
+	 * Data provider for test_validate_user_claim_sub.
+	 *
+	 * @return array
+	 */
+	public function user_claim_sub_provider() {
+		return array(
+			'same string'                => array( array( 'sub' => 'abc' ), array( 'sub' => 'abc' ), true ),
+			'integer userinfo sub'       => array( array( 'sub' => 35 ), array( 'sub' => '35' ), true ),
+			'integer id_token sub'       => array( array( 'sub' => '35' ), array( 'sub' => 35 ), true ),
+			'same integer'               => array( array( 'sub' => 35 ), array( 'sub' => 35 ), true ),
+			'different strings'          => array( array( 'sub' => 'abc' ), array( 'sub' => 'xyz' ), false ),
+			'different integers'         => array( array( 'sub' => 36 ), array( 'sub' => '35' ), false ),
+			'leading zero'               => array( array( 'sub' => 35 ), array( 'sub' => '035' ), false ),
+			'different case'             => array( array( 'sub' => 'ABC' ), array( 'sub' => 'abc' ), false ),
+			'userinfo sub missing'       => array( array(), array( 'sub' => 'abc' ), false ),
+			'id_token sub missing'       => array( array( 'sub' => 'abc' ), array(), false ),
+			'both empty strings'         => array( array( 'sub' => '' ), array( 'sub' => '' ), false ),
+			'both null'                  => array( array( 'sub' => null ), array( 'sub' => null ), false ),
+			'boolean true and "1"'       => array( array( 'sub' => true ), array( 'sub' => '1' ), false ),
+			'both false'                 => array( array( 'sub' => false ), array( 'sub' => false ), false ),
+			'float userinfo sub'         => array( array( 'sub' => 35.0 ), array( 'sub' => '35' ), false ),
+			'array userinfo sub'         => array( array( 'sub' => array( 'abc' ) ), array( 'sub' => 'abc' ), false ),
+			'both arrays'                => array( array( 'sub' => array( 'abc' ) ), array( 'sub' => array( 'abc' ) ), false ),
+		);
 	}
 
 	/**
@@ -464,7 +579,7 @@ class OpenID_Connect_Generic_Client_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The default browser cookie name uses a WordPress prefix that managed hosts pass to PHP.
+	 * The default browser cookie name uses the `wordpress_` prefix that managed hosts pass to PHP.
 	 *
 	 * @group ClientTests
 	 * @group StateTests
@@ -472,8 +587,8 @@ class OpenID_Connect_Generic_Client_Test extends WP_UnitTestCase {
 	public function test_browser_cookie_name_default() {
 		$client = $this->create_browser_client();
 
-		$this->assertSame( 'wp-openid_connect_generic_browser', $client->get_browser_cookie_name() );
-		$this->assertMatchesRegularExpression( '/^wp-[A-Za-z0-9_]+$/', $client->get_browser_cookie_name() );
+		$this->assertSame( 'wordpress_openid_connect_generic_browser', $client->get_browser_cookie_name() );
+		$this->assertMatchesRegularExpression( '/^wordpress_[A-Za-z0-9_]+$/', $client->get_browser_cookie_name() );
 	}
 
 	/**
@@ -665,6 +780,53 @@ class OpenID_Connect_Generic_Client_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The token request doesn't send scope, and a filter can add it back for providers that need it.
+	 *
+	 * @group ClientTests
+	 */
+	public function test_token_request_omits_scope() {
+		$client = $this->create_client( array( 'scope' => 'openid email profile' ) );
+
+		$sent_body = null;
+		$capture = static function ( $request, $operation ) use ( &$sent_body ) {
+			if ( 'get-authentication-token' === $operation ) {
+				$sent_body = $request['body'];
+			}
+			return $request;
+		};
+		$respond = static function () {
+			return array(
+				'headers'  => array(),
+				'body'     => '{}',
+				'response' => array( 'code' => 200, 'message' => 'OK' ),
+				'cookies'  => array(),
+			);
+		};
+		add_filter( 'openid-connect-generic-alter-request', $capture, 10, 2 );
+		add_filter( 'pre_http_request', $respond );
+
+		$this->assertSame( 'openid email profile', $client->get_scope() );
+
+		$client->request_authentication_token( 'auth-code' );
+		$this->assertArrayNotHasKey( 'scope', $sent_body );
+		$this->assertSame( 'authorization_code', $sent_body['grant_type'] );
+
+		$add_scope = static function ( $request, $operation ) {
+			if ( 'get-authentication-token' === $operation ) {
+				$request['body']['scope'] = 'openid email profile';
+			}
+			return $request;
+		};
+		add_filter( 'openid-connect-generic-alter-request', $add_scope, 5, 2 );
+		$client->request_authentication_token( 'auth-code' );
+		$this->assertSame( 'openid email profile', $sent_body['scope'] );
+
+		remove_filter( 'openid-connect-generic-alter-request', $add_scope, 5 );
+		remove_filter( 'openid-connect-generic-alter-request', $capture, 10 );
+		remove_filter( 'pre_http_request', $respond );
+	}
+
+	/**
 	 * The code challenge is the S256 hash of the stored verifier, and the verifier is sent with the token request.
 	 *
 	 * @group ClientTests
@@ -709,6 +871,94 @@ class OpenID_Connect_Generic_Client_Test extends WP_UnitTestCase {
 
 		$client->delete_state( $state );
 		$this->assertSame( '', $client->get_code_verifier( $state ) );
+	}
+
+	/**
+	 * The token and userinfo requests send a Host header with the port when the endpoint has a non-default one.
+	 *
+	 * @group ClientTests
+	 * @dataProvider host_header_provider
+	 *
+	 * @param string $endpoint      The endpoint URL used for both requests.
+	 * @param string $expected_host The expected Host header.
+	 */
+	public function test_requests_send_host_header_with_port( $endpoint, $expected_host ) {
+		$client = $this->create_client(
+			array(
+				'endpoint_token'    => $endpoint,
+				'endpoint_userinfo' => $endpoint,
+			)
+		);
+
+		$sent_hosts = array();
+		$respond = static function ( $preempt, $args ) use ( &$sent_hosts ) {
+			$sent_hosts[] = $args['headers']['Host'];
+			return array(
+				'headers'  => array(),
+				'body'     => '{}',
+				'response' => array( 'code' => 200, 'message' => 'OK' ),
+				'cookies'  => array(),
+			);
+		};
+		add_filter( 'pre_http_request', $respond, 10, 2 );
+
+		$client->request_authentication_token( 'auth-code' );
+		$client->request_userinfo( 'access-token' );
+
+		remove_filter( 'pre_http_request', $respond, 10 );
+
+		$this->assertSame( array( $expected_host, $expected_host ), $sent_hosts );
+	}
+
+	/**
+	 * A filter can still replace the token request's Host header.
+	 *
+	 * @group ClientTests
+	 */
+	public function test_token_request_host_header_can_be_filtered() {
+		$client = $this->create_client( array( 'endpoint_token' => 'http://idp.internal:9000/token' ) );
+
+		$set_host = static function ( $request, $operation ) {
+			if ( 'get-authentication-token' === $operation ) {
+				$request['headers']['Host'] = 'idp.example.com';
+			}
+			return $request;
+		};
+		$sent_host = null;
+		$respond = static function ( $preempt, $args ) use ( &$sent_host ) {
+			$sent_host = $args['headers']['Host'];
+			return array(
+				'headers'  => array(),
+				'body'     => '{}',
+				'response' => array( 'code' => 200, 'message' => 'OK' ),
+				'cookies'  => array(),
+			);
+		};
+		add_filter( 'openid-connect-generic-alter-request', $set_host, 10, 2 );
+		add_filter( 'pre_http_request', $respond, 10, 2 );
+
+		$client->request_authentication_token( 'auth-code' );
+
+		remove_filter( 'openid-connect-generic-alter-request', $set_host, 10 );
+		remove_filter( 'pre_http_request', $respond, 10 );
+
+		$this->assertSame( 'idp.example.com', $sent_host );
+	}
+
+	/**
+	 * Data provider for Host header tests.
+	 *
+	 * @return array Test cases with endpoint URLs and expected Host headers.
+	 */
+	public function host_header_provider() {
+		return array(
+			'no_port'                  => array( 'https://idp.example.com/token', 'idp.example.com' ),
+			'non_standard_http_port'   => array( 'http://host.docker.internal:9000/application/o/token/', 'host.docker.internal:9000' ),
+			'non_standard_https_port'  => array( 'https://idp.example.com:8443/token', 'idp.example.com:8443' ),
+			'standard_https_port'      => array( 'https://idp.example.com:443/token', 'idp.example.com' ),
+			'standard_http_port'       => array( 'http://idp.example.com:80/token', 'idp.example.com' ),
+			'https_on_http_port'       => array( 'https://idp.example.com:80/token', 'idp.example.com:80' ),
+		);
 	}
 
 }
