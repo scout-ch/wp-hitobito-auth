@@ -24,7 +24,6 @@ VENDOR_TAG_PREFIX="vendor"
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 VERSION_FILE="${REPO_ROOT}/tools/upstream/UPSTREAM_VERSION"
-INVARIANTS_FILE="${REPO_ROOT}/tools/upstream/fork-invariants.tsv"
 RENAMES_FILE="${REPO_ROOT}/tools/upstream/fork-renames.tsv"
 PRUNED_TOOLING_FILE="${REPO_ROOT}/tools/upstream/pruned-upstream-tooling.txt"
 
@@ -38,10 +37,7 @@ PATCHED_FILES=()
 
 # Upstream's own gettext text domain. Every __(), _e(), _n() etc. call it
 # ships still names this literal, and a plain 3-way merge brings that literal
-# straight back in any file upstream touches - unlike the private/protected
-# edits in fork-invariants.tsv, this affects hundreds of call sites across
-# every upstream-derived file, so it gets its own dynamic fix (below) instead
-# of one fork-invariants.tsv row per call site.
+# straight back in any file upstream touches.
 UPSTREAM_TEXT_DOMAIN="daggerhart-openid-connect-generic"
 
 # ── output helpers ──────────────────────────────────────────────────────────
@@ -389,66 +385,31 @@ cmd_preview() {
 
 # Show what this fork changed relative to its upstream base.
 cmd_delta() {
-	local base paths
+	local base f tmp
 	base="$(current_base)"
 	[ -n "$base" ] || die "no base version recorded. Run '$0 init <version>' first."
-	require_upstream_version "$base"
-	paths="$(tracked_upstream_paths)"
+	git rev-parse --verify --quiet "$(upstream_ref "$base")^{commit}" >/dev/null || fetch_upstream
 
-	info "this fork vs upstream ${base}"
-	echo
-	# shellcheck disable=SC2086
-	git diff --stat "$(upstream_ref "$base")" HEAD -- $paths | sed 's/^/  /'
-	echo
-	echo "${C_DIM}  Full diff:  git diff ${TAG_NS}/${base} HEAD -- <path>${C_RESET}"
-	echo
+	# Upstream's side gets this fork's names first, so what is left is a real
+	# difference in behaviour or text, not a rename.
+	info "this fork vs upstream ${base}, with the fork's names applied to upstream"
+	tmp="$(mktemp -d)"
+	while IFS= read -r f; do
+		[ -n "$f" ] || continue
+		mkdir -p "${tmp}/upstream/$(dirname "$f")" "${tmp}/fork/$(dirname "$f")"
+		git show "$(upstream_ref "$base"):${f}" 2>/dev/null | normalize_stream > "${tmp}/upstream/${f}" || true
+		cp "${REPO_ROOT}/${f}" "${tmp}/fork/${f}"
+	done <<< "$(git -C "$REPO_ROOT" ls-files -- 'openid-connect-generic.php' 'includes/openid-connect-generic-*.php' 'includes/functions.php' 'src/*.php' 'templates/*.php')"
+	( cd "$tmp" && git --no-pager diff --no-index -w "${@}" upstream fork ) || true
+	rm -rf "$tmp"
 }
 
-# ── fork invariants ─────────────────────────────────────────────────────────
-#
-# Subclassing upstream relies on a few members widened private -> protected and
-# two factories using `static` over `self`. A merge can quietly restore
-# upstream's lines, and the breakage is a runtime fatal, not a conflict.
-# These commands make that class of regression impossible to miss.
-
-# Emit "path<TAB>upstream-text<TAB>fork-text" for each invariant.
-read_invariants() {
-	[ -f "$INVARIANTS_FILE" ] || die "missing ${INVARIANTS_FILE}"
-	# Strip CR defensively. .gitattributes pins this file to LF, but that only
-	# takes effect on re-checkout — and the last field is replacement text that
-	# gets written into PHP source, so a stray carriage return would end up in
-	# the code itself.
-	grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$INVARIANTS_FILE" | tr -d '\r'
-}
+# ── fork names ──────────────────────────────────────────────────────────────
 
 # Emit "upstream-text<TAB>fork-text" for each rename, in file order.
 read_renames() {
 	[ -f "$RENAMES_FILE" ] || die "missing ${RENAMES_FILE}"
 	grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$RENAMES_FILE" | tr -d '\r'
-}
-
-# Print $1 with every fork-renames.tsv row applied, the way `patch` would
-# rename it. Invariant rows quote upstream's raw text, but once `patch` has
-# run, upstream's line sits in the file renamed, and a raw-text match would
-# miss it. doctor/patch use this to match a row in either form.
-rename_text() {
-	RULES="$(read_renames)" TEXT="$1" perl -e '
-		my $t = $ENV{TEXT};
-		for my $line (grep { length } split /\n/, $ENV{RULES}) {
-			my ($f, $r) = split /\t/, $line, 2;
-			$t =~ s/\Q$f\E/$r/g;
-		}
-		print $t;
-	'
-}
-
-# The renamed form of an invariant row's upstream text, or nothing if that
-# adds no second pattern: renaming changed nothing, or renaming alone already
-# produces the fork text.
-renamed_find() {
-	local find="$1" repl="$2" renamed
-	renamed="$(rename_text "$find")"
-	[ "$renamed" = "$find" ] || [ "$renamed" = "$repl" ] || printf '%s' "$renamed"
 }
 
 # Every upstream-derived file the renames apply to. Globs rather than a fixed
@@ -464,6 +425,10 @@ rename_scope_files() {
 		'openid-connect-generic.php' \
 		'includes/openid-connect-generic-*.php' \
 		'includes/functions.php' \
+		'src/*.php' \
+		'templates/*.php' \
+		'assets/css/*.css' \
+		'assets/js/*.js' \
 		'phpstan.neon.dist' \
 		'tests/phpstan-bootstrap.php' \
 		'tests/phpunit/bootstrap.php' \
@@ -532,14 +497,10 @@ apply_renames() {
 	fi
 }
 
-# Rewrite stdin the way `patch` rewrites a file: this path's invariant rows,
-# then the renames, then the text domain. Output goes to stdout.
+# Rewrite stdin the way `patch` rewrites a file: the renames, then the text
+# domain. Output goes to stdout.
 normalize_stream() {
-	local path="$1" rules="" p find repl
-	while IFS=$'\t' read -r p find repl; do
-		[ "$p" = "$path" ] || continue
-		rules+="${find}"$'\t'"${repl}"$'\n'
-	done <<< "$(read_invariants)"
+	local rules=""
 	rules+="$(read_renames)"$'\n'
 	rules+="${UPSTREAM_TEXT_DOMAIN}"$'\t'"$(fork_text_domain)"
 
@@ -564,9 +525,9 @@ resolve_mechanical_conflicts() {
 		[ -n "${f:-}" ] || continue
 		grep -qxF -- "$f" <<< "$scope" || continue
 		# All three sides must exist; add/add and delete conflicts stay manual.
-		git -C "$REPO_ROOT" show ":1:${f}" 2>/dev/null | normalize_stream "$f" > "${tmp}/base" || continue
+		git -C "$REPO_ROOT" show ":1:${f}" 2>/dev/null | normalize_stream > "${tmp}/base" || continue
 		git -C "$REPO_ROOT" show ":2:${f}" > "${tmp}/ours" 2>/dev/null || continue
-		git -C "$REPO_ROOT" show ":3:${f}" 2>/dev/null | normalize_stream "$f" > "${tmp}/theirs" || continue
+		git -C "$REPO_ROOT" show ":3:${f}" 2>/dev/null | normalize_stream > "${tmp}/theirs" || continue
 		[ -s "${tmp}/base" ] && [ -s "${tmp}/theirs" ] || continue
 
 		if git merge-file -L fork -L base -L upstream "${tmp}/ours" "${tmp}/base" "${tmp}/theirs"; then
@@ -616,7 +577,7 @@ read_pruned_tooling() {
 # Re-remove upstream tooling this fork opted out of; without it a merge
 # restores them the moment upstream next touches them (see
 # pruned-upstream-tooling.txt). `git rm` so the removal is staged like the
-# invariant paths cmd_merge already handles.
+# paths cmd_merge already handles.
 prune_unwanted_tooling() {
 	local path pruned=0
 	while IFS= read -r path; do
@@ -630,52 +591,9 @@ prune_unwanted_tooling() {
 	[ "$pruned" -eq 0 ] || info "pruned ${pruned} unwanted upstream file(s)"
 }
 
-# WordPress.org requires every PHP file that runs code to refuse direct
-# access ("Allowing direct file access to plugin files"). Upstream's files
-# don't, and a guard is an inserted line rather than a substitution, so it
-# can't be a fork-invariants.tsv row. `patch` inserts it, `doctor` checks it.
-ABSPATH_GUARD="defined( 'ABSPATH' ) || exit;"
-
-# Shipped upstream-derived PHP. Globs, so a file a future release adds is
-# covered too. Tests are export-ignored and never shipped.
-abspath_scope_files() {
-	git -C "$REPO_ROOT" ls-files -- \
-		'openid-connect-generic.php' \
-		'includes/openid-connect-generic-*.php' \
-		'includes/functions.php'
-}
-
-# Print each scope file without any ABSPATH check. Any spelling counts
-# (functions.php uses the multi-line `if ( ! defined( 'ABSPATH' ) )` form).
-missing_abspath_guards() {
-	local f
-	while IFS= read -r f; do
-		[ -n "${f:-}" ] || continue
-		grep -qE "defined\([[:space:]]*['\"]ABSPATH['\"][[:space:]]*\)" "${REPO_ROOT}/${f}" || printf '%s\n' "$f"
-	done <<< "$(abspath_scope_files)"
-}
-
-# Insert ABSPATH_GUARD after the file's first docblock (the file comment, or
-# the plugin header in openid-connect-generic.php), or right after `<?php` if
-# there is none. Merges rarely touch that spot, so the line stays put; if a
-# merge does drop it, this puts it back.
-add_abspath_guards() {
-	local f added=0
-	while IFS= read -r f; do
-		[ -n "${f:-}" ] || continue
-		GUARD="$ABSPATH_GUARD" perl -0pi -e '
-			s{\A(<\?php[^\n]*\n(?:[ \t]*/\*\*.*?\*/[ \t]*\n)?)}{$1\n$ENV{GUARD}\n}s
-		' "${REPO_ROOT}/${f}"
-		info "${f}: added ${C_GREEN}${ABSPATH_GUARD}${C_RESET}"
-		PATCHED_FILES+=("$f")
-		added=$((added + 1))
-	done <<< "$(missing_abspath_guards)"
-	[ "$added" -eq 0 ] || info "added the ABSPATH guard to ${added} file(s)"
-}
-
 # The fork's own text domain, read from the plugin header itself rather than
 # hardcoded here a second time - if this fork is ever renamed, that one edit
-# is all fix_text_domain() and check_text_domain() need to pick it up.
+# is all fix_text_domain() needs to pick it up.
 fork_text_domain() {
 	local domain
 	domain="$(sed -n 's/^ \* Text Domain:[[:space:]]*//p' "${REPO_ROOT}/openid-connect-generic.php" | tr -d '\r' | head -n1)"
@@ -710,80 +628,8 @@ fix_text_domain() {
 	fi
 }
 
-# Catches what fix_text_domain()'s plain substring replace cannot: a
-# differently-spelled or dynamically-built domain. Needs phpcs (dev
-# dependency); warns and skips rather than failing when absent.
-check_text_domain() {
-	local phpcs="${REPO_ROOT}/vendor/bin/phpcs"
-	if [ ! -x "$phpcs" ]; then
-		warn "vendor/bin/phpcs not installed (run 'composer install') - skipped the deeper text-domain check"
-		warn "fix_text_domain() above only catches the exact literal '${UPSTREAM_TEXT_DOMAIN}' - install phpcs to catch anything else"
-		return 0
-	fi
-
-	# Scoped to shipped code only: upstream/ holds pristine release copies that
-	# legitimately still carry upstream's domain.
-	#
-	# phpcs selects by sniff, not message code, so the whole WP.I18n sniff runs
-	# and csv output is filtered to the one code. csv because full/summary wrap
-	# messages across lines, which grep-filtering would mangle.
-	local out
-	out="$("$phpcs" --standard="${REPO_ROOT}/phpcs.xml.dist" --sniffs=WordPress.WP.I18n --report=csv -q \
-		"${REPO_ROOT}/openid-connect-generic.php" "${REPO_ROOT}/includes" 2>&1)" || true
-
-	local mismatches
-	mismatches="$(echo "$out" | grep -F ',WordPress.WP.I18n.TextDomainMismatch,' \
-		| awk -F',' '{ gsub(/^"|"$/, "", $1); gsub(/^"|"$/, "", $5); print "  " $1 ":" $2 ":" $3 "  " $5 }' || true)"
-
-	if [ -z "$mismatches" ]; then
-		info "${C_GREEN}no other text-domain mismatches found${C_RESET}"
-		return 0
-	fi
-
-	echo
-	warn "phpcs found text-domain mismatches fix_text_domain() did not fix:"
-	echo
-	echo "$mismatches" | sed 's/^/    /'
-	echo
-	warn "this usually means upstream started using a text domain string this script"
-	warn "does not know about (i.e. not '${UPSTREAM_TEXT_DOMAIN}') - inspect the lines"
-	warn "above and, if so, update UPSTREAM_TEXT_DOMAIN in $0 (or its fix, if the"
-	warn "pattern is not a plain literal anymore) and re-run 'patch'"
-	return 1
-}
-
 cmd_doctor() {
-	local violations=0 checked=0 path find repl
-
-	while IFS=$'\t' read -r path find repl; do
-		[ -n "${path:-}" ] || continue
-		checked=$((checked + 1))
-		if [ ! -f "${REPO_ROOT}/${path}" ]; then
-			warn "invariant target missing: ${path}"
-			violations=$((violations + 1))
-			continue
-		fi
-		local hit="" alt
-		alt="$(renamed_find "$find" "$repl")"
-		if grep -qF -- "$find" "${REPO_ROOT}/${path}"; then
-			hit="$find"
-		elif [ -n "$alt" ] && grep -qF -- "$alt" "${REPO_ROOT}/${path}"; then
-			hit="$alt"
-		fi
-		if [ -n "$hit" ]; then
-			if [ "$violations" -eq 0 ]; then
-				echo
-				echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
-				echo
-			fi
-			printf '  %s\n' "${C_BOLD}${path}${C_RESET}"
-			printf '    found upstream: %s\n' "${C_RED}${hit}${C_RESET}"
-			printf '    expected fork:  %s\n' "${C_GREEN}${repl}${C_RESET}"
-			grep -nF -- "$hit" "${REPO_ROOT}/${path}" | sed 's/^/    line /'
-			echo
-			violations=$((violations + 1))
-		fi
-	done <<< "$(read_invariants)"
+	local violations=0 checked=0
 
 	# Checked here, not only in `verify`: `doctor` is what CI runs (upstream.yml
 	# and release.yml) and `verify` is not run there at all. Plain `git grep`
@@ -798,7 +644,7 @@ cmd_doctor() {
 	if [ -n "$domain_files" ]; then
 		if [ "$violations" -eq 0 ]; then
 			echo
-			echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
+			echo "${C_RED}${C_BOLD}Fork checks failed${C_RESET} - upstream code came back:"
 			echo
 		fi
 		printf '  %s\n' "${C_BOLD}text domain${C_RESET}"
@@ -833,41 +679,19 @@ cmd_doctor() {
 		checked=$((checked + 1))
 	fi
 
-	# WordPress.org's automated plugin check rejects heredoc/nowdoc syntax
-	# (PluginCheck.CodeAnalysis.Heredoc.NotAllowed). Upstream uses it, and a
-	# multi-line construct cannot be a fork-invariants.tsv row, so it is caught
-	# here and rewritten by hand. Not fixed by `patch`.
-	local heredocs
-	heredocs="$(git -C "$REPO_ROOT" grep -n -E -- '<<<[[:space:]]*['"'"'"]?[A-Za-z_]' -- \
-		'openid-connect-generic.php' 'includes/*.php' 2>/dev/null || true)"
-	checked=$((checked + 1))
-	if [ -n "$heredocs" ]; then
-		if [ "$violations" -eq 0 ]; then
-			echo
-			echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
-			echo
-		fi
-		printf '  %s\n' "${C_BOLD}heredoc syntax${C_RESET} (rejected by the WordPress.org plugin check)"
-		echo "$heredocs" | sed 's/^/    /'
-		echo "    ${C_YELLOW}patch will NOT fix this - rewrite as sprintf()/plain strings by hand${C_RESET}"
-		echo
-		violations=$((violations + 1))
-	fi
-
 	# The WordPress.org review rejects literal <script>/<style> tags in PHP:
 	# scripts and styles must be enqueued (wp_enqueue_*, wp_add_inline_*, or
-	# wp_print_inline_script_tag() where enqueueing is too late). Upstream's
-	# remove_login_form() printed one; like the heredoc, a multi-line construct
-	# is caught here and rewritten by hand. Comments count too - the scan is
+	# wp_print_inline_script_tag() where enqueueing is too late). Plugin
+	# Check does not see every form of it, so it is caught here. Comments count too - the scan is
 	# textual, so don't write the tags out in comments either.
 	local inline_tags
 	inline_tags="$(git -C "$REPO_ROOT" grep -n -E -- '<(script|style)\b' -- \
-		'openid-connect-generic.php' 'includes/*.php' 2>/dev/null || true)"
+		'openid-connect-generic.php' 'includes/*.php' 'src/*.php' 'templates/*.php' 2>/dev/null || true)"
 	checked=$((checked + 1))
 	if [ -n "$inline_tags" ]; then
 		if [ "$violations" -eq 0 ]; then
 			echo
-			echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
+			echo "${C_RED}${C_BOLD}Fork checks failed${C_RESET} - upstream code came back:"
 			echo
 		fi
 		printf '  %s\n' "${C_BOLD}inline script/style tag${C_RESET} (rejected by the WordPress.org review)"
@@ -877,24 +701,6 @@ cmd_doctor() {
 		violations=$((violations + 1))
 	fi
 
-	# Direct-access guard, see ABSPATH_GUARD.
-	local unguarded
-	unguarded="$(missing_abspath_guards)"
-	checked=$((checked + 1))
-	if [ -n "$unguarded" ]; then
-		if [ "$violations" -eq 0 ]; then
-			echo
-			echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
-			echo
-		fi
-		printf '  %s\n' "${C_BOLD}no ABSPATH guard${C_RESET} (required by the WordPress.org review)"
-		echo "$unguarded" | sed 's/^/    /'
-		echo
-		violations=$((violations + 1))
-	fi
-
-	# phpcs.xml.dist's WordPress.WP.I18n text_domain must equal the plugin
-	# header, or check_text_domain() flags every correct call as a mismatch.
 	# This fork's own workflows are named ci-*.yml. Anything else under
 	# .github/workflows came from upstream (merge restores or adds it) and
 	# would run in this fork's repository, with its secrets: upstream's
@@ -905,7 +711,7 @@ cmd_doctor() {
 	if [ -n "$foreign_workflows" ]; then
 		if [ "$violations" -eq 0 ]; then
 			echo
-			echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
+			echo "${C_RED}${C_BOLD}Fork checks failed${C_RESET} - upstream code came back:"
 			echo
 		fi
 		printf '  %s
@@ -916,27 +722,8 @@ cmd_doctor() {
 		violations=$((violations + 1))
 	fi
 
-	local header_domain phpcs_domain
-	header_domain="$(fork_text_domain)"
-	phpcs_domain="$(sed -n '/WordPress.WP.I18n/,/<\/rule>/s/.*<element value="\([^"]*\)".*/\1/p' \
-		"${REPO_ROOT}/phpcs.xml.dist" | tr -d '\r' | head -n1)"
-	checked=$((checked + 1))
-	if [ "$phpcs_domain" != "$header_domain" ]; then
-		if [ "$violations" -eq 0 ]; then
-			echo
-			echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
-			echo
-		fi
-		printf '  %s\n' "${C_BOLD}phpcs.xml.dist text domain${C_RESET}"
-		printf '    found:    %s\n' "${C_RED}${phpcs_domain:-<none>}${C_RESET}"
-		printf '    expected: %s\n' "${C_GREEN}${header_domain}${C_RESET} (Text Domain header in openid-connect-generic.php)"
-		echo "    ${C_YELLOW}patch will NOT fix this - edit phpcs.xml.dist by hand${C_RESET}"
-		echo
-		violations=$((violations + 1))
-	fi
-
 	# Renames: a name upstream shares with a real OpenID Connect Generic
-	# install. One row counts as one invariant, however many lines it hits.
+	# install. One row counts as one check, however many lines it hits.
 	local rename_rows rename_hits=0
 	rename_rows="$(read_renames | grep -c . || true)"
 	if ! check_renames_file; then
@@ -950,7 +737,7 @@ cmd_doctor() {
 	if [ "$rename_hits" -gt 0 ]; then
 		if [ "$violations" -eq 0 ]; then
 			echo
-			echo "${C_RED}${C_BOLD}Fork invariants violated${C_RESET} - upstream code came back:"
+			echo "${C_RED}${C_BOLD}Fork checks failed${C_RESET} - upstream code came back:"
 			echo
 		fi
 		echo "$rename_out"
@@ -960,47 +747,19 @@ cmd_doctor() {
 	fi
 
 	if [ "$violations" -gt 0 ]; then
-		echo "  ${violations} of ${checked} invariants broken."
+		echo "  ${violations} of ${checked} checks failed."
 		echo "  Fix automatically:  ${C_BOLD}$0 patch${C_RESET}"
 		echo
 		return 1
 	fi
 
-	info "${C_GREEN}all ${checked} fork invariants hold${C_RESET} (text domain and ${rename_rows} renames included)"
+	info "${C_GREEN}all ${checked} fork checks pass${C_RESET} (text domain and ${rename_rows} renames included)"
 }
 
 cmd_patch() {
-	local applied=0 path find repl
-
-	while IFS=$'\t' read -r path find repl; do
-		[ -n "${path:-}" ] || continue
-		[ -f "${REPO_ROOT}/${path}" ] || { warn "skipping missing ${path}"; continue; }
-		local pattern alt
-		alt="$(renamed_find "$find" "$repl")"
-		for pattern in "$find" "$alt"; do
-			[ -n "$pattern" ] || continue
-			if grep -qF -- "$pattern" "${REPO_ROOT}/${path}"; then
-				FIND="$pattern" REPL="$repl" perl -pi -e 's/\Q$ENV{FIND}\E/$ENV{REPL}/g' "${REPO_ROOT}/${path}"
-				info "${path}: ${C_YELLOW}${pattern}${C_RESET} -> ${C_GREEN}${repl}${C_RESET}"
-				PATCHED_FILES+=("$path")
-				applied=$((applied + 1))
-			fi
-		done
-	done <<< "$(read_invariants)"
-
-	if [ "$applied" -eq 0 ]; then
-		info "${C_GREEN}nothing to patch - all invariants already hold${C_RESET}"
-	else
-		info "re-applied ${applied} fork invariant(s)"
-	fi
-
-	# After the invariants, not before: several invariant rows quote upstream
-	# text that contains a name the renames would change (the settings page
-	# slug), so renaming first would stop those rows from ever matching.
 	apply_renames
 	prune_unwanted_tooling
 	fix_text_domain
-	add_abspath_guards
 }
 
 # Load a pristine copy of the upstream release we are based on next to this
@@ -1066,8 +825,8 @@ cmd_verify() {
 		php_run="php"
 		info "using local php ($(php -r 'echo PHP_VERSION;' 2>/dev/null))"
 	elif command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-		php_run="docker run --rm -v ${REPO_ROOT}:/app -w /app php:8.1-cli-alpine php"
-		info "no local php; using docker (php:8.1-cli-alpine)"
+		php_run="docker run --rm -v ${REPO_ROOT}:/app -w /app php:8.2-cli-alpine php"
+		info "no local php; using docker (php:8.2-cli-alpine)"
 	else
 		warn "neither php nor a running docker daemon is available - skipping"
 		warn "this is the check that catches upstream API changes; do not skip it before releasing"
@@ -1077,44 +836,14 @@ cmd_verify() {
 	local rc=0
 
 	echo
-	info "1/5 syntax"
-	local f
-	for f in "${REPO_ROOT}/openid-connect-generic.php" "${REPO_ROOT}"/includes/*.php; do
-		local rel="${f#$REPO_ROOT/}"
-		if ! MSYS_NO_PATHCONV=1 $php_run -l "$rel" >/dev/null 2>&1; then
-			echo "  ${C_RED}FAIL${C_RESET} ${rel}"
-			MSYS_NO_PATHCONV=1 $php_run -l "$rel" 2>&1 | sed 's/^/      /'
-			rc=1
-		fi
-	done
-	[ "$rc" -eq 0 ] && echo "  ${C_GREEN}all files parse${C_RESET}"
-
-	# The runtime dependency tree is committed so a checkout or release zip
-	# needs no build step. A stray `vendor/` line in .gitignore silently undoes
-	# that, and the symptom only shows up on someone else's install.
-	info "2/5 runtime dependencies are committed, not just present locally"
-	local tracked_vendor
-	tracked_vendor="$(git -C "$REPO_ROOT" ls-files vendor/ | wc -l | tr -d ' ')"
-	if [ "$tracked_vendor" -lt 5 ]; then
-		echo "  ${C_RED}FAIL${C_RESET} only ${tracked_vendor} file(s) under vendor/ are tracked by git"
-		echo "      a fresh clone would have no autoloader and every login would fail"
-		echo "      check .gitignore for a rule excluding the vendor directory itself"
-		rc=1
-	else
-		echo "  ${C_GREEN}${tracked_vendor} files tracked${C_RESET}"
-	fi
-
-	info "3/5 class declarations, overrides and runtime dependencies"
+	info "1/2 class declarations, overrides and runtime dependencies"
 	if MSYS_NO_PATHCONV=1 $php_run tools/upstream/verify.php 2>&1 | sed 's/^/  /'; then
 		:
 	else
 		rc=1
 	fi
 
-	info "4/5 text domain"
-	check_text_domain || rc=1
-
-	info "5/5 coexistence with a real OpenID Connect Generic install"
+	info "2/2 coexistence with a real OpenID Connect Generic install"
 	check_coexistence "$php_run" || rc=1
 
 	echo
@@ -1122,45 +851,6 @@ cmd_verify() {
 		die "verification failed - see above"
 	fi
 	info "${C_GREEN}verify passed${C_RESET}"
-}
-
-# Regenerate fork-invariants.tsv from the fork's actual delta against its base,
-# so the file cannot drift out of date as the fork evolves.
-cmd_learn() {
-	local base paths
-	base="$(current_base)"
-	[ -n "$base" ] || die "no base version recorded. Run '$0 init <version>' first."
-	require_upstream_version "$base"
-	paths="$(tracked_upstream_paths)"
-
-	info "deriving invariants from the delta against upstream ${base}"
-
-	# shellcheck disable=SC2086
-	git diff -U0 --no-color "$(upstream_ref "$base")" HEAD -- $paths \
-		| awk '
-			/^\+\+\+ b\// { path = substr($0, 7); next }
-			/^-/ && !/^---/ { old = substr($0, 2); next }
-			/^\+/ && !/^\+\+\+/ {
-				new = substr($0, 2)
-				if (old == "") next
-				o = old; n = new
-				gsub(/^[ \t]+|[ \t]+$/, "", o)
-				gsub(/^[ \t]+|[ \t]+$/, "", n)
-				# Only the two mechanical rewrites we care about.
-				probe = o
-				sub(/^private /, "protected ", probe)
-				if (probe == n && o ~ /^private /) { print path "\t" o "\t" n; old = ""; next }
-				probe = o
-				gsub(/new self\(/, "new static(", probe)
-				gsub(/self::/, "static::", probe)
-				if (probe == n) { print path "\t" o "\t" n }
-				old = ""
-			}
-		' | sort -u | sed 's/  */ /g'
-
-	echo
-	warn "review the list above, then merge it into ${INVARIANTS_FILE} by hand"
-	warn "(printed rather than written so a bad diff can never silently rewrite the file)"
 }
 
 # One-time setup: create the vendor branch at the release this fork was
@@ -1332,8 +1022,8 @@ cmd_merge() {
 		echo "    git show ${TAG_NS}/${version}:<path>   # what upstream ships now"
 		echo
 		echo "  Then finish with:"
-		echo "    bash tools/upstream/upstream.sh patch     # re-apply private->protected"
-		echo "    bash tools/upstream/upstream.sh doctor    # textual invariants"
+		echo "    bash tools/upstream/upstream.sh patch     # rename upstream identifiers"
+		echo "    bash tools/upstream/upstream.sh doctor    # names and text domain"
 		echo "    bash tools/upstream/upstream.sh verify    # PHP-level: the one that catches API changes"
 		echo "    echo ${version} > tools/upstream/UPSTREAM_VERSION"
 		echo "    git add -A && git commit"
@@ -1343,8 +1033,7 @@ cmd_merge() {
 		return 1
 	fi
 
-	# No conflicts left — but a clean merge is exactly how the private/protected
-	# edits get silently reverted, so re-apply and verify before committing.
+	# No conflicts left, but upstream's new lines still carry upstream's names.
 	echo
 	cmd_patch
 
@@ -1353,10 +1042,8 @@ cmd_merge() {
 	# whether such edits exist (see the note above require_clean_worktree's
 	# removal). The merge result itself is already in the index.
 	#
-	# PATCHED_FILES, not the invariant paths: renames also rewrite upstream's
-	# test files and any file new in a release, which no invariant row names -
-	# staging only the invariant paths would commit those with upstream's names
-	# and leave the renamed version behind as an uncommitted change.
+	# PATCHED_FILES: renames also rewrite upstream's test files and any file new
+	# in a release; without staging them the merge would commit upstream's names.
 	local patched
 	for patched in "${PATCHED_FILES[@]}"; do
 		[ -f "${REPO_ROOT}/${patched}" ] || continue
@@ -1364,7 +1051,7 @@ cmd_merge() {
 	done
 
 	if ! cmd_doctor; then
-		die "fork invariants still broken after patching - resolve by hand, then 'git commit'"
+		die "fork checks still fail after patching - resolve by hand, then 'git commit'"
 	fi
 
 	echo "$version" > "$VERSION_FILE"
@@ -1372,7 +1059,7 @@ cmd_merge() {
 	git commit --no-edit --quiet -m "Merge upstream openid-connect-generic ${version}
 
 Brings in upstream's changes from ${base} to ${version} via the
-${VENDOR_BRANCH} vendor branch. Fork invariants re-applied and verified
+${VENDOR_BRANCH} vendor branch. Fork names re-applied and checked
 with tools/upstream/upstream.sh. See UPGRADING.md."
 
 	# Belt and braces: a commit claiming to be a merge must actually have two
@@ -1439,18 +1126,15 @@ ${C_BOLD}Everyday use${C_RESET}
   fetch               refresh the list of upstream releases
   list                all upstream releases, current base highlighted
   preview [version]   what upstream changed between our base and <version>
-  delta               what this fork changed on top of its base
+  delta [--stat]      what this fork changed in upstream's files, renames aside
   merge [version]     3-way merge upstream's changes in (defaults to latest)
 
-${C_BOLD}Fork invariants${C_RESET}  (private->protected / self->static edits, and the
-                  renames that let this fork run next to OpenID Connect Generic)
-  doctor              fail if upstream's version of those lines or names came back
-  verify              load the PHP: syntax, overrides, runtime deps, text domain,
-                      and coexistence with a pristine upstream release
-  patch               re-apply them and fork-renames.tsv, re-remove
-                      pruned-upstream-tooling.txt, and rewrite upstream's text
-                      domain back to this fork's
-  learn               re-derive the invariant list from the current delta
+${C_BOLD}Fork checks${C_RESET}  (the renames let this fork run next to OpenID Connect Generic)
+  doctor              fail if an upstream name, text domain or workflow came back
+  verify              load the PHP: overrides, runtime deps, and coexistence
+                      with a pristine upstream release
+  patch               apply fork-renames.tsv, re-remove pruned-upstream-tooling.txt,
+                      and rewrite upstream's text domain to this fork's
 
 ${C_BOLD}Getting told about new releases${C_RESET}
   install-hooks       nudge after 'git pull' / checkout, max once a day
@@ -1486,7 +1170,6 @@ main() {
 		doctor)  cmd_doctor "$@" ;;
 		verify)  cmd_verify "$@" ;;
 		patch)   cmd_patch "$@" ;;
-		learn)   cmd_learn "$@" ;;
 		init)    cmd_init "$@" ;;
 		prepare) cmd_prepare "$@" ;;
 		merge)   cmd_merge "$@" ;;

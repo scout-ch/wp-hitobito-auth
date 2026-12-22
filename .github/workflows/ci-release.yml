@@ -45,7 +45,7 @@
 #                    == readme Stable tag; newer than every
 #                    existing v* tag (tools/release/check-version-order.py)
 #   tests         -> ci-tests.yml (PHPUnit, PHPStan, Plugin Check)
-#   build         -> zip, archive check, Plugin Check on the zip, fork invariants
+#   build         -> zip, archive check, Plugin Check on the zip, fork checks
 #   github-release (tag pushes only), wporg (stable tag pushes only)
 #
 # See UPGRADING.md ("CI").
@@ -136,8 +136,8 @@ jobs:
       - name: Fetch the Group Explorer submodule
         run: git submodule update --init --depth 1
 
-      # Cheap, no network: never ship a fork whose invariants reverted.
-      - name: Check fork invariants
+      # Cheap, no network: never ship upstream's names or workflows.
+      - name: Check fork names
         run: bash tools/upstream/upstream.sh doctor
 
       - name: Build the plugin archive

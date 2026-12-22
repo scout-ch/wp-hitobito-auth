@@ -28,7 +28,7 @@ parameters:
     # Ignore cookie_redirect_key deprecation errors.
     - '/^Fetching deprecated class constant COOKIE_REDIRECT_KEY of class AuthFlowSync_Oidc_Client_Wrapper/'
     # Late static binding is the point: the Hitobito subclasses must be the
-    # ones instantiated (see fork-invariants.tsv and UPGRADING.md).
+    # ones instantiated (see UPGRADING.md).
     - '/^Unsafe usage of new static\(\)\.$/'
     # add_action( 'plugins_loaded', array( ..., 'instance' ) ): the return value is ignored.
     - '/^Action callback returns AuthFlowSync_Oidc\|null but should not return anything\.$/'

@@ -7,8 +7,7 @@
 # event and settings page. See UPGRADING.md, "Running next to OpenID Connect
 # Generic".
 #
-# Unlike fork-invariants.tsv these are not per-file: every row is applied to
-# every upstream-derived file (upstream.sh: rename_scope_files), because a
+# Every row is applied to every upstream-derived file (upstream.sh: rename_scope_files), because a
 # merge can bring an old name back anywhere, including in brand-new lines.
 #
 #   upstream.sh doctor   fails if any upstream text below is present again
@@ -26,6 +25,9 @@
 # Classes. AuthFlowSync_Oidc, not AuthFlowSync_OIDC: the OIDC_ constant row below is
 # case-sensitive and would otherwise match the class names it produced.
 OpenID_Connect_Generic	AuthFlowSync_Oidc
+
+# Namespace of upstream's src/ classes (from 3.13), and of its bundled php-jwt.
+OpenIdConnectGeneric	AuthFlowSyncOidc
 
 # Shortcodes.
 openid_connect_generic_login_button	authflowsync_login_button

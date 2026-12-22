@@ -69,8 +69,9 @@ git add -A && git commit          # or: git merge --abort
 - **Constructor signatures.** `AuthFlowSync_Plugin::init()` calls
   `new OpenID_Connect_Generic_Client( … )` positionally; 3.11.3 grew it from
   10 to 14 arguments. Check every upstream constructor the Hitobito classes call.
-- **Hooks in upstream `register()` / `init()`.** The Hitobito subclasses mirror
-  those bodies (marked `← upstream`); mirror any new hook.
+- **Hooks in upstream `init()`.** `AuthFlowSync_Plugin::init()` mirrors that body
+  (marked `← upstream`); mirror any new hook. For `register()` a test does this,
+  but a hook behind a new setting only shows up once the test turns it on.
 - **Upgrade steps in upstream `upgrade()`.** `AuthFlowSync_Plugin::upgrade()`
   replaces it: upstream compares the stored version with its own release
   numbers (`3.11.4`), and this plugin stores its 0.x version there, so every
@@ -84,26 +85,28 @@ git add -A && git commit          # or: git merge --abort
 
 | command | what it does |
 | --- | --- |
-| `doctor` | Text check: fails if upstream's version of an invariant, an upstream name, or upstream's text domain is back, if a workflow other than this fork's `ci-*.yml` is tracked (it would run with this repository's secrets), if a `fork-renames.tsv` row would make `patch` rewrite its own output, if shipped PHP uses heredoc syntax or literal script/style tags, if an upstream PHP file lacks the `ABSPATH` guard, or if `phpcs.xml.dist`'s text domain differs from the plugin header. Runs in CI and in `merge`. |
-| `patch` | Re-applies invariants, then renames, re-prunes tooling, rewrites upstream's text domain to the one from the plugin header, inserts missing `ABSPATH` guards. Idempotent. |
-| `learn` | Re-derives `fork-invariants.tsv` from the current delta (after refactors). |
+| `doctor` | Text check: fails if an upstream name or upstream's text domain is back, if a workflow other than this fork's `ci-*.yml` is tracked (it would run with this repository's secrets), if a `fork-renames.tsv` row would make `patch` rewrite its own output, or if shipped PHP has a literal script or style tag. Runs in CI and in `merge`. |
+| `patch` | Applies the renames, re-prunes tooling, rewrites upstream's text domain to the one from the plugin header. Idempotent. |
 | `verify` | Loads the PHP with WordPress stubbed (local `php`, else a throwaway Docker container; no DB, no dev deps). |
+| `delta` | Shows what this fork changed in upstream's files, with the fork's names applied to upstream first, so renames don't show up. `delta --stat` for the summary. Not a check: read it after a merge. |
 
 `verify` steps:
 
-1. **Syntax** of every plugin file (catches a method declared twice after a
-   cherry-pick upstream later shipped elsewhere).
-2. **`vendor/` committed**: fails if fewer than 5 files under `vendor/` are tracked.
-3. **Classes** (`tools/upstream/verify.php`): parents loaded before subclasses
-   so PHP raises *"must be compatible with"* (e.g. a missing return type
-   upstream added); override return types and parameter counts via reflection
-   (`__construct` separately — PHP exempts it, but needing more arguments than
-   the parent still breaks callers); if `composer.json` requires more than
-   `php`, that `vendor/autoload.php` is loaded, exists, uses the fork's
-   `autoloader-suffix`, and the classes resolve.
-4. **Text domain** via phpcs (skipped with a warning if `vendor/bin/phpcs` is missing).
-5. **Coexistence**: loads a pristine upstream release and this fork in one PHP
+1. **Classes** (`tools/upstream/verify.php`): loads every plugin file, parents
+   before subclasses, so PHP raises syntax errors and *"must be compatible with"*
+   (e.g. a missing return type upstream added); compares override return types
+   and parameter counts via reflection; if `composer.json` requires more than
+   `php`, checks that `vendor/autoload.php` is loaded, exists, uses the fork's
+   `autoloader-suffix`, and that the classes resolve.
+2. **Coexistence**: loads a pristine upstream release and this fork in one PHP
    process and fails on any shared class, function or upstream name.
+
+`tests/phpunit/includes/hitobito-upstream-parity_test.php` checks that every hook
+of upstream's `register()` methods, with its priority, is registered by the
+Hitobito classes too. That includes the redirect URI callback and token refresh.
+
+The other CI jobs cover the rest: phpcs the text domain and coding standards,
+Plugin Check the WordPress.org rules (heredoc, `ABSPATH` guards, escaping).
 
 **What `verify` misses: call sites.** In 3.11.3,
 `OpenID_Connect_Generic_Login_Form::register()` gained a third argument; the
@@ -120,39 +123,25 @@ scan reject some things upstream does. These rules affect merges:
 - **Text domain must be the slug, `authflowsync-hitobito`.** It is set in the
   `Text Domain:` header of `openid-connect-generic.php`, and `patch` rewrites
   upstream's domain to whatever the header says. `phpcs.xml.dist`
-  (`WordPress.WP.I18n` → `text_domain`) must hold the same value; `doctor`
-  fails if it doesn't. Slugs may not contain "wordpress", so the old
+  (`WordPress.WP.I18n` → `text_domain`) must hold the same value, or phpcs fails. Slugs may not contain "wordpress", so the old
   `wordpress-hitobito-login` domain cannot come back.
-- **No heredoc/nowdoc (`<<<`)** in shipped PHP
-  (`PluginCheck.CodeAnalysis.Heredoc.NotAllowed`). Upstream's login button in
-  `includes/openid-connect-generic-login-form.php` used one; it is now a
-  `sprintf()`. A multi-line construct can't be a `fork-invariants.tsv` row, so
-  `doctor` greps for it instead and `patch` does **not** fix it — if a merge
-  brings one back, rewrite it by hand as `sprintf()` or plain strings.
-- **Shortcode output is escaped with `esc_url()`**, not `esc_url_raw()`
-  (`[authflowsync_auth_url]`, and the login button's `href`). Both are
-  `fork-invariants.tsv` rows. `get_authentication_url()` itself stays raw:
-  `wp_redirect()` uses it too, and `esc_url()` would turn `&` into `&#038;`.
-- **No literal script or style tags in PHP**: scripts and styles are
-  enqueued. Upstream's `remove_login_form()` printed one on `login_footer`
-  (priority 99, after footer scripts are printed), so it now calls
-  `wp_print_inline_script_tag()`. A multi-line edit, so `doctor` greps for the
-  tags and `patch` does **not** fix it. The scan is textual: don't write the
-  tags out in comments either.
-- **Bundled libraries must be current.** `firebase/php-jwt` is `^7.2`, which
-  needs PHP 8.0 (`Requires PHP: 8.0`). Upstream pins `^6.10` and `>=7.4`; both
-  are `fork-invariants.tsv` rows on `composer.json`. When `patch` rewrites them,
-  refresh `vendor/` (see below). php-jwt 7 rejects RSA keys under 2048 bits;
-  the Hitobito instances (MiData, jubla.db, production and test) use 2048.
-- **No `ini_set()`** in shipped code: PHP settings may not be changed
-  globally. Upstream's `xdebug.var_display_max_depth` call in the log table is
-  a `fork-invariants.tsv` row.
-- **Every shipped PHP file refuses direct access** (`defined( 'ABSPATH' ) ||
-  exit;`). Upstream's files have no guard, and an inserted line can't be a
-  `fork-invariants.tsv` row, so `patch` inserts it after the file's first
-  docblock in `openid-connect-generic.php`, `includes/openid-connect-generic-*.php`
-  and `includes/functions.php` (new upstream files included), and `doctor`
-  fails if one is missing. The Hitobito layer's own files carry it by hand.
+- **No heredoc/nowdoc (`<<<`)** in shipped PHP: use `sprintf()`.
+- **Shortcode output is escaped with `esc_url()`**, not `esc_url_raw()`.
+  `get_authentication_url()` itself stays raw: `wp_redirect()` uses it too, and
+  `esc_url()` would turn `&` into `&#038;`.
+- **No literal script or style tags in PHP**: enqueue scripts and styles, or use
+  `wp_print_inline_script_tag()` where enqueueing is too late. `doctor` greps
+  for the tags. The scan is textual: don't write the tags out in comments either.
+- **Bundled libraries must be current** (`firebase/php-jwt` 7).
+- **No `ini_set()`** in shipped code.
+- **Every shipped PHP file that runs code refuses direct access**
+  (`defined( 'ABSPATH' ) || exit;`).
+
+Upstream follows these rules itself from 3.13
+([PR #725](https://github.com/oidc-wp/openid-connect-generic/pull/725)). Up to
+3.12.x this fork carries the changes itself; a merge keeps them, and Plugin Check
+in CI fails if upstream adds new code that breaks a rule. If a merge conflicts on
+one of these lines from 3.13 on, take upstream's.
 
 Before uploading a release, run the [Plugin Check](https://wordpress.org/plugins/plugin-check/)
 plugin (`wp plugin check authflowsync-hitobito`). It covers rules `doctor` doesn't.
@@ -161,23 +150,16 @@ into `wp-content/plugins/authflowsync-hitobito`, so Plugin Check, in the admin o
 via WP-CLI, sees what WordPress.org receives. If you change what `.gitattributes`
 export-ignores, update those mounts in both services.
 
-## Fork invariants
+## Members the subclasses use
 
-Rows quote upstream's raw text. `doctor` and `patch` also match the renamed
-form of that text (`fork-renames.tsv` applied), because once `patch` has run,
-an upstream line sits in the file renamed and a raw match would miss it.
+The subclasses need upstream members to be `protected`, not `private`, and
+factories to use `static`. Upstream has this from 3.13 (PR #725). Up to 3.12.x
+this fork changed the lines itself, and a 3-way merge keeps them. If upstream
+adds a new `private` member that a subclass needs, phpstan reports it.
 
-`tools/upstream/fork-invariants.tsv` lists the upstream members widened from
-`private` to `protected`, and two factory calls changed from `self` to
-`static`, which the subclasses rely on. **This is the dangerous part:** a clean
-merge silently restores upstream's line, and it only fails at runtime — a fatal
-on property access, or worse, `new self()` instantiating the upstream class so
-the Hitobito behaviour quietly vanishes.
-
-Deliberately **not** listed: `new self()` in
-`OpenID_Connect_Generic_Client_Wrapper::register()` and
-`OpenID_Connect_Generic_Login_Form::register()` — the Hitobito subclasses
-override `register()` instead.
+Upstream treats protected members as unstable: they may change in any release.
+Override as little as possible, and use a hook where there is one. An overridden
+method doesn't get upstream's later fixes, security fixes included.
 
 ## Running next to OpenID Connect Generic
 
@@ -202,7 +184,7 @@ line up; `AuthFlowSync_Plugin::authflowsync_autoload()` maps `AuthFlowSync_Oidc_
 to them. The Composer autoloader is renamed via `config.autoloader-suffix` in
 `composer.json`.
 
-**New upstream name under a new prefix?** `verify` step 5 names it: add a row
+**New upstream name under a new prefix?** `verify` step 2 names it: add a row
 to `fork-renames.tsv`, run `patch`.
 
 **No migration from 0.2.0** (no installs existed): old settings, user links and
@@ -234,7 +216,7 @@ Gotchas:
   the `--no-dev` command before committing.
 - A bare `vendor` rule in `.gitignore` excludes the directory, and git cannot
   re-include anything beneath it. The 3.11.3 merge brought exactly that back
-  from upstream; `verify` step 2 catches it.
+  from upstream; in CI, `verify` then fails because `vendor/autoload.php` is missing.
 - If `vendor/autoload.php` is missing at runtime, `bootstrap()` shows an admin
   notice and returns: Hitobito login is unavailable, the site keeps working.
 
@@ -260,8 +242,8 @@ the next merge, or would conflict with it. Keep the prefix for new workflows.
 
 | workflow | job | when |
 | --- | --- | --- |
-| `ci-tests.yml` | `phpunit` (MariaDB service, PHP 8.1), `phpstan`, `phpcs` (WordPress Coding Standards, `phpcs.xml.dist`), `plugin-check` (Plugin Check on the `git archive` export) | push to `main`, PRs, Mondays 06:00 UTC, manual; also called by `ci-release.yml` |
-| `ci-upstream.yml` | `fork-invariants` (`doctor` + `verify`) | push to `main`, PRs, manual |
+| `ci-tests.yml` | `phpunit` (MariaDB service, PHP 8.2), `phpstan`, `phpcs` (WordPress Coding Standards, `phpcs.xml.dist`), `plugin-check` (Plugin Check on the `git archive` export) | push to `main`, PRs, Mondays 06:00 UTC, manual; also called by `ci-release.yml` |
+| `ci-upstream.yml` | `fork-invariants` (`doctor` + `verify`; the job keeps its old name, a branch rule may refer to it) | push to `main`, PRs, manual |
 | | `upstream-release-check` (`check`) | Mondays 06:00 UTC, or manual |
 | `ci-release.yml` | `check-version` → `tests` → `build` (zip, archive check, `doctor`, Plugin Check) → `github-release` → `wporg` | tag `v*` (`-alpha.N`/`-beta.N`/`-rc.N`: pre-release, GitHub only); manual run = dry run (zip as artifact, nothing published) |
 

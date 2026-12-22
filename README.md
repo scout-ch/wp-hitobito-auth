@@ -74,7 +74,7 @@ Password: _password_
 
 # Checks, CI and releases
 CI runs on GitHub Actions (`.github/workflows/ci-*.yml`): PHPUnit, PHPStan,
-phpcs (WordPress Coding Standards), WordPress.org Plugin Check, the upstream fork invariants (`tools/upstream/upstream.sh doctor`
+phpcs (WordPress Coding Standards), WordPress.org Plugin Check, the upstream fork checks (`tools/upstream/upstream.sh doctor`
 and `verify`) and a weekly check for new upstream releases. Pushing a tag `v<version>`
 builds the zip, runs everything again, publishes a GitHub Release and (once enabled)
 deploys to WordPress.org. Setup and details: [UPGRADING.md](UPGRADING.md#ci-github-actions).
