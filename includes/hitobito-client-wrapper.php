@@ -98,9 +98,10 @@ class AuthFlowSync_Client_Wrapper extends AuthFlowSync_Oidc_Client_Wrapper {
 			add_action( 'parse_request', array( $client_wrapper, 'alternate_redirect_uri_parse_request' ) );
 		}
 
-		// Realigned with upstream in 3.11.3; the old form ignored this setting.
+		// Priority 11, like upstream since 3.12.0: this runs inside init priority 10,
+		// where a callback added at the same priority is never called.
 		if ( $settings->token_refresh_enable ) {
-			add_action( 'init', array( $client_wrapper, 'ensure_tokens_still_fresh' ) );
+			add_action( 'init', array( $client_wrapper, 'ensure_tokens_still_fresh' ), 11 );
 		}
 
 		// ── Hitobito-specific hooks: NEW-user creation ────────────────────────────

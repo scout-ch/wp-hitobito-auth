@@ -96,4 +96,41 @@ class AuthFlowSync_Plugin_Test extends WP_UnitTestCase {
 		$this->assertEquals( 1, $settings->enable_pkce );
 		$this->assertEquals( 0, $settings->link_unverified_users );
 	}
+
+	/**
+	 * The token refresh check must be hooked later than init priority 10, where
+	 * the plugin registers it: WordPress never calls it at the same priority.
+	 *
+	 * @group TokenRefresh
+	 *
+	 * @return void
+	 */
+	public function test_token_refresh_check_runs_after_registration() {
+		$wrapper = $this->original_instance->client_wrapper;
+
+		$this->assertSame( 11, has_action( 'init', array( $wrapper, 'ensure_tokens_still_fresh' ) ) );
+	}
+
+	/**
+	 * The settings page shows the redirect URI the plugin sends, also with
+	 * WordPress in a subdirectory.
+	 *
+	 * @group SettingsPage
+	 *
+	 * @return void
+	 */
+	public function test_settings_page_shows_the_redirect_uri_that_is_sent() {
+		update_option( 'siteurl', home_url( '/wp' ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		list( $plugin, $settings ) = $this->make_plugin( array( 'alternate_redirect_uri' => 1 ) );
+
+		$page = new AuthFlowSync_Settings_Page( $settings, new AuthFlowSync_Option_Logger( AuthFlowSync_Option_Logger::LEVEL_OFF, 10 ) );
+		ob_start();
+		$page->settings_page();
+		$html = ob_get_clean();
+
+		$this->assertSame( home_url( '/authflowsync-authorize' ), $plugin->get_redirect_uri( $settings ) );
+		$this->assertStringContainsString( home_url( '/authflowsync-authorize' ), $html );
+		$this->assertStringNotContainsString( home_url( '/wp/authflowsync-authorize' ), $html );
+	}
 }

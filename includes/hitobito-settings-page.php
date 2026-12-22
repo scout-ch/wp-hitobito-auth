@@ -862,10 +862,8 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 			'all'
 		);
 
-		$redirect_uri = admin_url( 'admin-ajax.php?action=authflowsync-authorize' );
-		if ( $this->settings->alternate_redirect_uri ) {
-			$redirect_uri = site_url( '/authflowsync-authorize' );
-		}
+		// The URI the plugin really sends, including the authflowsync-redirect-uri filter.
+		$redirect_uri = AuthFlowSync_Plugin::instance()->get_redirect_uri( $this->settings );
 
 		$tabs = array(
 			'connection'    => __( 'Connection', 'authflowsync-hitobito' ),

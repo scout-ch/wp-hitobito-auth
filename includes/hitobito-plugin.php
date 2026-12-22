@@ -170,6 +170,8 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 		if ( is_admin() ) {
 			// ← Hitobito: use our tabbed settings page.
 			AuthFlowSync_Settings_Page::register( $this->settings, $this->logger );
+			// ← upstream: saving the settings lets the next login fetch the signing keys at once.
+			add_filter( 'pre_update_option_' . $this->settings->get_option_name(), array( $this, 'reset_jwks_retry_wait' ) );
 			// ← Hitobito: upstream's admin_notice_link_unverified_users() and its
 			// dismiss handler are not hooked. The notice is only flagged by
 			// upstream's upgrade step, which upgrade() above does not run.
@@ -186,7 +188,9 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 	 * without a verified email. Neither applies here: PKCE stays on (its default)
 	 * and user linking by email is hidden (accounts are linked by Hitobito ID).
 	 * The `ep_*` migration is for pre-3.x upstream settings, which never existed
-	 * under this plugin's option name.
+	 * under this plugin's option name. The 3.12.0 step only flags a notice about
+	 * the alternate redirect URI in subdirectory installs; the settings page
+	 * shows the current URI.
 	 *
 	 * When upstream adds an upgrade step, decide here whether it applies, and
 	 * compare against this plugin's version.

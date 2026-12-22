@@ -96,10 +96,11 @@ class AuthFlowSync_Login_Form extends AuthFlowSync_Oidc_Login_Form {
 			? '<span class="authflowsync-login-button__icon" aria-hidden="true"></span>'
 			: '';
 
-		// Upstream's markup: `<a class="button button-large" href="…">text</a>`.
+		// Upstream's markup: `<a class="button button-large" href="…">icon text</a>`.
+		// Its icon span (same setting, since 3.12.0) is replaced by ours, which has its own colours.
 		// tests/phpunit/includes/hitobito-login-form_test.php fails if a merge changes it.
 		$button = preg_replace(
-			'/<a class="button button-large" (href="[^"]*")>/',
+			'/<a class="button button-large" (href="[^"]*")>(?:<span class="[^"]*login-button-icon[^"]*" aria-hidden="true"><\/span>)?/',
 			'<a class="button button-large wp-element-button authflowsync-login-button__link" $1>' . $icon,
 			$button,
 			1
