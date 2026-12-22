@@ -205,7 +205,12 @@ service is contacted. See "External services" for what is sent and when.
 * **Tiered role mapping warnings.** The warning above the settings now rates each rule by how many people it reaches (its `*` wildcards) and what the target role can do: danger (red), warning (yellow) or info (blue), worst first, with the fields coloured to match. Rules to "No role" or "Decline login" never warn; a specific rule to Editor does not either.
 * **Admin protection replaces the role mapping bypass.** Roles with admin rights (any of `manage_options`, `promote_users`, `edit_users`, `create_users`, `delete_users`, `install_plugins`, `activate_plugins`, `edit_plugins`, `update_plugins`, `delete_plugins`, `install_themes`, `edit_themes`, `update_core`, `edit_files`, `unfiltered_upload`) are never assigned or removed by the role mapping, and users holding one are never refused; their other roles still follow Hitobito. The rule dropdown shows these roles greyed out, saving refuses rules to them, and such rules saved earlier are ignored at login. The **Role Mapping Bypass** list is removed: accounts on it are managed by the role mapping again after the update.
 * **Security fix:** with "Create user if does not exist" on, people without a matching role mapping, or with a mapping to "None", were still created as subscribers and logged in. They are now refused, as the login flow describes; the reason is in the log.
-* Based on OpenID Connect Generic 3.11.5 (was 3.11.3). Security: the login state is bound to the browser that started the login and can be used once; authorization requests carry a nonce that is checked against the ID token; PKCE (S256) is sent with every login (new "Use PKCE" setting under advanced Connection settings, on by default).
+* **Requires PHP 8.2**, like OpenID Connect Generic since 3.12.0.
+* Security: an existing WordPress account is only linked when its email address or user name is exactly the one Hitobito sends, and an account that is already linked is never linked to another person (OpenID Connect Generic 3.11.6 and 3.11.7). Only affects sites with `AUTHFLOWSYNC_LINK_EXISTING_USERS` on.
+* Fix: access tokens are refreshed again when they expire; the check never ran.
+* Fix: logins keep working when the Hitobito instance's signing keys cannot be fetched for a moment.
+* With the alternate redirect URI and WordPress in a subdirectory, the redirect URI now uses the site address instead of the WordPress address. The settings page shows the URI to register.
+* Based on OpenID Connect Generic 3.12.1 (was 3.11.3). Security: the login state is bound to the browser that started the login and can be used once; authorization requests carry a nonce that is checked against the ID token; PKCE (S256) is sent with every login (new "Use PKCE" setting under advanced Connection settings, on by default).
 * Logins started from a page rendered after headers were sent now go through the login page once, to set the browser cookie.
 * New **Login button** settings tab (from wp-hitobito-auth): text, normal and hover colours (text, background, border, icon) and an optional icon from the media library, with a live preview. Default text is now "Login with Hitobito". The button also carries the `wp-element-button` class, so block themes such as Twenty Twenty-Five style it like their own buttons.
 * Choosing a Hitobito instance now configures it on save, without "Auto-configure", and a selected instance without configured endpoints uses Hitobito's standard endpoints (ported from wp-hitobito-auth). New constant `AUTHFLOWSYNC_ENDPOINT_URL` preselects the instance.
@@ -219,7 +224,7 @@ service is contacted. See "External services" for what is sent and when.
 * Every PHP file now refuses direct access.
 * Admin scripts and styles are enqueued instead of printed inline.
 * Admin notices only appear on the Plugins screen and the plugin's own settings page.
-* Bundled firebase/php-jwt updated to 7.2.1. **Requires PHP 8.0** (the bundled libraries already needed it).
+* Bundled firebase/php-jwt updated to 7.3.1.
 * readme: new "External services" section (Hitobito instance, GitHub for the Group Explorer) and a note that the plugin is not affiliated with Hitobito.
 * Group Explorer updated to 1.0.3 (now GPL-2.0-or-later).
 * Role mappings: the settings page now says correctly that every matching row grants its role, and recommends the Multiple Roles plugin when users can get several roles.
