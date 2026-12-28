@@ -52,7 +52,7 @@ run Hitobito instances. "Hitobito" is used only to say which software it connect
 
 This plugin is a fork of
 [OpenID Connect Generic](https://github.com/oidc-wp/openid-connect-generic) by daggerhart
-and contributors, and **this release is built on upstream version 3.12.1**.
+and contributors, and **this release is built on upstream version 3.13.0**.
 
 = Status =
 
@@ -210,8 +210,10 @@ service is contacted. See "External services" for what is sent and when.
 * Fix: access tokens are refreshed again when they expire; the check never ran.
 * Fix: logins keep working when the Hitobito instance's signing keys cannot be fetched for a moment.
 * With the alternate redirect URI and WordPress in a subdirectory, the redirect URI now uses the site address instead of the WordPress address. The settings page shows the URI to register.
-* Based on OpenID Connect Generic 3.12.1 (was 3.11.3). Security: the login state is bound to the browser that started the login and can be used once; authorization requests carry a nonce that is checked against the ID token; PKCE (S256) is sent with every login (new "Use PKCE" setting under advanced Connection settings, on by default).
+* Based on OpenID Connect Generic 3.13.0 (was 3.11.3). Security: the login state is bound to the browser that started the login and can be used once; authorization requests carry a nonce that is checked against the ID token; PKCE (S256) is sent with every login (new "Use PKCE" setting under advanced Connection settings, on by default).
 * Logins started from a page rendered after headers were sent now go through the login page once, to set the browser cookie.
+* From OpenID Connect Generic 3.13: new **Password Login** setting (Authorization tab) to require Hitobito for linked users or for chosen roles; new **WooCommerce Login** setting (Login button tab, shown when WooCommerce is active); logs are kept in their own database table; an expired Hitobito session says so on the login page instead of showing an error.
+* `[authflowsync_login_button]` now shows the button only to visitors who are not logged in. Add `show_to="everyone"` to show it to everyone.
 * New **Login button** settings tab (from wp-hitobito-auth): text, normal and hover colours (text, background, border, icon) and an optional icon from the media library, with a live preview. Default text is now "Login with Hitobito". The button also carries the `wp-element-button` class, so block themes such as Twenty Twenty-Five style it like their own buttons.
 * Choosing a Hitobito instance now configures it on save, without "Auto-configure", and a selected instance without configured endpoints uses Hitobito's standard endpoints (ported from wp-hitobito-auth). New constant `AUTHFLOWSYNC_ENDPOINT_URL` preselects the instance.
 * `[authflowsync_login_button]` and `[authflowsync_auth_url]` ignore the `endpoint_login`, `client_id`, `redirect_uri` and `scope` attributes: anyone allowed to write shortcodes could otherwise publish a login link to another identity provider. `button_text`, `redirect_to` and `acr_values` still work.

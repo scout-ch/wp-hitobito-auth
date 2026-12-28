@@ -90,6 +90,32 @@ class AuthFlowSync_Settings_Page_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Every field that isn't hidden is in a section one of the tabs shows.
+	 * Upstream moves and adds settings (3.13 split them into eleven
+	 * sections); a field outside the tabs would not be shown, and saving the
+	 * page would clear it.
+	 *
+	 * @group Layout
+	 *
+	 * @return void
+	 */
+	public function test_every_field_is_on_a_tab() {
+		$page   = $this->make_page( array() );
+		$fields = ( function () {
+			return $this->get_settings_fields();
+		} )->call( $page );
+
+		$off_tab = array();
+		foreach ( $fields as $key => $field ) {
+			if ( empty( $field['hidden'] ) && ! in_array( $field['section'] ?? '', AuthFlowSync_Settings_Page::TAB_SECTIONS, true ) ) {
+				$off_tab[ $key ] = $field['section'] ?? '(none)';
+			}
+		}
+
+		$this->assertSame( array(), $off_tab, 'Place these fields in AuthFlowSync_Settings_Page::get_field_layout().' );
+	}
+
+	/**
 	 * Saving a fresh install does not store the endpoints derived from the
 	 * preselected instance (they would no longer follow the instance).
 	 *

@@ -45,14 +45,6 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 
 		parent::__construct( $defaults, $granular_defaults );
 
-		// The parent fills in defaults with array_replace_recursive(), which
-		// merges lists row by row: a stored empty rule list would get the
-		// default rule back. A stored list replaces the default as a whole.
-		$stored = get_option( self::OPTION_NAME );
-		if ( is_array( $stored ) && isset( $stored['hitobito_role_mappings'] ) && is_array( $stored['hitobito_role_mappings'] ) ) {
-			$this->values['hitobito_role_mappings'] = $stored['hitobito_role_mappings'];
-		}
-
 		$this->apply_instance_endpoints();
 	}
 
@@ -182,6 +174,7 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 	 *
 	 * @return void
 	 */
+	#[\Override]
 	public function save() {
 		$derived = array();
 		foreach ( $this->derived_keys as $key ) {
@@ -236,12 +229,14 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 			'login_button_color_background_hover' => '',
 			'login_button_color_border_hover'     => '',
 			'login_button_color_icon_hover'       => '',
+			'woocommerce_login'      => '',      // Upstream 3.13: WooCommerce My Account and checkout.
 			'acr_values'             => defined( 'AUTHFLOWSYNC_ACR_VALUES' ) ? AUTHFLOWSYNC_ACR_VALUES : '',           // (advanced)
 			'no_sslverify'           => 0,                                                       // (advanced)
 			'http_request_timeout'   => 5,                                                       // (advanced)
 			'alternate_redirect_uri' => 0,                                                       // (advanced)
 			'state_time_limit'       => 180,                                                     // (advanced)
 			'token_refresh_enable'   => 1,                                                       // (advanced)
+			'backchannel_logout'     => 0,       // Upstream 3.13; Hitobito sends no back-channel logout requests.
 			'enable_pkce'            => defined( 'AUTHFLOWSYNC_ENABLE_PKCE' ) ? intval( AUTHFLOWSYNC_ENABLE_PKCE ) : 1, // Upstream 3.11.4 // (advanced).
 			'identity_key'           => 'sub',      // Hitobito userinfo returns "sub"           // (advanced).
 			'nickname_key'           => 'nickname', // Upstream fallback; never shown in UI      // (hidden always).
@@ -264,7 +259,6 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 			'link_unverified_users'    => defined( 'AUTHFLOWSYNC_LINK_UNVERIFIED_USERS' ) ? intval( AUTHFLOWSYNC_LINK_UNVERIFIED_USERS ) : 0,
 			'create_if_does_not_exist' => defined( 'AUTHFLOWSYNC_CREATE_IF_DOES_NOT_EXIST' ) ? intval( AUTHFLOWSYNC_CREATE_IF_DOES_NOT_EXIST ) : 0,
 			'redirect_user_back'       => defined( 'AUTHFLOWSYNC_REDIRECT_USER_BACK' ) ? intval( AUTHFLOWSYNC_REDIRECT_USER_BACK ) : 0,
-			'redirect_on_logout'       => defined( 'AUTHFLOWSYNC_REDIRECT_ON_LOGOUT' ) ? intval( AUTHFLOWSYNC_REDIRECT_ON_LOGOUT ) : 1,
 			// User field format strings — {placeholder} values from Hitobito userinfo claim.
 			// Pipe-separated alternatives: first non-empty result wins.
 			'username_format'           => 'Midata-{id}',
@@ -283,6 +277,9 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 
 			// ── Authorization tab ─────────────────────────────────────────────
 			'enforce_privacy' => defined( 'AUTHFLOWSYNC_ENFORCE_PRIVACY' ) ? intval( AUTHFLOWSYNC_ENFORCE_PRIVACY ) : 0,
+			// Upstream 3.13: who may still log in with a password.
+			'password_login'       => '',
+			'password_login_roles' => array( 'subscriber', 'customer' ),
 
 			// ── Logging tab ───────────────────────────────────────────────────
 			// log_level: 0 off, 1 basic (hitobito events), 2 verbose. enable_logging
@@ -290,6 +287,8 @@ class AuthFlowSync_Option_Settings extends AuthFlowSync_Oidc_Option_Settings {
 			'log_level'      => 1,
 			'enable_logging' => defined( 'AUTHFLOWSYNC_ENABLE_LOGGING' ) ? intval( AUTHFLOWSYNC_ENABLE_LOGGING ) : 1,
 			'log_limit'      => defined( 'AUTHFLOWSYNC_LOG_LIMIT' ) ? intval( AUTHFLOWSYNC_LOG_LIMIT ) : 1000,
+			// Upstream 3.13; synced from log_level on save (2 = verbose).
+			'verbose_logging' => 0,
 
 		);
 	}

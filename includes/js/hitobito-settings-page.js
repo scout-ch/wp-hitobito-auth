@@ -133,7 +133,6 @@
 				// Users tab
 				'user_identity_manager',
 				'redirect_user_back',
-				'redirect_on_logout',
 
 				// NOTE: alternate_redirect_uri is ALWAYS VISIBLE (even in simple mode)
 				// because it affects the callback URL that must be registered in Hitobito.

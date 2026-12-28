@@ -55,54 +55,29 @@ class AuthFlowSync_Client_Wrapper extends AuthFlowSync_Oidc_Client_Wrapper {
 	}
 
 	/**
-	 * Register the wrapper with WordPress.
+	 * Register the wrapper with WordPress: upstream's hooks, then the Hitobito ones.
 	 *
-	 * The parent uses `new self()`, which would instantiate the upstream class,
-	 * so the same hooks are re-registered here with `new static()`. Kept
-	 * identical to upstream's register() except the Hitobito section at the end.
+	 * Upstream's register() instantiates the class it is called on
+	 * (`new static()`), so this wraps it instead of copying its hooks.
 	 *
 	 * @param AuthFlowSync_Oidc_Client          $client   Client instance.
 	 * @param AuthFlowSync_Oidc_Option_Settings $settings Settings instance.
 	 * @param AuthFlowSync_Oidc_Option_Logger   $logger   Logger instance.
 	 *
-	 * @return AuthFlowSync_Client_Wrapper
+	 * @return static
 	 */
+	#[\Override]
 	public static function register(
 		AuthFlowSync_Oidc_Client $client,
 		AuthFlowSync_Oidc_Option_Settings $settings,
 		AuthFlowSync_Oidc_Option_Logger $logger
 	) {
-		$client_wrapper = new static( $client, $settings, $logger );
-
-		// ── Upstream hooks (mirror of parent::register(), kept in sync on upgrade) ──
-
-		if ( $settings->endpoint_end_session ) {
-			add_filter( 'allowed_redirect_hosts', array( $client_wrapper, 'update_allowed_redirect_hosts' ), 99, 1 );
-			add_filter( 'logout_redirect', array( $client_wrapper, 'get_end_session_logout_redirect_url' ), 99, 3 );
-		}
-
-		add_filter( 'authflowsync-alter-request', array( $client_wrapper, 'alter_request' ), 10, 2 );
-
-		if ( is_admin() ) {
-			add_action( 'wp_ajax_authflowsync-authorize', array( $client_wrapper, 'authentication_request_callback' ) );
-			add_action( 'wp_ajax_nopriv_authflowsync-authorize', array( $client_wrapper, 'authentication_request_callback' ) );
-		}
-
-		// Upstream 3.11.4: sets the browser cookie the login state is bound to,
-		// and starts logins whose button was rendered after headers were sent.
-		add_action( 'login_init', array( $client_wrapper, 'handle_login_init' ), 1 );
-
-		if ( $settings->alternate_redirect_uri ) {
-			add_rewrite_rule( '^authflowsync-authorize/?', 'index.php?authflowsync-authorize=1', 'top' );
-			add_rewrite_tag( '%authflowsync-authorize%', '1' );
-			add_action( 'parse_request', array( $client_wrapper, 'alternate_redirect_uri_parse_request' ) );
-		}
-
-		// Priority 11, like upstream since 3.12.0: this runs inside init priority 10,
-		// where a callback added at the same priority is never called.
-		if ( $settings->token_refresh_enable ) {
-			add_action( 'init', array( $client_wrapper, 'ensure_tokens_still_fresh' ), 11 );
-		}
+		/**
+		 * Upstream's register() instantiates the class it is called on.
+		 *
+		 * @var static $client_wrapper
+		 */
+		$client_wrapper = parent::register( $client, $settings, $logger );
 
 		// ── Hitobito-specific hooks: NEW-user creation ────────────────────────────
 		// Existing-user logic lives in login_user() below.
@@ -174,6 +149,7 @@ class AuthFlowSync_Client_Wrapper extends AuthFlowSync_Oidc_Client_Wrapper {
 	 *
 	 * @return void
 	 */
+	#[\Override]
 	public function login_user( $user, $token_response, $id_token_claim, $user_claim, $subject_identity ): void {
 		$is_new_user                 = ( null !== $this->newly_created_user_id && $user->ID === $this->newly_created_user_id );
 		$this->newly_created_user_id = null;
@@ -408,6 +384,23 @@ class AuthFlowSync_Client_Wrapper extends AuthFlowSync_Oidc_Client_Wrapper {
 	// ── Helpers ───────────────────────────────────────────────────────────────
 
 	/**
+	 * Drop shortcode attributes that would point the login elsewhere, then
+	 * apply upstream's checks.
+	 *
+	 * ← Hitobito. Upstream still accepts `scope`, and `endpoint_login` on the
+	 * configured host, so anyone who may write shortcodes (Contributor and up)
+	 * could change what a login asks for. Used by both shortcodes.
+	 *
+	 * @param array|string $atts Shortcode attributes ('' when there are none).
+	 *
+	 * @return array<string,mixed>
+	 */
+	#[\Override]
+	public function sanitize_shortcode_atts( $atts ) {
+		return parent::sanitize_shortcode_atts( AuthFlowSync_Login_Form::restrict_shortcode_atts( $atts ) );
+	}
+
+	/**
 	 * Logs the real error but redirects with a fixed generic code, where upstream
 	 * would leak the detail into ?login-error=&message=.
 	 *
@@ -418,9 +411,12 @@ class AuthFlowSync_Client_Wrapper extends AuthFlowSync_Oidc_Client_Wrapper {
 	 *
 	 * @return void
 	 */
+	#[\Override]
 	public function error_redirect( $error ) {
-		// $this->logger is protected upstream - a fork invariant, see UPGRADING.md.
-		$this->logger->log( $error );
+		// ← upstream: the identity provider's own error is already in the log for an expired session.
+		if ( self::SESSION_EXPIRED_ERROR_CODE !== $error->get_error_code() ) {
+			$this->logger->log( $error );
+		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only state lookup, not a form submission.
 		$state = isset( $_GET['state'] ) ? sanitize_text_field( wp_unslash( $_GET['state'] ) ) : '';
@@ -430,12 +426,20 @@ class AuthFlowSync_Client_Wrapper extends AuthFlowSync_Oidc_Client_Wrapper {
 			return; // report_failure() always exits; this satisfies static analysis.
 		}
 
+		// ← upstream (3.13): an expired session keeps its code, so the login page
+		// says the session expired instead of showing an error.
+		$code = self::SESSION_EXPIRED_ERROR_CODE === $error->get_error_code() ? self::SESSION_EXPIRED_ERROR_CODE : 'access-denied';
+
 		// Safe without an allowed_redirect_hosts filter: wp_login_url() is always
 		// this same site.
 		wp_safe_redirect(
-			wp_login_url() .
-			'?login-error=access-denied' .
-			'&message=' . urlencode( __( 'Access denied.', 'authflowsync-hitobito' ) )
+			add_query_arg(
+				array(
+					'login-error' => $code,
+					'message'     => rawurlencode( __( 'Access denied.', 'authflowsync-hitobito' ) ),
+				),
+				wp_login_url()
+			)
 		);
 		exit;
 	}

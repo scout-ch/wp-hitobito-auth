@@ -57,8 +57,9 @@ class AuthFlowSync_Login_Form_Test extends WP_UnitTestCase {
 		$client_wrapper->method( 'get_redirect_to' )->willReturn( '' );
 		$client_wrapper->method( 'get_authentication_url' )->willReturnCallback(
 			function ( $atts ) {
+				// The real method fills the connection from the settings.
 				$this->url_atts = $atts;
-				return $atts['endpoint_login'] . '?client_id=' . $atts['client_id'] . '&scope=' . rawurlencode( $atts['scope'] );
+				return 'https://hitobito.example.org/oauth/authorize?client_id=client&scope=' . rawurlencode( 'openid with_roles' );
 			}
 		);
 
@@ -67,8 +68,7 @@ class AuthFlowSync_Login_Form_Test extends WP_UnitTestCase {
 
 	/**
 	 * The link gets wp-element-button (block themes) and the Hitobito default
-	 * text. Also guards the markup the subclass extends: if an upstream merge
-	 * changes it, this fails.
+	 * text.
 	 *
 	 * @group LoginButton
 	 *
@@ -78,7 +78,7 @@ class AuthFlowSync_Login_Form_Test extends WP_UnitTestCase {
 		$html = $this->make_form()->make_login_button( '' );
 
 		$this->assertMatchesRegularExpression(
-			'#<div class="authflowsync-login-button"[^>]*>\s*<a class="button button-large wp-element-button authflowsync-login-button__link" href="https://hitobito\.example\.org/oauth/authorize\?client_id=client&\#038;scope=openid%20with_roles">Login with Hitobito</a>\s*</div>#',
+			'#<div class="authflowsync-login-button"[^>]*>\s*<a class="button button-large wp-element-button authflowsync-login-button__link" rel="nofollow" href="https://hitobito\.example\.org/oauth/authorize\?client_id=client&\#038;scope=openid%20with_roles">Login with Hitobito</a>\s*</div>#',
 			$html
 		);
 	}
@@ -115,8 +115,8 @@ class AuthFlowSync_Login_Form_Test extends WP_UnitTestCase {
 		);
 
 		$this->assertStringContainsString( 'href="https://hitobito.example.org/oauth/authorize?client_id=client&#038;', $html );
-		$this->assertSame( 'https://site.example.org/callback', $this->url_atts['redirect_uri'] );
-		$this->assertSame( 'openid with_roles', $this->url_atts['scope'] );
+		// Only these reach get_authentication_url(), which takes everything else from the settings.
+		$this->assertSame( array( 'redirect_to', 'acr_values' ), array_keys( $this->url_atts ) );
 		$this->assertSame(
 			array( 'button_text' => 'x', 'redirect_to' => '/y', 'acr_values' => 'z' ),
 			AuthFlowSync_Login_Form::restrict_shortcode_atts( array( 'button_text' => 'x', 'redirect_to' => '/y', 'acr_values' => 'z', 'client_id' => 'evil' ) )
@@ -135,7 +135,7 @@ class AuthFlowSync_Login_Form_Test extends WP_UnitTestCase {
 		$without = $this->make_form()->make_login_button();
 		$invalid = $this->make_form( array( 'login_button_icon' => 'https://site.example.org/x.svg");}body{display:none' ) )->make_login_button();
 
-		$this->assertStringContainsString( 'authflowsync-login-button__link" href="https://hitobito.example.org/oauth/authorize?client_id=client&#038;scope=openid%20with_roles"><span class="authflowsync-login-button__icon" aria-hidden="true"></span>Login with Hitobito</a>', $with );
+		$this->assertStringContainsString( 'authflowsync-login-button__link" rel="nofollow" href="https://hitobito.example.org/oauth/authorize?client_id=client&#038;scope=openid%20with_roles"><span class="authflowsync-login-button__icon" aria-hidden="true"></span>Login with Hitobito</a>', $with );
 		$this->assertStringNotContainsString( '__icon', $without );
 		$this->assertStringNotContainsString( '__icon', $invalid );
 	}

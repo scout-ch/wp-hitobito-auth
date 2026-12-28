@@ -46,9 +46,10 @@ class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 	public function __construct( $log_level = self::LEVEL_OFF, $log_limit = null ) {
 		$this->log_level = intval( $log_level );
 
-		// Enable the parent writer only when log_level > 0.
-		// The parent stores this as $logging_enabled which guards its own writes.
-		parent::__construct( 'error', $this->log_level > 0, $log_limit );
+		// Enable the parent writer only when log_level > 0; verbose also writes
+		// the routine events upstream's logger otherwise skips. true: the plugin
+		// builds this logger itself, which raises no deprecation notice (3.13).
+		parent::__construct( 'error', $this->log_level > 0, $log_limit, true, self::LEVEL_VERBOSE === $this->log_level );
 	}
 
 	/**
@@ -72,6 +73,7 @@ class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 	 *
 	 * @return bool
 	 */
+	#[\Override]
 	public function log( $data, $type = null, $processing_time = null, $time = null, $user_ID = null, $request_uri = null ) {
 		if ( self::LEVEL_OFF === $this->log_level ) {
 			return false;
@@ -81,7 +83,7 @@ class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 			return false;
 		}
 
-		return parent::log( $data, $type, $processing_time, $time, $user_ID, $request_uri );
+		return parent::log( self::unwrap_user_creation_error( $data ), $type, $processing_time, $time, $user_ID, $request_uri );
 	}
 
 	/**
@@ -99,36 +101,32 @@ class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 	 * Surface the real reason behind a wrapped 'failed-user-creation' error.
 	 *
 	 * Upstream's create_new_user() wraps the real WP_Error inside a generic
-	 * 'failed-user-creation' one, and upstream's make_message() only reads the
-	 * outer code - so every failure logged identically. Unwrapped here first.
+	 * 'failed-user-creation' one, and upstream's logger only reads the outer
+	 * code - so every failure logged identically. Unwrapped here first.
 	 *
-	 * @param string|array<string, string>|WP_Error $data            The log message data.
-	 * @param string|null                           $type            The log message type.
-	 * @param float|null                            $processing_time Optional event processing time.
-	 * @param int|null                              $time            The log message timestamp.
-	 * @param int|null                              $user_ID         The current WordPress user ID.
-	 * @param string|null                           $request_uri     The related HTTP request URI.
+	 * @param mixed $data The log message data.
 	 *
-	 * @return array<string, mixed>
+	 * @return mixed
 	 */
-	protected function make_message( $data, $type, $processing_time, $time, $user_ID, $request_uri ) {
-		if ( is_wp_error( $data ) && 'failed-user-creation' === $data->get_error_code() ) {
-			$inner = $data->get_error_data( 'failed-user-creation' );
-
-			if ( is_wp_error( $inner ) ) {
-				$data = new WP_Error(
-					'failed-user-creation',
-					sprintf(
-						/* translators: %1$s: inner WP_Error code (e.g. existing_user_email), %2$s: inner WP_Error message. */
-						__( 'Failed user creation: %1$s — %2$s', 'authflowsync-hitobito' ),
-						$inner->get_error_code(),
-						$inner->get_error_message()
-					)
-				);
-			}
+	private static function unwrap_user_creation_error( $data ) {
+		if ( ! is_wp_error( $data ) || 'failed-user-creation' !== $data->get_error_code() ) {
+			return $data;
 		}
 
-		return parent::make_message( $data, $type, $processing_time, $time, $user_ID, $request_uri );
+		$inner = $data->get_error_data( 'failed-user-creation' );
+		if ( ! is_wp_error( $inner ) ) {
+			return $data;
+		}
+
+		return new WP_Error(
+			'failed-user-creation',
+			sprintf(
+				/* translators: %1$s: inner WP_Error code (e.g. existing_user_email), %2$s: inner WP_Error message. */
+				__( 'Failed user creation: %1$s — %2$s', 'authflowsync-hitobito' ),
+				$inner->get_error_code(),
+				$inner->get_error_message()
+			)
+		);
 	}
 
 	// ── Formatted log table ───────────────────────────────────────────────────
@@ -141,7 +139,7 @@ class AuthFlowSync_Option_Logger extends AuthFlowSync_Oidc_Option_Logger {
 	 *
 	 * @return string
 	 */
-	public function get_logs_table( $logs = array() ) {
+	public function render_logs_table( $logs = array() ) {
 		if ( empty( $logs ) ) {
 			$logs = $this->get_logs();
 		}

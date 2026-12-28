@@ -76,7 +76,6 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 		// Users tab.
 		'user_identity_manager',
 		'redirect_user_back',
-		'redirect_on_logout',
 
 		// Deliberately NOT hidden in simple mode: alternate_redirect_uri (admins
 		// need the callback URL), link_existing_users, create_if_does_not_exist,
@@ -90,6 +89,19 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 	 * @var array<string>
 	 */
 	protected $advanced_tabs = array( 'logging', 'authorization' );
+
+	/**
+	 * The settings section each tab shows: tab => section.
+	 *
+	 * @var array<string,string>
+	 */
+	const TAB_SECTIONS = array(
+		'connection'    => 'client_settings',
+		'users'         => 'user_settings',
+		'button'        => 'login_button_settings',
+		'authorization' => 'authorization_settings',
+		'logging'       => 'log_settings',
+	);
 
 
 	/**
@@ -118,6 +130,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 	 *
 	 * @return AuthFlowSync_Settings_Page
 	 */
+	#[\Override]
 	public static function register( AuthFlowSync_Oidc_Option_Settings $settings, AuthFlowSync_Oidc_Option_Logger $logger ) {
 		// Create instance and register (parent register doesn't return).
 		$settings_page = new static( $settings, $logger );
@@ -258,6 +271,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 	 *
 	 * @return void
 	 */
+	#[\Override]
 	public function admin_init() {
 		register_setting(
 			$this->settings_field_group,
@@ -290,6 +304,11 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 			$field['key'] = $key;
 			$field['name'] = $this->settings->get_option_name() . '[' . $key . ']';
 
+			// ← upstream: stays a secret even when a filter replaces its definition, so it's never printed.
+			if ( 'client_secret' === $key ) {
+				$field['secret'] = true;
+			}
+
 			// ← Hitobito: Determine callback with ios_toggle support
 			switch ( $field['type'] ) {
 				case 'checkbox':
@@ -303,6 +322,11 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 
 				case 'select':
 					$callback = 'do_select';
+					break;
+
+				case 'checkboxes':
+					// ← upstream (3.13): Roles Allowed to Use a Password.
+					$callback = 'do_checkboxes';
 					break;
 
 				case 'select_custom':
@@ -360,6 +384,52 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 		}
 	}
 
+	/**
+	 * Which upstream setting goes on which tab.
+	 *
+	 * ← Hitobito. Upstream (3.13) spreads its settings over eleven sections;
+	 * this page has five tabs (self::TAB_SECTIONS). A field upstream adds
+	 * later and nobody places here keeps upstream's section, which no tab
+	 * shows; test_every_field_is_on_a_tab() fails then.
+	 *
+	 * @return array<string,string[]>
+	 */
+	#[\Override]
+	public function get_field_layout() {
+		return array(
+			'client_settings'        => array(
+				'client_id',
+				'client_secret',
+				'scope',
+				'acr_values',
+				'endpoint_login',
+				'endpoint_token',
+				'endpoint_userinfo',
+				'endpoint_end_session',
+				'endpoint_jwks',
+				'issuer',
+				'jwks_cache_ttl',
+				'login_type',
+				'identity_key',
+				'identify_with_username',
+				'nickname_key',
+				'email_format',
+				'displayname_format',
+				'http_request_timeout',
+				'state_time_limit',
+				'token_refresh_enable',
+				'enable_pkce',
+				'no_sslverify',
+				'allow_internal_idp',
+				'backchannel_logout',
+			),
+			'user_settings'          => array( 'link_existing_users', 'link_unverified_users', 'create_if_does_not_exist', 'redirect_user_back' ),
+			'login_button_settings'  => array( 'login_button_text', 'login_button_icon', 'woocommerce_login' ),
+			'authorization_settings' => array( 'alternate_redirect_uri', 'enforce_privacy', 'password_login', 'password_login_roles' ),
+			'log_settings'           => array( 'enable_logging', 'log_limit', 'verbose_logging' ),
+		);
+	}
+
 	// ── Field definitions ──────────────────────────────────────────────────────
 
 	/**
@@ -367,6 +437,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 	 *
 	 * @return array<string,array<string,mixed>>
 	 */
+	#[\Override]
 	protected function get_settings_fields() {
 		$original_fields = parent::get_settings_fields();
 
@@ -376,7 +447,8 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 		// This allows immediate UI response without requiring a save
 
 		// Always-hidden upstream fields replaced by our own equivalents.
-		foreach ( array( 'nickname_key', 'identify_with_username', 'email_format', 'displayname_format', 'enable_logging', 'link_existing_users', 'link_unverified_users' ) as $key ) {
+		// verbose_logging follows the Logging Level; Hitobito sends no back-channel logout requests.
+		foreach ( array( 'nickname_key', 'identify_with_username', 'email_format', 'displayname_format', 'enable_logging', 'verbose_logging', 'backchannel_logout', 'link_existing_users', 'link_unverified_users' ) as $key ) {
 			if ( isset( $original_fields[ $key ] ) ) {
 				$original_fields[ $key ]['hidden'] = true;
 			}
@@ -651,6 +723,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 	 * @param array<string,mixed> $input Submitted settings.
 	 * @return array<string,mixed>
 	 */
+	#[\Override]
 	public function sanitize_settings( $input ) {
 		$custom_endpoint_input = isset( $input['endpoint_url_custom'] )
 			? sanitize_text_field( trim( $input['endpoint_url_custom'] ) )
@@ -734,7 +807,8 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 		// Sync log_level → enable_logging so the upstream logger and log-table
 		// visibility check ($this->settings->enable_logging) stay consistent.
 		if ( isset( $options['log_level'] ) ) {
-			$options['enable_logging'] = intval( $options['log_level'] ) > 0 ? 1 : 0;
+			$options['enable_logging']  = intval( $options['log_level'] ) > 0 ? 1 : 0;
+			$options['verbose_logging'] = AuthFlowSync_Option_Logger::LEVEL_VERBOSE === intval( $options['log_level'] ) ? 1 : 0;
 		}
 
 		if ( null !== $role_mapping_input ) {
@@ -780,6 +854,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 	 *
 	 * @return void
 	 */
+	#[\Override]
 	public function admin_menu() {
 		add_options_page(
 			__( 'AuthFlow Sync for Hitobito - Settings', 'authflowsync-hitobito' ),
@@ -853,6 +928,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 	 *
 	 * @return void
 	 */
+	#[\Override]
 	public function settings_page() {
 		wp_enqueue_style(
 			'daggerhart-authflowsync-admin',
@@ -873,13 +949,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 			'logging'       => __( 'Logging', 'authflowsync-hitobito' ),
 		);
 
-		$section_map = array(
-			'connection'    => 'client_settings',
-			'users'         => 'user_settings',
-			'button'        => 'login_button_settings',
-			'authorization' => 'authorization_settings',
-			'logging'       => 'log_settings',
-		);
+		$section_map = self::TAB_SECTIONS;
 		?>
 		<div class="wrap">
 			<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
@@ -976,7 +1046,7 @@ class AuthFlowSync_Settings_Page extends AuthFlowSync_Oidc_Settings_Page {
 						<?php if ( 'logging' === $id && $this->settings->enable_logging ) : ?>
 							<h2><?php esc_html_e( 'Logs', 'authflowsync-hitobito' ); ?></h2>
 							<div id="logger-table-wrapper">
-								<?php echo $this->logger->get_logs_table(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- logger escapes all output internally ?>
+								<?php echo $this->logger instanceof AuthFlowSync_Option_Logger ? $this->logger->render_logs_table() : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- logger escapes all output internally ?>
 							</div>
 						<?php endif; ?>
 

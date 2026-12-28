@@ -58,58 +58,54 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 	}
 
 	/**
-	 * Bootstrap the Hitobito plugin.
+	 * Use the Hitobito settings and the levelled logger.
 	 *
-	 * Mirrors upstream bootstrap(); Hitobito additions are marked ← Hitobito
-	 * so diffs against future upstream versions stay trivial.
+	 * ← Hitobito. Upstream's bootstrap() builds its own settings and logger and
+	 * passes them here (`new static( $settings, $logger )`). They are replaced
+	 * unless they already are this plugin's, so tests can pass their own.
+	 * Overriding the constructor instead of bootstrap() keeps upstream's
+	 * bootstrap running: it aliases php-jwt, starts the service container the
+	 * login button, logs and settings page need, and adds the privacy hooks.
+	 *
+	 * @param AuthFlowSync_Oidc_Option_Settings $settings Upstream's settings object.
+	 * @param AuthFlowSync_Oidc_Option_Logger   $logger   Upstream's logger.
+	 */
+	public function __construct( AuthFlowSync_Oidc_Option_Settings $settings, AuthFlowSync_Oidc_Option_Logger $logger ) {
+		if ( ! $settings instanceof AuthFlowSync_Option_Settings ) {
+			// Defaults live in hitobito-option-settings.php.
+			$settings = new AuthFlowSync_Option_Settings();
+		}
+
+		if ( ! $logger instanceof AuthFlowSync_Option_Logger ) {
+			$log_level = isset( $settings->log_level ) ? intval( $settings->log_level ) : AuthFlowSync_Option_Logger::LEVEL_OFF;
+			$logger    = new AuthFlowSync_Option_Logger( $log_level, $settings->log_limit );
+		}
+
+		parent::__construct( $settings, $logger );
+	}
+
+	/**
+	 * Bootstrap the plugin: upstream's bootstrap(), then the Hitobito hooks.
+	 *
+	 * ← Hitobito. Wraps upstream's bootstrap() rather than copying it, so its
+	 * later changes reach this plugin unchanged.
 	 *
 	 * @return void
 	 */
+	#[\Override]
 	public static function bootstrap() {
-		// ← upstream: firebase/php-jwt is a runtime dependency, so this is
-		// required. Guarded because upstream's bare require_once white-screens
-		// the site when it is missing; an admin notice keeps the site up.
-		$autoloader = dirname( __DIR__ ) . '/vendor/autoload.php';
+		parent::bootstrap();
 
-		if ( ! file_exists( $autoloader ) ) {
+		if ( null === self::$_instance ) {
+			// Dependencies missing: upstream's notice names upstream's plugin.
+			remove_action( 'admin_notices', array( 'AuthFlowSync_Oidc', 'admin_notice_missing_dependencies' ) );
+			remove_action( 'network_admin_notices', array( 'AuthFlowSync_Oidc', 'admin_notice_missing_dependencies' ) );
 			add_action( 'admin_notices', array( __CLASS__, 'admin_notice_missing_dependencies' ) );
 			return;
 		}
 
-		require_once $autoloader;
-
-		// Upstream autoloader (handles AuthFlowSync_Oidc_ prefix).
-		spl_autoload_register( array( 'AuthFlowSync_Oidc', 'autoload' ) );
-
-		// ← Hitobito
-		spl_autoload_register( array( 'AuthFlowSync_Plugin', 'authflowsync_autoload' ) );
-
-		// ← Hitobito
 		AuthFlowSync_OpenID_Discovery::register();
-
-		// ← Hitobito: defaults live in hitobito-option-settings.php.
-		$settings = new AuthFlowSync_Option_Settings();
-
-		// ← Hitobito: levelled logger.
-		$log_level = isset( $settings->log_level ) ? intval( $settings->log_level ) : AuthFlowSync_Option_Logger::LEVEL_OFF;
-		$logger = new AuthFlowSync_Option_Logger( $log_level, $settings->log_limit );
-
-		$plugin = new self( $settings, $logger );
-
-		add_action( 'init', array( $plugin, 'init' ) );
-
-		// ← Hitobito
-		add_action( 'admin_enqueue_scripts', array( $plugin, 'enqueue_admin_scripts' ) );
-
-		// ← upstream: JWKS-missing security notice.
-		if ( is_admin() ) {
-			add_action( 'admin_notices', array( $plugin, 'admin_notice_jwks_required' ) );
-		}
-
-		add_action( 'template_redirect', array( $plugin, 'enforce_privacy_redirect' ), 0 );
-		add_filter( 'the_content_feed', array( $plugin, 'enforce_privacy_feeds' ), 999 );
-		add_filter( 'the_excerpt_rss', array( $plugin, 'enforce_privacy_feeds' ), 999 );
-		add_filter( 'comment_text_rss', array( $plugin, 'enforce_privacy_feeds' ), 999 );
+		add_action( 'admin_enqueue_scripts', array( self::$_instance, 'enqueue_admin_scripts' ) );
 	}
 
 	/**
@@ -119,9 +115,13 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 	 *
 	 * @return void
 	 */
+	#[\Override]
 	public function init() {
 		// ← upstream
 		$this->settings = apply_filters( 'authflowsync-settings', $this->settings );
+
+		// ← upstream: a login button preview changes settings for this request only.
+		$preview = AuthFlowSync_Oidc_Login_Preview::maybe_start( $this->settings );
 
 		// ← upstream (identical)
 		$this->client = new AuthFlowSync_Oidc_Client(
@@ -154,27 +154,28 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 		// error reasons on the public login screen.
 		AuthFlowSync_Login_Form::register( $this->settings, $this->client_wrapper, $this->client );
 
-		// ← fork: escaped for HTML output (WordPress.org review); the method stays raw for wp_redirect().
-		// ← Hitobito: same attribute restriction as the login button.
-		add_shortcode(
-			'authflowsync_auth_url',
-			function ( $atts ) {
-				return esc_url( $this->client_wrapper->get_authentication_url( AuthFlowSync_Login_Form::restrict_shortcode_atts( $atts ) ) );
-			}
-		);
+		// ← upstream: AuthFlowSync_Client_Wrapper::sanitize_shortcode_atts() drops the
+		// attributes that would point the login elsewhere.
+		add_shortcode( 'authflowsync_auth_url', array( $this, 'make_auth_url' ) );
 
 		add_action( 'authflowsync-cron-daily', array( $this, 'cron_states_garbage_collection' ) );
 
-		$this->upgrade();
+		// ← upstream: never run upgrades, which can save settings, during a preview.
+		if ( ! $preview ) {
+			$this->upgrade();
+		}
 
 		if ( is_admin() ) {
 			// ← Hitobito: use our tabbed settings page.
 			AuthFlowSync_Settings_Page::register( $this->settings, $this->logger );
+			// ← upstream; the notice itself is replaced below.
+			add_action( 'admin_notices', array( $this, 'admin_notice_jwks_required' ) );
 			// ← upstream: saving the settings lets the next login fetch the signing keys at once.
 			add_filter( 'pre_update_option_' . $this->settings->get_option_name(), array( $this, 'reset_jwks_retry_wait' ) );
-			// ← Hitobito: upstream's admin_notice_link_unverified_users() and its
-			// dismiss handler are not hooked. The notice is only flagged by
-			// upstream's upgrade step, which upgrade() above does not run.
+			// ← Hitobito: upstream's admin_notice_link_unverified_users() and
+			// admin_notice_redirect_uri_changed(), and their dismiss handlers, are
+			// not hooked. Both notices are only flagged by upstream's upgrade steps,
+			// which upgrade() above does not run.
 		}
 	}
 
@@ -197,6 +198,7 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 	 *
 	 * @return void
 	 */
+	#[\Override]
 	public function upgrade() {
 		$last_version = get_option( 'authflowsync-plugin-version', 0 );
 
@@ -235,6 +237,7 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 	 *
 	 * @return void
 	 */
+	#[\Override]
 	public function admin_notice_jwks_required() {
 		if ( ! current_user_can( 'manage_options' ) || ! self::is_own_admin_screen() ) {
 			return;
@@ -275,6 +278,7 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 	 *
 	 * @return void
 	 */
+	#[\Override]
 	public static function admin_notice_missing_dependencies() {
 		if ( ! current_user_can( 'activate_plugins' ) || ! self::is_own_admin_screen() ) {
 			return;
@@ -337,3 +341,7 @@ class AuthFlowSync_Plugin extends AuthFlowSync_Oidc {
 
 
 
+
+// Upstream's bootstrap() instantiates this class and so needs the Hitobito
+// classes; Composer's classmap covers only upstream's files.
+spl_autoload_register( array( 'AuthFlowSync_Plugin', 'authflowsync_autoload' ) );
