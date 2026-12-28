@@ -1,0 +1,78 @@
+# Public extension points of OpenID Connect Generic 3.13.0, as published
+# (upstream names). Written by: bash tools/upstream/upstream.sh surface 3.13.0 --record
+# Compared weekly with the latest release; see UPGRADING.md, "Extension points".
+action daily args=?
+action openid-connect-generic-backchannel-logout args=2
+action openid-connect-generic-cron-daily args=?
+action openid-connect-generic-no-state-provided args=0
+action openid-connect-generic-redirect-user-back args=2
+action openid-connect-generic-state-expired args=1
+action openid-connect-generic-state-not-found args=1
+action openid-connect-generic-update-user-using-current-claim args=2
+action openid-connect-generic-user-create args=2
+action openid-connect-generic-user-logged-in args=1
+action openid-connect-generic-user-update args=1
+action wp_login args=2
+constant OIDC_ACR_VALUES
+constant OIDC_ALTERNATE_REDIRECT_URI
+constant OIDC_BACKCHANNEL_LOGOUT
+constant OIDC_CLIENT_ID
+constant OIDC_CLIENT_SCOPE
+constant OIDC_CLIENT_SECRET
+constant OIDC_CREATE_IF_DOES_NOT_EXIST
+constant OIDC_DISPLAYNAME_FORMAT
+constant OIDC_EMAIL_FORMAT
+constant OIDC_ENABLE_LOGGING
+constant OIDC_ENABLE_PKCE
+constant OIDC_ENABLE_REFRESH_TOKEN
+constant OIDC_ENDPOINT_JWKS_URL
+constant OIDC_ENDPOINT_LOGIN_URL
+constant OIDC_ENDPOINT_LOGOUT_URL
+constant OIDC_ENDPOINT_TOKEN_URL
+constant OIDC_ENDPOINT_USERINFO_URL
+constant OIDC_ENFORCE_PRIVACY
+constant OIDC_HIDE_DISCOVERY_IMPORT
+constant OIDC_HTTP_REQUEST_TIMEOUT
+constant OIDC_IDENTIFY_WITH_USERNAME
+constant OIDC_IDENTITY_KEY
+constant OIDC_ISSUER
+constant OIDC_JWKS_CACHE_TTL
+constant OIDC_LINK_EXISTING_USERS
+constant OIDC_LINK_UNVERIFIED_USERS
+constant OIDC_LOGIN_BUTTON_ICON
+constant OIDC_LOGIN_BUTTON_TEXT
+constant OIDC_LOGIN_TYPE
+constant OIDC_LOG_LIMIT
+constant OIDC_NICKNAME_KEY
+constant OIDC_PASSWORD_LOGIN
+constant OIDC_PASSWORD_LOGIN_ROLES
+constant OIDC_REDIRECT_USER_BACK
+constant OIDC_STATE_TIME_LIMIT
+constant OIDC_VERBOSE_LOGGING
+constant OIDC_WOOCOMMERCE_LOGIN
+filter auth_cookie_expiration args=3
+filter openid-connect-generic-alter-request args=2
+filter openid-connect-generic-alter-user-claim args=1
+filter openid-connect-generic-alter-user-data args=2
+filter openid-connect-generic-auth-url args=1
+filter openid-connect-generic-auto-login-skip-actions args=1
+filter openid-connect-generic-browser-cookie-name args=1
+filter openid-connect-generic-client-redirect-to args=1
+filter openid-connect-generic-cookie-redirect-url args=?
+filter openid-connect-generic-login-button-text args=1
+filter openid-connect-generic-new-state-value args=2
+filter openid-connect-generic-private-site-allowed-public args=1
+filter openid-connect-generic-private-site-rest-allowed-public args=2
+filter openid-connect-generic-redirect-uri args=2
+filter openid-connect-generic-remember-me args=6
+filter openid-connect-generic-settings args=1
+filter openid-connect-generic-settings-fields args=1
+filter openid-connect-generic-show-discovery-import args=1
+filter openid-connect-generic-user-creation-test args=2
+filter openid-connect-generic-user-login-test args=2
+filter openid-connect-modify-id-token-claim-before-validation args=1
+filter openid-connect-modify-token-response-before-validation args=1
+function oidcg_get_authentication_url
+function oidcg_refresh_user_claim
+shortcode openid_connect_generic_auth_url
+shortcode openid_connect_generic_login_button

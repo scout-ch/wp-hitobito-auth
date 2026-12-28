@@ -114,3 +114,5 @@ grumphp.yml
 /docs/
 # Pristine upstream copy extracted by `upstream.sh verify` (coexistence check).
 /tools/upstream/.pristine/
+# Upstream release extracted by `upstream.sh extensions` and `surface`.
+/tools/upstream/.release/

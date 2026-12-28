@@ -26,6 +26,7 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 VERSION_FILE="${REPO_ROOT}/tools/upstream/UPSTREAM_VERSION"
 RENAMES_FILE="${REPO_ROOT}/tools/upstream/fork-renames.tsv"
 PRUNED_TOOLING_FILE="${REPO_ROOT}/tools/upstream/pruned-upstream-tooling.txt"
+SURFACE_FILE="${REPO_ROOT}/tools/upstream/extension-surface.txt"
 
 # Pristine upstream copy extracted by `verify` for the coexistence check.
 # Inside the repo so the docker fallback's /app mount can see it; gitignored.
@@ -822,15 +823,21 @@ EOF
 # green through three separate fatals after the 3.11.3 merge. Uses a local php
 # or a throwaway container. Needs no dev dependencies, database or WordPress
 # install; the fourth check uses phpcs only if it happens to be there.
+# How to run PHP: a local php, or a throwaway container. Empty if neither.
+php_runner() {
+	if command -v php >/dev/null 2>&1; then
+		info "using local php ($(php -r 'echo PHP_VERSION;' 2>/dev/null))" >&2
+		echo "php"
+	elif command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+		info "no local php; using docker (php:8.2-cli-alpine)" >&2
+		echo "docker run --rm -v ${REPO_ROOT}:/app -w /app php:8.2-cli-alpine php"
+	fi
+}
+
 cmd_verify() {
 	local php_run
-	if command -v php >/dev/null 2>&1; then
-		php_run="php"
-		info "using local php ($(php -r 'echo PHP_VERSION;' 2>/dev/null))"
-	elif command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-		php_run="docker run --rm -v ${REPO_ROOT}:/app -w /app php:8.2-cli-alpine php"
-		info "no local php; using docker (php:8.2-cli-alpine)"
-	else
+	php_run="$(php_runner)"
+	if [ -z "$php_run" ]; then
 		warn "neither php nor a running docker daemon is available - skipping"
 		warn "this is the check that catches upstream API changes; do not skip it before releasing"
 		return 0
@@ -854,6 +861,114 @@ cmd_verify() {
 		die "verification failed - see above"
 	fi
 	info "${C_GREEN}verify passed${C_RESET}"
+}
+
+# ── extension points ────────────────────────────────────────────────────────
+
+# Release folder for extensions.php. Inside the repo so the docker fallback's
+# /app mount can see it; gitignored.
+EXT_DIR="${REPO_ROOT}/tools/upstream/.release"
+
+# The upstream version a command looks at: the argument, "latest", or our base.
+resolve_version() {
+	local version="${1:-}"
+	if [ -z "$version" ]; then
+		version="$(current_base)"
+		[ -n "$version" ] || die "no base version recorded. Run '$0 init <version>' first."
+		git rev-parse --verify --quiet "$(upstream_ref "$version")^{commit}" >/dev/null || fetch_upstream >&2
+	elif [ "$version" = "latest" ]; then
+		fetch_upstream >&2
+		version="$(latest_upstream_version)"
+	else
+		git rev-parse --verify --quiet "$(upstream_ref "$version")^{commit}" >/dev/null || fetch_upstream >&2
+		require_upstream_version "$version"
+	fi
+	echo "$version"
+}
+
+# Extract an upstream release's runtime files into EXT_DIR; with "renamed",
+# apply this fork's names the way `patch` does.
+extract_release() {
+	local version="$1" how="${2:-}" f
+	rm -rf "$EXT_DIR"
+	mkdir -p "$EXT_DIR"
+	git -C "$REPO_ROOT" archive "$(upstream_ref "$version")" -- openid-connect-generic.php includes \
+		$(git -C "$REPO_ROOT" ls-tree --name-only "$(upstream_ref "$version")" -- src templates) | tar -x -C "$EXT_DIR"
+	if [ "$how" = "renamed" ]; then
+		while IFS= read -r f; do
+			normalize_stream < "$f" > "${f}.tmp" && mv "${f}.tmp" "$f"
+		done < <(find "$EXT_DIR" -name '*.php')
+	fi
+}
+
+# Does the Hitobito layer still fit upstream <version>? Overrides, upstream
+# members, call sites, late static binding, hooks. See extensions.php.
+cmd_extensions() {
+	local version php_run status=0
+	version="$(resolve_version "${1:-}")"
+	php_run="$(php_runner)"
+	[ -n "$php_run" ] || die "neither php nor a running docker daemon is available"
+
+	info "the Hitobito layer on a pristine OpenID Connect Generic ${version}"
+	extract_release "$version" renamed
+	MSYS_NO_PATHCONV=1 $php_run tools/upstream/extensions.php fork tools/upstream/.release 2>&1 | sed 's/^/  /' || status=$?
+	rm -rf "$EXT_DIR"
+	if [ "$status" -ne 0 ]; then
+		die "the Hitobito layer does not fit upstream ${version} - see above"
+	fi
+	info "${C_GREEN}extensions fit upstream ${version}${C_RESET}"
+}
+
+# Upstream's public extension points (hooks, functions, constants, shortcodes,
+# service hooks) compared with tools/upstream/extension-surface.txt. Exit 1 on
+# any difference: a red CI run is the notification that upstream added or
+# removed an extension point, e.g. the "replace or wrap services" of 4.0.
+# --record writes the file instead.
+cmd_surface() {
+	local version="" record=0 arg php_run current
+	for arg in "$@"; do
+		case "$arg" in
+			--record) record=1 ;;
+			*) version="$arg" ;;
+		esac
+	done
+	version="$(resolve_version "$version")"
+	php_run="$(php_runner)"
+	[ -n "$php_run" ] || die "neither php nor a running docker daemon is available"
+
+	extract_release "$version"
+	current="$(MSYS_NO_PATHCONV=1 $php_run tools/upstream/extensions.php surface tools/upstream/.release)" || { rm -rf "$EXT_DIR"; die "could not read upstream ${version}"; }
+	rm -rf "$EXT_DIR"
+
+	if [ "$record" -eq 1 ]; then
+		{
+			echo "# Public extension points of OpenID Connect Generic ${version}, as published"
+			echo "# (upstream names). Written by: bash tools/upstream/upstream.sh surface ${version} --record"
+			echo "# Compared weekly with the latest release; see UPGRADING.md, \"Extension points\"."
+			echo "$current"
+		} > "$SURFACE_FILE"
+		info "recorded $(echo "$current" | wc -l | tr -d ' ') extension points of upstream ${version} in tools/upstream/extension-surface.txt"
+		return 0
+	fi
+
+	[ -f "$SURFACE_FILE" ] || die "no tools/upstream/extension-surface.txt yet. Run '$0 surface --record'."
+	local recorded changes
+	recorded="$(grep -v '^#' "$SURFACE_FILE")"
+	changes="$(diff <(echo "$recorded") <(echo "$current") | grep '^[<>]' | sed 's/^</  removed:/; s/^>/  added:  /' || true)"
+	if [ -z "$changes" ]; then
+		info "${C_GREEN}upstream ${version} has the recorded extension points, no more, no less${C_RESET}"
+		return 0
+	fi
+	echo
+	warn "upstream ${version} changed its extension points:"
+	echo "$changes"
+	echo
+	echo "  Check whether an added one can replace an override or a protected member"
+	echo "  listed by '$0 extensions ${version}' (the fork-only dependencies), and"
+	echo "  whether a removed one is used. Then record the new state:"
+	echo "    bash tools/upstream/upstream.sh surface ${version} --record"
+	echo
+	return 1
 }
 
 # One-time setup: create the vendor branch at the release this fork was
@@ -1139,6 +1254,15 @@ ${C_BOLD}Fork checks${C_RESET}  (the renames let this fork run next to OpenID Co
   patch               apply fork-renames.tsv, re-remove pruned-upstream-tooling.txt,
                       and rewrite upstream's text domain to this fork's
 
+${C_BOLD}Extension points${C_RESET}  (what the Hitobito layer needs from upstream; no secrets, no network but git)
+  extensions [version|latest]
+                      load the Hitobito layer on a pristine upstream release:
+                      overrides, members, call sites, hooks; lists the
+                      fork-only dependencies an add-on couldn't use
+  surface [version|latest] [--record]
+                      compare upstream's public extension points with
+                      extension-surface.txt (--record: write it)
+
 ${C_BOLD}Getting told about new releases${C_RESET}
   install-hooks       nudge after 'git pull' / checkout, max once a day
   uninstall-hooks     remove them again
@@ -1172,6 +1296,8 @@ main() {
 		uninstall-hooks) cmd_uninstall_hooks "$@" ;;
 		doctor)  cmd_doctor "$@" ;;
 		verify)  cmd_verify "$@" ;;
+		extensions) cmd_extensions "$@" ;;
+		surface) cmd_surface "$@" ;;
 		patch)   cmd_patch "$@" ;;
 		init)    cmd_init "$@" ;;
 		prepare) cmd_prepare "$@" ;;

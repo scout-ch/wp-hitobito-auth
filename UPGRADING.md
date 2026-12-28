@@ -66,12 +66,13 @@ git add -A && git commit          # or: git merge --abort
 **After every merge**, by hand (no check covers these):
 
 - `composer phpstan` and `composer phpunit`, then **log in for real**.
-- **Constructor signatures.** `AuthFlowSync_Plugin::init()` calls
-  `new OpenID_Connect_Generic_Client( … )` positionally; 3.11.3 grew it from
-  10 to 14 arguments. Check every upstream constructor the Hitobito classes call.
 - **Hooks in upstream `init()`.** `AuthFlowSync_Plugin::init()` mirrors that body
-  (marked `← upstream`); mirror any new hook. For `register()` a test does this,
-  but a hook behind a new setting only shows up once the test turns it on.
+  (marked `← upstream`), because it registers the Hitobito classes instead of
+  upstream's; mirror any new hook. The other Hitobito classes call upstream's
+  `register()` and `bootstrap()` and add their own hooks, so they need nothing.
+- **New settings** go on a tab in `AuthFlowSync_Settings_Page::get_field_layout()`;
+  `test_every_field_is_on_a_tab()` fails until they are. A setting this plugin
+  doesn't support is marked hidden in `get_settings_fields()`.
 - **Upgrade steps in upstream `upgrade()`.** `AuthFlowSync_Plugin::upgrade()`
   replaces it: upstream compares the stored version with its own release
   numbers (`3.11.4`), and this plugin stores its 0.x version there, so every
@@ -80,6 +81,12 @@ git add -A && git commit          # or: git merge --abort
 - **New defaults in upstream `bootstrap()`** go into
   `AuthFlowSync_Option_Settings::get_tab_defaults()`.
 - **`composer.json` / `composer.lock` changed?** Refresh `vendor/`, see below.
+  `composer.json` is not renamed by `patch` (its classmap names upstream's
+  files): keep its PSR-4 namespace `AuthFlowSyncOidc\` → `src/`, and leave out
+  upstream's `prefix-dependencies` script and `strauss` settings (see "Runtime
+  dependencies are committed").
+- **Extension surface.** After raising `UPSTREAM_VERSION`, record the new
+  release's extension points: `bash tools/upstream/upstream.sh surface --record`.
 
 ## Checks
 
@@ -88,6 +95,8 @@ git add -A && git commit          # or: git merge --abort
 | `doctor` | Text check: fails if an upstream name or upstream's text domain is back, if a workflow other than this fork's `ci-*.yml` is tracked (it would run with this repository's secrets), if a `fork-renames.tsv` row would make `patch` rewrite its own output, or if shipped PHP has a literal script or style tag. Runs in CI and in `merge`. |
 | `patch` | Applies the renames, re-prunes tooling, rewrites upstream's text domain to the one from the plugin header. Idempotent. |
 | `verify` | Loads the PHP with WordPress stubbed (local `php`, else a throwaway Docker container; no DB, no dev deps). |
+| `extensions [version\|latest]` | Loads the Hitobito layer on a pristine upstream release (this fork's names applied) and checks what it needs from upstream. See "Extension points". |
+| `surface [version\|latest] [--record]` | Compares upstream's public extension points with `tools/upstream/extension-surface.txt`. See "Extension points". |
 | `delta` | Shows what this fork changed in upstream's files, with the fork's names applied to upstream first, so renames don't show up. `delta --stat` for the summary. Not a check: read it after a merge. |
 
 `verify` steps:
@@ -108,10 +117,11 @@ Hitobito classes too. That includes the redirect URI callback and token refresh.
 The other CI jobs cover the rest: phpcs the text domain and coding standards,
 Plugin Check the WordPress.org rules (heredoc, `ABSPATH` guards, escaping).
 
-**What `verify` misses: call sites.** In 3.11.3,
-`OpenID_Connect_Generic_Login_Form::register()` gained a third argument; the
-declaration was fine, the call in `AuthFlowSync_Plugin::init()` was not. Only
-`composer phpstan` (config: `phpstan.neon.dist`) finds that.
+**Call sites.** In 3.11.3, `OpenID_Connect_Generic_Login_Form::register()`
+gained a third argument; the declaration was fine, the call in
+`AuthFlowSync_Plugin::init()` was not. `extensions` now checks the number of
+arguments of every call from the Hitobito layer into upstream, before a merge;
+`composer phpstan` checks it after one.
 
 ## WordPress.org plugin check
 
@@ -150,16 +160,68 @@ into `wp-content/plugins/authflowsync-hitobito`, so Plugin Check, in the admin o
 via WP-CLI, sees what WordPress.org receives. If you change what `.gitattributes`
 export-ignores, update those mounts in both services.
 
-## Members the subclasses use
+## Extension points
 
-The subclasses need upstream members to be `protected`, not `private`, and
-factories to use `static`. Upstream has this from 3.13 (PR #725). Up to 3.12.x
-this fork changed the lines itself, and a 3-way merge keeps them. If upstream
-adds a new `private` member that a subclass needs, phpstan reports it.
+The Hitobito layer (`includes/hitobito-*.php`) changes upstream's behaviour
+only from the outside: hooks, subclasses that call upstream's method and add
+to it (`parent::register()`, `parent::bootstrap()`), and the public
+`get_field_layout()`. Upstream's own files differ from the release only in the
+plugin header, `VERSION`, the copyright lines and the last lines of
+`openid-connect-generic.php` (`bash tools/upstream/upstream.sh delta`).
 
-Upstream treats protected members as unstable: they may change in any release.
-Override as little as possible, and use a hook where there is one. An overridden
-method doesn't get upstream's later fixes, security fixes included.
+Upstream treats protected members as unstable: they may change in any release
+([discussion #765](https://github.com/oidc-wp/openid-connect-generic/discussions/765)).
+Override as little as possible, and use a hook where there is one. An
+overridden method doesn't get upstream's later fixes, security fixes included.
+
+**Every method that overrides an upstream method is marked `#[\Override]`**
+(constructors excepted: PHP doesn't allow it there). On PHP 8.3+ PHP itself
+then refuses an override whose upstream method was renamed or removed; on 8.2
+`extensions` does.
+
+### `extensions`: does the Hitobito layer fit a release?
+
+`bash tools/upstream/upstream.sh extensions [version|latest]` (default: the
+base in `UPSTREAM_VERSION`) extracts that pristine release, applies this fork's
+names, and loads the Hitobito layer on top of it instead of on the bundled copy
+(`tools/upstream/extensions.php`). No database, no network besides fetching
+upstream's tags, no secrets; the same release always gives the same result.
+
+- PHP refuses incompatible overrides (signatures, `final`).
+- Every override is marked `#[\Override]`; every marked method overrides a
+  non-private upstream method. A private upstream method is never replaced.
+- Every upstream member the layer uses (`$this->…`, `parent::…`, `self::…`,
+  `AuthFlowSync_Oidc_…::…`, `new AuthFlowSync_Oidc_…`) exists, is visible from
+  there, and takes the number of arguments passed.
+- Upstream methods of the classes the layer extends use `new static` and
+  `static::` where the layer replaces something, not `new self` / `self::`.
+- Every upstream hook the layer hooks into is still fired (also by WP-Cron),
+  with at least as many arguments as the callback accepts.
+
+It ends with the **fork-only dependencies**: overrides and protected members.
+A plugin on top of an unmodified OpenID Connect Generic can't use these; they
+are why this plugin bundles upstream's code. That list is also the answer to
+discussion #765's question to fork maintainers.
+
+### `surface`: when could this plugin be an add-on?
+
+`bash tools/upstream/upstream.sh surface [version|latest]` lists upstream's
+public extension points, under upstream's own names: every hook with its
+argument count, the global functions, the `OIDC_*` constants, the shortcodes,
+and hooks that hand out a service container or provider (`service-hook`).
+It fails when the list differs from `tools/upstream/extension-surface.txt`.
+
+CI runs both against the base on every push and PR (the recorded surface must
+match the base), and against upstream's latest release every Monday
+(`upstream-extensibility` in `ci-upstream.yml`). A red Monday run means one of:
+
+- the Hitobito layer would not fit the new release: fix it before merging;
+- upstream added or removed extension points. Check whether a new one can
+  replace a fork-only dependency. Upstream plans to let plugins "replace or
+  wrap its services" in 4.0; once every fork-only dependency has a public
+  replacement, this plugin can require OpenID Connect Generic instead of
+  bundling it. Then record the new state with `surface <version> --record`
+  (only after merging that release, so the base check stays green).
 
 ## Running next to OpenID Connect Generic
 
@@ -202,6 +264,13 @@ checkout or release zip needs no build step. `.gitignore` un-ignores only
 `vendor/autoload.php`, `vendor/composer/`, `vendor/firebase/`;
 `vendor/composer/installers/` (a composer plugin, never loaded) and dev
 dependencies stay ignored.
+
+Upstream's release builds (from 3.13) carry php-jwt under their own namespace
+in `vendor-prefixed/`, made by Strauss on `composer install`. This fork keeps
+the plain `vendor/firebase/`: upstream's `bootstrap()` aliases those classes
+under the prefixed names (`AuthFlowSyncOidc\Vendor\Firebase\JWT\*` here) when
+no prefixed copy exists. So `scripts/prefix-dependencies.php` is pruned, and
+`composer.json` has no `prefix-dependencies` script or `strauss` settings.
 
 If a merge changes `composer.json` or `composer.lock`:
 
