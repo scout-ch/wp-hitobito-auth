@@ -12,5 +12,9 @@
 		<testsuite name="includes">
 			<directory suffix="_test.php">./tests/phpunit/includes</directory>
 		</testsuite>
+		<!-- Upstream's tests of its src/ classes (from 3.13). -->
+		<testsuite name="src">
+			<directory suffix="Test.php">./tests/phpunit/src</directory>
+		</testsuite>
 	</testsuites>
 </phpunit>

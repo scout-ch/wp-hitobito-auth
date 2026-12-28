@@ -433,7 +433,10 @@ rename_scope_files() {
 		'tests/phpstan-bootstrap.php' \
 		'tests/phpunit/bootstrap.php' \
 		'tests/phpunit/openid-connect-generic_test.php' \
-		'tests/phpunit/includes/openid-connect-generic-*_test.php'
+		'tests/phpunit/includes/openid-connect-generic-*_test.php' \
+		'tests/phpunit/src/*.php' \
+		'tests/phpunit/helpers/*.php' \
+		'tests/phpunit/fixtures/*.php'
 }
 
 # A rename whose output contains any upstream text would be rewritten again on

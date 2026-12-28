@@ -15,6 +15,10 @@ class ComposerStaticInitAuthFlowSync
         array (
             'Composer\\Installers\\' => 20,
         ),
+        'A' =>
+        array (
+            'AuthFlowSyncOidc\\' => 17,
+        ),
     );
 
     public static $prefixDirsPsr4 = array (
@@ -26,14 +30,48 @@ class ComposerStaticInitAuthFlowSync
         array (
             0 => __DIR__ . '/..' . '/composer/installers/src/Composer/Installers',
         ),
+        'AuthFlowSyncOidc\\' =>
+        array (
+            0 => __DIR__ . '/../..' . '/src',
+        ),
     );
 
     public static $classMap = array (
+        'AuthFlowSyncOidc\\Admin\\AdminServiceProvider' => __DIR__ . '/../..' . '/src/Admin/AdminServiceProvider.php',
+        'AuthFlowSyncOidc\\Admin\\LogsListTable' => __DIR__ . '/../..' . '/src/Admin/LogsListTable.php',
+        'AuthFlowSyncOidc\\Admin\\LogsPage' => __DIR__ . '/../..' . '/src/Admin/LogsPage.php',
+        'AuthFlowSyncOidc\\Admin\\PageNav' => __DIR__ . '/../..' . '/src/Admin/PageNav.php',
+        'AuthFlowSyncOidc\\Container\\Container' => __DIR__ . '/../..' . '/src/Container/Container.php',
+        'AuthFlowSyncOidc\\Container\\NotFoundException' => __DIR__ . '/../..' . '/src/Container/NotFoundException.php',
+        'AuthFlowSyncOidc\\Container\\ServiceProviderInterface' => __DIR__ . '/../..' . '/src/Container/ServiceProviderInterface.php',
+        'AuthFlowSyncOidc\\Logging\\LegacyLogMigration' => __DIR__ . '/../..' . '/src/Logging/LegacyLogMigration.php',
+        'AuthFlowSyncOidc\\Logging\\LogEntry' => __DIR__ . '/../..' . '/src/Logging/LogEntry.php',
+        'AuthFlowSyncOidc\\Logging\\LogQuery' => __DIR__ . '/../..' . '/src/Logging/LogQuery.php',
+        'AuthFlowSyncOidc\\Logging\\LogRepository' => __DIR__ . '/../..' . '/src/Logging/LogRepository.php',
+        'AuthFlowSyncOidc\\Logging\\LogSchema' => __DIR__ . '/../..' . '/src/Logging/LogSchema.php',
+        'AuthFlowSyncOidc\\Logging\\Logger' => __DIR__ . '/../..' . '/src/Logging/Logger.php',
+        'AuthFlowSyncOidc\\Logging\\LoggerInterface' => __DIR__ . '/../..' . '/src/Logging/LoggerInterface.php',
+        'AuthFlowSyncOidc\\Logging\\LoggingServiceProvider' => __DIR__ . '/../..' . '/src/Logging/LoggingServiceProvider.php',
+        'AuthFlowSyncOidc\\Logging\\LoggingSettings' => __DIR__ . '/../..' . '/src/Logging/LoggingSettings.php',
+        'AuthFlowSyncOidc\\Login\\LoginButtonSettings' => __DIR__ . '/../..' . '/src/Login/LoginButtonSettings.php',
+        'AuthFlowSyncOidc\\Login\\LoginServiceProvider' => __DIR__ . '/../..' . '/src/Login/LoginServiceProvider.php',
+        'AuthFlowSyncOidc\\Plugin' => __DIR__ . '/../..' . '/src/Plugin.php',
+        'AuthFlowSyncOidc\\PluginLocation' => __DIR__ . '/../..' . '/src/PluginLocation.php',
+        'AuthFlowSyncOidc\\PrivateSite\\PrivacyEnforcer' => __DIR__ . '/../..' . '/src/PrivateSite/PrivacyEnforcer.php',
+        'AuthFlowSyncOidc\\PrivateSite\\PrivateSiteServiceProvider' => __DIR__ . '/../..' . '/src/PrivateSite/PrivateSiteServiceProvider.php',
+        'AuthFlowSyncOidc\\PrivateSite\\PrivateSiteSettings' => __DIR__ . '/../..' . '/src/PrivateSite/PrivateSiteSettings.php',
+        'AuthFlowSyncOidc\\Settings\\ArraySettingsReader' => __DIR__ . '/../..' . '/src/Settings/ArraySettingsReader.php',
+        'AuthFlowSyncOidc\\Settings\\LegacySettingsReader' => __DIR__ . '/../..' . '/src/Settings/LegacySettingsReader.php',
+        'AuthFlowSyncOidc\\Settings\\SettingsReaderInterface' => __DIR__ . '/../..' . '/src/Settings/SettingsReaderInterface.php',
+        'AuthFlowSyncOidc\\Settings\\SettingsServiceProvider' => __DIR__ . '/../..' . '/src/Settings/SettingsServiceProvider.php',
+        'AuthFlowSyncOidc\\View\\Renderer' => __DIR__ . '/../..' . '/src/View/Renderer.php',
+        'AuthFlowSyncOidc\\View\\ViewServiceProvider' => __DIR__ . '/../..' . '/src/View/ViewServiceProvider.php',
         'AuthFlowSync_Oidc' => __DIR__ . '/../..' . '/openid-connect-generic.php',
         'AuthFlowSync_Oidc_Client' => __DIR__ . '/../..' . '/includes/openid-connect-generic-client.php',
         'AuthFlowSync_Oidc_Client_Wrapper' => __DIR__ . '/../..' . '/includes/openid-connect-generic-client-wrapper.php',
         'AuthFlowSync_Oidc_JWT_Validator' => __DIR__ . '/../..' . '/includes/openid-connect-generic-jwt-validator.php',
         'AuthFlowSync_Oidc_Login_Form' => __DIR__ . '/../..' . '/includes/openid-connect-generic-login-form.php',
+        'AuthFlowSync_Oidc_Login_Preview' => __DIR__ . '/../..' . '/includes/openid-connect-generic-login-preview.php',
         'AuthFlowSync_Oidc_Option_Logger' => __DIR__ . '/../..' . '/includes/openid-connect-generic-option-logger.php',
         'AuthFlowSync_Oidc_Option_Settings' => __DIR__ . '/../..' . '/includes/openid-connect-generic-option-settings.php',
         'AuthFlowSync_Oidc_Settings_Page' => __DIR__ . '/../..' . '/includes/openid-connect-generic-settings-page.php',

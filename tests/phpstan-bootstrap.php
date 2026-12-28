@@ -19,20 +19,50 @@ defined( 'WP_LANG_DIR' ) || define( 'WP_LANG_DIR', 'wordpress/src/wp-includes/la
 defined( 'COOKIE_DOMAIN' ) || define( 'COOKIE_DOMAIN', 'localhost' );
 defined( 'COOKIEPATH' ) || define( 'COOKIEPATH', '/');
 
-// Define Plugin Globals.
-defined( 'AUTHFLOWSYNC_CLIENT_ID' ) || define( 'AUTHFLOWSYNC_CLIENT_ID', bin2hex( random_bytes( 32 ) ) );
-defined( 'AUTHFLOWSYNC_CLIENT_SECRET' ) || define( 'AUTHFLOWSYNC_CLIENT_SECRET', bin2hex( random_bytes( 16 ) ) );
-defined( 'AUTHFLOWSYNC_ENDPOINT_LOGIN_URL' ) || define( 'AUTHFLOWSYNC_ENDPOINT_LOGIN_URL', 'https://oidc/oauth2/authorize' );
-defined( 'AUTHFLOWSYNC_ENDPOINT_USERINFO_URL' ) || define( 'AUTHFLOWSYNC_ENDPOINT_USERINFO_URL', 'https://oidc/oauth2/userinfo' );
-defined( 'AUTHFLOWSYNC_ENDPOINT_TOKEN_URL' ) || define( 'AUTHFLOWSYNC_ENDPOINT_TOKEN_URL', 'https://oidc/oauth2/token' );
-defined( 'AUTHFLOWSYNC_ENDPOINT_LOGOUT_URL' ) || define( 'AUTHFLOWSYNC_ENDPOINT_LOGOUT_URL', 'https://oidc/oauth2/logout' );
-defined( 'AUTHFLOWSYNC_CLIENT_SCOPE' ) || define( 'AUTHFLOWSYNC_CLIENT_SCOPE', 'email profile openid' );
-defined( 'AUTHFLOWSYNC_LOGIN_TYPE' ) || define( 'AUTHFLOWSYNC_LOGIN_TYPE', 'button' );
-defined( 'AUTHFLOWSYNC_LINK_EXISTING_USERS' ) || define( 'AUTHFLOWSYNC_LINK_EXISTING_USERS', 0 );
-defined( 'AUTHFLOWSYNC_ENFORCE_PRIVACY' ) || define( 'AUTHFLOWSYNC_ENFORCE_PRIVACY', 0 );
-defined( 'AUTHFLOWSYNC_CREATE_IF_DOES_NOT_EXIST' ) || define( 'AUTHFLOWSYNC_CREATE_IF_DOES_NOT_EXIST', 1 );
-defined( 'AUTHFLOWSYNC_REDIRECT_USER_BACK' ) || define( 'AUTHFLOWSYNC_REDIRECT_USER_BACK', 0 );
-defined( 'AUTHFLOWSYNC_REDIRECT_ON_LOGOUT' ) || define( 'AUTHFLOWSYNC_REDIRECT_ON_LOGOUT', 1 );
-defined( 'AUTHFLOWSYNC_ACR_VALUES' ) || define( 'AUTHFLOWSYNC_ACR_VALUES', '' );
-defined( 'AUTHFLOWSYNC_ENABLE_LOGGING' ) || define( 'AUTHFLOWSYNC_ENABLE_LOGGING', 0 );
-defined( 'AUTHFLOWSYNC_LOG_LIMIT' ) || define( 'AUTHFLOWSYNC_LOG_LIMIT', 1000 );
+// WooCommerce functions used when WooCommerce is active.
+if ( ! function_exists( 'is_wc_endpoint_url' ) ) {
+	/**
+	 * Whether the current page is a WooCommerce endpoint.
+	 *
+	 * @param string|false $endpoint The endpoint to check, or false for any endpoint.
+	 *
+	 * @return bool
+	 */
+	function is_wc_endpoint_url( $endpoint = false ) {
+		return false;
+	}
+}
+
+if ( ! function_exists( 'wc_get_page_permalink' ) ) {
+	/**
+	 * The permalink of a WooCommerce page.
+	 *
+	 * @param string      $page     The page slug, for example 'myaccount'.
+	 * @param string|null $fallback The URL to use if the page isn't set.
+	 *
+	 * @return string
+	 */
+	function wc_get_page_permalink( $page, $fallback = null ) {
+		return '';
+	}
+}
+
+if ( ! function_exists( 'wc_get_checkout_url' ) ) {
+	/**
+	 * The URL of the WooCommerce checkout page.
+	 *
+	 * @return string
+	 */
+	function wc_get_checkout_url() {
+		return '';
+	}
+}
+
+// ← fork: upstream's release builds ship php-jwt under the plugin's namespace
+// (vendor-prefixed/). This fork ships vendor/firebase, and bootstrap() aliases
+// it under those names at runtime; this tells PHPStan the same.
+foreach ( array( 'JWT', 'JWK', 'Key' ) as $authflowsync_jwt_class ) {
+	if ( ! class_exists( 'AuthFlowSyncOidc\\Vendor\\Firebase\\JWT\\' . $authflowsync_jwt_class ) ) {
+		class_alias( 'Firebase\\JWT\\' . $authflowsync_jwt_class, 'AuthFlowSyncOidc\\Vendor\\Firebase\\JWT\\' . $authflowsync_jwt_class );
+	}
+}

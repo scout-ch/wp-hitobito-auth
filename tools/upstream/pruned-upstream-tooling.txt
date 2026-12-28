@@ -43,3 +43,26 @@ Gruntfile.js
 .github/workflows/release.yml
 .github/workflows/static-analysis.yml
 .github/workflows/unit-testing.yml
+
+# New in 3.13.0. Workflows other than this fork's ci-*.yml would run with this
+# repository's secrets (doctor refuses them).
+.github/workflows/plugin-check.yml
+.github/workflows/scorecard.yml
+.github/workflows/wporg-listing.yml
+
+# Upstream's WordPress.org listing images. The deploy uploads .wordpress-org/,
+# so these would replace this plugin's own banner, icon and screenshots.
+.wordpress-org/banner-1544x500.jpg
+.wordpress-org/banner-772x250.jpg
+.wordpress-org/icon-128x128.png
+.wordpress-org/icon-256x256.png
+.wordpress-org/screenshot-5.png
+.wordpress-org/screenshot-6.png
+
+# Prefixes php-jwt with Strauss (downloaded from GitHub on composer install)
+# and deletes vendor/firebase, which this fork commits. This fork keeps
+# vendor/firebase, and bootstrap() aliases it under the prefixed names.
+scripts/prefix-dependencies.php
+
+# Upstream's PHPUnit bootstrap; this fork's is tests/bootstrap.php (phpunit.xml.dist).
+tests/phpunit/bootstrap.php

@@ -87,11 +87,35 @@ On the settings page for this plugin (Dashboard > Settings > OpenID Connect Gene
 - ACR Values: `AUTHFLOWSYNC_ACR_VALUES`
 - OpenID scope: `AUTHFLOWSYNC_CLIENT_SCOPE` (space separated)
 - OpenID login type: `AUTHFLOWSYNC_LOGIN_TYPE` ('button' or 'auto')
+- WooCommerce login: `AUTHFLOWSYNC_WOOCOMMERCE_LOGIN` ('' to not add the button, 'start', 'end' or 'auto')
 - Enforce privacy: `AUTHFLOWSYNC_ENFORCE_PRIVACY` (boolean)
 - Create user if they do not exist: `AUTHFLOWSYNC_CREATE_IF_DOES_NOT_EXIST` (boolean)
 - Link existing user: `AUTHFLOWSYNC_LINK_EXISTING_USERS` (boolean)
 - Redirect user back to origin page: `AUTHFLOWSYNC_REDIRECT_USER_BACK` (boolean)
-- Redirect on logout: `AUTHFLOWSYNC_REDIRECT_ON_LOGOUT` (boolean)
+- Back-channel logout: `AUTHFLOWSYNC_BACKCHANNEL_LOGOUT` (boolean)
+- Password login: `AUTHFLOWSYNC_PASSWORD_LOGIN` ('' for allowed for everyone, 'linked' or 'roles')
+- Roles allowed to use a password: `AUTHFLOWSYNC_PASSWORD_LOGIN_ROLES` (array of role names, for example `array( 'subscriber', 'customer' )`, plus `'_no_role'` to allow users with no role)
+- Login button text: `AUTHFLOWSYNC_LOGIN_BUTTON_TEXT` ('' for the default text)
+- Login button icon: `AUTHFLOWSYNC_LOGIN_BUTTON_ICON` (URL of a PNG or SVG, or '' for no icon)
+- Alternate redirect URI: `AUTHFLOWSYNC_ALTERNATE_REDIRECT_URI` (boolean; flush rewrite rules after changing it, by saving the Permalinks settings page)
+- Username key: `AUTHFLOWSYNC_IDENTITY_KEY` (for example 'preferred_username', 'sub' or, for Microsoft Entra ID v1, 'unique_name')
+- Identify with user name: `AUTHFLOWSYNC_IDENTIFY_WITH_USERNAME` (boolean)
+- Email formatting: `AUTHFLOWSYNC_EMAIL_FORMAT` (for example '{email}')
+- Nickname key: `AUTHFLOWSYNC_NICKNAME_KEY` (for example 'preferred_username' or 'name')
+- Display name formatting: `AUTHFLOWSYNC_DISPLAYNAME_FORMAT` (for example '{given_name} {family_name}', or '' to use the nickname)
+- JWKS cache time: `AUTHFLOWSYNC_JWKS_CACHE_TTL` (seconds, default 3600)
+- HTTP request timeout: `AUTHFLOWSYNC_HTTP_REQUEST_TIMEOUT` (seconds, default 5)
+- State time limit: `AUTHFLOWSYNC_STATE_TIME_LIMIT` (seconds, default 180)
+- Refresh tokens: `AUTHFLOWSYNC_ENABLE_REFRESH_TOKEN` (boolean)
+
+A setting set by one of these constants can't be changed on the settings page.
+
+The settings page lists every constant, the values it takes, and which are set on your site, under **Help > Constants**
+at the top right of the page.
+
+To hide the "Import from Discovery Document" option on the settings page, for example when the endpoints are set by
+constants, define `AUTHFLOWSYNC_HIDE_DISCOVERY_IMPORT` as `true`, or return `false` from the
+`authflowsync-show-discovery-import` filter.
 
 ## Hooks
 

@@ -1,7 +1,7 @@
 {
   "name": "daggerhart/openid-connect-generic",
   "type": "wordpress-plugin",
-  "license": "GPL-2.0-only",
+  "license": "GPL-2.0-or-later",
   "description": "OpenID Connect generic WordPress plugin.",
   "homepage": "https://github.com/oidc-wp/openid-connect-generic",
   "authors": [
@@ -69,10 +69,14 @@
       "includes/openid-connect-generic-client-wrapper.php",
       "includes/openid-connect-generic-jwt-validator.php",
       "includes/openid-connect-generic-login-form.php",
+      "includes/openid-connect-generic-login-preview.php",
       "includes/openid-connect-generic-option-logger.php",
       "includes/openid-connect-generic-option-settings.php",
       "includes/openid-connect-generic-settings-page.php"
-    ]
+    ],
+    "psr-4": {
+      "AuthFlowSyncOidc\\": "src/"
+    }
   },
   "scripts": {
     "install-codestandards": [
@@ -86,7 +90,7 @@
     ],
     "phpcs": "vendor/bin/phpcs",
     "phpcbf": "vendor/bin/phpcbf",
-    "phpstan": "vendor/bin/phpstan --memory-limit=1024M",
+    "phpstan": "vendor/bin/phpstan --memory-limit=2G",
     "phpunit": "vendor/bin/phpunit",
     "coverage": "@phpunit --coverage-text",
     "lint": "@phpcs --report=full",

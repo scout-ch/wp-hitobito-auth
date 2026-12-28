@@ -36,6 +36,9 @@ services:
       - ./composer.lock:/app/wp-content/plugins/authflowsync-hitobito/composer.lock:ro,cached
       - ./css:/app/wp-content/plugins/authflowsync-hitobito/css:ro,cached
       - ./includes:/app/wp-content/plugins/authflowsync-hitobito/includes:ro,cached
+      - ./src:/app/wp-content/plugins/authflowsync-hitobito/src:ro,cached
+      - ./templates:/app/wp-content/plugins/authflowsync-hitobito/templates:ro,cached
+      - ./assets:/app/wp-content/plugins/authflowsync-hitobito/assets:ro,cached
       - ./languages:/app/wp-content/plugins/authflowsync-hitobito/languages:ro,cached
       - ./vendor:/app/wp-content/plugins/authflowsync-hitobito/vendor:ro,cached
       # Release builds copy the Group Explorer here (see release.yml).
@@ -67,6 +70,9 @@ services:
       - ./composer.lock:/app/wp-content/plugins/authflowsync-hitobito/composer.lock:ro,cached
       - ./css:/app/wp-content/plugins/authflowsync-hitobito/css:ro,cached
       - ./includes:/app/wp-content/plugins/authflowsync-hitobito/includes:ro,cached
+      - ./src:/app/wp-content/plugins/authflowsync-hitobito/src:ro,cached
+      - ./templates:/app/wp-content/plugins/authflowsync-hitobito/templates:ro,cached
+      - ./assets:/app/wp-content/plugins/authflowsync-hitobito/assets:ro,cached
       - ./languages:/app/wp-content/plugins/authflowsync-hitobito/languages:ro,cached
       - ./vendor:/app/wp-content/plugins/authflowsync-hitobito/vendor:ro,cached
       # Release builds copy the Group Explorer here (see release.yml).

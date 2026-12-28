@@ -36,7 +36,7 @@ defined( 'ABSPATH' ) || exit;
 Notes
   Spec Doc - http://openid.net/specs/openid-connect-basic-1_0-32.html
 
-  Hooks are documented with examples in the wiki: https://github.com/oidc-wp/openid-connect-generic/wiki/Hooks-and-Filters-Reference
+  Hooks are documented with examples at https://oidc-wp.github.io/extend/hooks/
   Keep this list in sync when adding or changing a hook.
 
   Filters
@@ -57,6 +57,10 @@ Notes
   - authflowsync-modify-token-response-before-validation - modify the token response before validation
   - authflowsync-modify-id-token-claim-before-validation - modify the token claim before validation
   - authflowsync-new-state-value     - modify the user's state value before it us saved.
+  - authflowsync-show-discovery-import - (bool) show the discovery document import on the settings page
+  - authflowsync-private-site-allowed-public - (bool) keep a request public while privacy mode is on, so it isn't sent to log in (default false; only true makes it public)
+  - authflowsync-private-site-rest-allowed-public - 2 args: (bool) keep a REST API request public while privacy mode is on (default false; only true makes it public), WP_REST_Request
+  - authflowsync-auto-login-skip-actions - (array) wp-login.php actions that Auto Login and Force Redirect leave alone (default logout, postpass; those two always stay)
 
   Actions
   - authflowsync-user-create                     - 2 args: fires when a new user is created by this plugin
@@ -68,22 +72,30 @@ Notes
   - authflowsync-no-state-provided               - the authorization response has no state.
   - authflowsync-state-not-found                 - the given state does not exist in the database, regardless of its expiration.
   - authflowsync-state-expired                   - the given state exists, but expired before this login attempt.
+  - authflowsync-backchannel-logout              - 2 args: $user, logout token claims. Fires after a back-channel logout ended the user's sessions.
 
   User Meta (since v3.10.4 prefixed with the blog database prefix, for example wp_2_authflowsync-subject-identity)
   - [[BLOG_DB_PREFIX]]authflowsync-subject-identity    - the identity of the user provided by the idp
   - [[BLOG_DB_PREFIX]]authflowsync-last-id-token-claim - the user's most recent id_token claim, decoded
   - [[BLOG_DB_PREFIX]]authflowsync-last-user-claim     - the user's most recent user_claim
   - [[BLOG_DB_PREFIX]]authflowsync-last-token-response - the user's most recent token response
+  - session_tokens: WordPress sessions started with OpenID Connect store the IDP's session ID under authflowsync-sid
 
   Options
   - authflowsync_settings                - plugin settings
-  - authflowsync-logs                    - plugin log, when logging is enabled
+  - authflowsync-log-schema              - the log table's schema version on this site
+  - authflowsync-log-schema-lock         - held while one request installs the log table
+  - authflowsync-logs                    - logs from before 3.13.0, moved into the log table the first time it's installed
   - authflowsync-plugin-version          - plugin version, used for upgrades
   - authflowsync-notice-link-unverified  - shows the notice about the Link Users Without Verified Email setting
   - authflowsync-notice-redirect-uri     - the redirect URI used before 3.12.0, for the notice about its change
 
+  Tables
+  - {$wpdb->prefix}authflowsync_logs    - plugin log, when logging is enabled
+
   Transients
   - authflowsync-state--<state>          - generated login states
+  - authflowsync-logout-<md5 of jti>     - used back-channel logout tokens, kept until they expire
 */
 
 
@@ -94,6 +106,8 @@ Notes
  *
  * @package AuthFlowSync_Oidc
  * @category  General
+ *
+ * @phpstan-consistent-constructor
  */
 class AuthFlowSync_Oidc {
 
@@ -105,11 +119,31 @@ class AuthFlowSync_Oidc {
 	protected static $_instance = null;
 
 	/**
+	 * The src/ plugin, which holds the container.
+	 *
+	 * @var \AuthFlowSyncOidc\Plugin|null
+	 */
+	private static $plugin = null;
+
+	/**
 	 * Plugin version.
 	 *
 	 * @var string
 	 */
 	const VERSION = '0.3.0-beta.1';
+
+	/**
+	 * The bundled php-jwt classes the plugin uses, by their prefixed name, so Composer installs can stand in the project's copy.
+	 *
+	 * Every prefixed class the plugin imports must be listed here; a test checks this.
+	 *
+	 * @var array<string, string>
+	 */
+	const VENDOR_CLASS_ALIASES = array(
+		'Firebase\JWT\JWT' => 'AuthFlowSyncOidc\Vendor\Firebase\JWT\JWT',
+		'Firebase\JWT\JWK' => 'AuthFlowSyncOidc\Vendor\Firebase\JWT\JWK',
+		'Firebase\JWT\Key' => 'AuthFlowSyncOidc\Vendor\Firebase\JWT\Key',
+	);
 
 	/**
 	 * Option flagging the admin notice about linking users without a verified email.
@@ -179,6 +213,9 @@ class AuthFlowSync_Oidc {
 		// Allow altering the settings.
 		$this->settings = apply_filters( 'authflowsync-settings', $this->settings );
 
+		// A login button preview from the settings page changes settings for this request only.
+		$preview = AuthFlowSync_Oidc_Login_Preview::maybe_start( $this->settings );
+
 		$this->client = new AuthFlowSync_Oidc_Client(
 			$this->settings->client_id,
 			$this->settings->client_secret,
@@ -204,17 +241,15 @@ class AuthFlowSync_Oidc {
 		AuthFlowSync_Oidc_Login_Form::register( $this->settings, $this->client_wrapper, $this->client );
 
 		// Add a shortcode to get the auth URL.
-		add_shortcode(
-			'authflowsync_auth_url',
-			function ( $atts ) {
-				return esc_url( $this->client_wrapper->get_authentication_url( $atts ) );
-			}
-		);
+		add_shortcode( 'authflowsync_auth_url', array( $this, 'make_auth_url' ) );
 
 		// Add actions to our scheduled cron jobs.
 		add_action( 'authflowsync-cron-daily', array( $this, 'cron_states_garbage_collection' ) );
 
-		$this->upgrade();
+		// Never run upgrades, which can save settings, while settings are changed for a preview.
+		if ( ! $preview ) {
+			$this->upgrade();
+		}
 
 		if ( is_admin() ) {
 			AuthFlowSync_Oidc_Settings_Page::register( $this->settings, $this->logger );
@@ -238,6 +273,21 @@ class AuthFlowSync_Oidc {
 	public function reset_jwks_retry_wait( $value ) {
 		AuthFlowSync_Oidc_JWT_Validator::reset_retry_waits();
 		return $value;
+	}
+
+	/**
+	 * Shortcode callback: the authentication URL, escaped for HTML.
+	 *
+	 * The shortcode's output lands in post content (an href, or text), so it
+	 * is escaped with esc_url(). get_authentication_url() itself stays raw,
+	 * because wp_redirect() uses it too.
+	 *
+	 * @param array|string $atts Shortcode attributes ('' when there are none).
+	 *
+	 * @return string
+	 */
+	public function make_auth_url( $atts = array() ) {
+		return esc_url( $this->client_wrapper->get_authentication_url( $this->client_wrapper->sanitize_shortcode_atts( $atts ) ) );
 	}
 
 	/**
@@ -289,16 +339,7 @@ class AuthFlowSync_Oidc {
 	 * @return void
 	 */
 	public function enforce_privacy_redirect() {
-		if ( $this->settings->enforce_privacy && ! is_user_logged_in() ) {
-			// The client endpoint relies on the wp-admin ajax endpoint.
-			if (
-				! defined( 'DOING_AJAX' ) ||
-				! boolval( constant( 'DOING_AJAX' ) ) ||
-				! isset( $_GET['action'] ) ||
-				'authflowsync-authorize' != $_GET['action'] ) {
-				auth_redirect();
-			}
-		}
+		$this->get_privacy_enforcer()->redirectIfPrivate();
 	}
 
 	/**
@@ -309,10 +350,24 @@ class AuthFlowSync_Oidc {
 	 * @return mixed
 	 */
 	public function enforce_privacy_feeds( $content ) {
-		if ( $this->settings->enforce_privacy && ! is_user_logged_in() ) {
-			$content = __( 'Private site', 'authflowsync-hitobito' );
-		}
-		return $content;
+		return $this->get_privacy_enforcer()->feedContent( $content );
+	}
+
+	/**
+	 * The privacy enforcer, reading this instance's own settings object so instances built with their own settings keep them.
+	 *
+	 * @return \AuthFlowSyncOidc\PrivateSite\PrivacyEnforcer
+	 */
+	private function get_privacy_enforcer() {
+		return new \AuthFlowSyncOidc\PrivateSite\PrivacyEnforcer(
+			new \AuthFlowSyncOidc\PrivateSite\PrivateSiteSettings(
+				new \AuthFlowSyncOidc\Settings\LegacySettingsReader(
+					function () {
+						return $this->settings;
+					}
+				)
+			)
+		);
 	}
 
 	/**
@@ -362,23 +417,20 @@ class AuthFlowSync_Oidc {
 
 		$settings_url = admin_url( 'options-general.php?page=authflowsync-settings' );
 		?>
-		<div class="notice notice-error">
+		<div class="notice notice-warning">
 			<p>
-				<strong><?php esc_html_e( 'OpenID Connect Generic - Security Configuration Required', 'authflowsync-hitobito' ); ?></strong>
+				<strong><?php esc_html_e( 'OpenID Connect Generic: JWKS URI recommended', 'authflowsync-hitobito' ); ?></strong>
 			</p>
 			<p>
 				<?php
 				echo wp_kses_post(
 					sprintf(
 						/* translators: %s is a link to the settings page */
-						__( 'Your OpenID Connect authentication is using an insecure fallback method. You must configure the <strong>JWKS endpoint</strong> in <a href="%s">plugin settings</a> as soon as possible.', 'authflowsync-hitobito' ),
+						__( 'No JWKS URI is set, so ID token signatures are not verified. The plugin relies on the HTTPS connection to the token endpoint instead. Setting the JWKS URI in the <a href="%s">plugin settings</a> is recommended.', 'authflowsync-hitobito' ),
 						esc_url( $settings_url )
 					)
 				);
 				?>
-			</p>
-			<p>
-				<?php esc_html_e( 'The current insecure fallback will be removed in version 3.12.0. After that update, authentication will fail until the JWKS endpoint is configured.', 'authflowsync-hitobito' ); ?>
 			</p>
 			<p>
 				<strong><?php esc_html_e( 'Common JWKS endpoints:', 'authflowsync-hitobito' ); ?></strong><br>
@@ -633,7 +685,7 @@ class AuthFlowSync_Oidc {
 	public static function autoload( $class ) {
 		$prefix = 'AuthFlowSync_Oidc_';
 
-		if ( strncmp( $class, $prefix, strlen( $prefix ) ) !== 0 ) {
+		if ( stripos( $class, $prefix ) !== 0 ) {
 			return;
 		}
 
@@ -654,17 +706,40 @@ class AuthFlowSync_Oidc {
 	}
 
 	/**
+	 * Make classes available under other names, for any name that doesn't already exist.
+	 *
+	 * @param array<string, string> $aliases Alias class names, keyed by the class they stand for.
+	 *
+	 * @return void
+	 */
+	private static function alias_classes( $aliases ) {
+		foreach ( $aliases as $original => $alias ) {
+			if ( ! class_exists( $alias ) && class_exists( $original ) ) {
+				class_alias( $original, $alias );
+			}
+		}
+	}
+
+	/**
 	 * Instantiate the plugin and hook into WordPress.
 	 *
 	 * @return void
 	 */
 	public static function bootstrap() {
+		// Release builds carry php-jwt under the plugin's own namespace, so another plugin's copy can't replace it.
+		if ( file_exists( __DIR__ . '/vendor-prefixed/autoload.php' ) ) {
+			require_once __DIR__ . '/vendor-prefixed/autoload.php';
+		}
+
 		// Composer installs load dependencies through the project's autoloader instead.
 		if ( file_exists( __DIR__ . '/vendor/autoload.php' ) ) {
 			require_once __DIR__ . '/vendor/autoload.php';
 		}
 
-		if ( ! class_exists( \Firebase\JWT\JWT::class ) ) {
+		// Composer installs have no prefixed copy, so the project's single php-jwt is used under the prefixed names.
+		self::alias_classes( self::VENDOR_CLASS_ALIASES );
+
+		if ( ! class_exists( \AuthFlowSyncOidc\Vendor\Firebase\JWT\JWT::class ) ) {
 			add_action( 'admin_notices', array( __CLASS__, 'admin_notice_missing_dependencies' ) );
 			add_action( 'network_admin_notices', array( __CLASS__, 'admin_notice_missing_dependencies' ) );
 			return;
@@ -674,20 +749,21 @@ class AuthFlowSync_Oidc {
 			// Default settings values.
 			array(
 				// OAuth client settings.
-				'login_type'           => defined( 'AUTHFLOWSYNC_LOGIN_TYPE' ) ? AUTHFLOWSYNC_LOGIN_TYPE : 'button',
+				'login_type'           => 'button',
 				'login_button_text'    => '',
 				'login_button_icon'    => '',
-				'client_id'            => defined( 'AUTHFLOWSYNC_CLIENT_ID' ) ? AUTHFLOWSYNC_CLIENT_ID : '',
-				'client_secret'        => defined( 'AUTHFLOWSYNC_CLIENT_SECRET' ) ? AUTHFLOWSYNC_CLIENT_SECRET : '',
-				'scope'                => defined( 'AUTHFLOWSYNC_CLIENT_SCOPE' ) ? AUTHFLOWSYNC_CLIENT_SCOPE : 'openid email name with_roles',
-				'endpoint_login'       => defined( 'AUTHFLOWSYNC_ENDPOINT_LOGIN_URL' ) ? AUTHFLOWSYNC_ENDPOINT_LOGIN_URL : '',
-				'endpoint_userinfo'    => defined( 'AUTHFLOWSYNC_ENDPOINT_USERINFO_URL' ) ? AUTHFLOWSYNC_ENDPOINT_USERINFO_URL : '',
-				'endpoint_token'       => defined( 'AUTHFLOWSYNC_ENDPOINT_TOKEN_URL' ) ? AUTHFLOWSYNC_ENDPOINT_TOKEN_URL : '',
-				'endpoint_end_session' => defined( 'AUTHFLOWSYNC_ENDPOINT_LOGOUT_URL' ) ? AUTHFLOWSYNC_ENDPOINT_LOGOUT_URL : '',
-				'endpoint_jwks'        => defined( 'AUTHFLOWSYNC_ENDPOINT_JWKS_URL' ) ? AUTHFLOWSYNC_ENDPOINT_JWKS_URL : '',
-				'issuer'               => defined( 'AUTHFLOWSYNC_ISSUER' ) ? AUTHFLOWSYNC_ISSUER : '',
+				'woocommerce_login'    => '',
+				'client_id'            => '',
+				'client_secret'        => '',
+				'scope'                => '',
+				'endpoint_login'       => '',
+				'endpoint_userinfo'    => '',
+				'endpoint_token'       => '',
+				'endpoint_end_session' => '',
+				'endpoint_jwks'        => '',
+				'issuer'               => '',
 				'jwks_cache_ttl'       => 3600,
-				'acr_values'           => defined( 'AUTHFLOWSYNC_ACR_VALUES' ) ? AUTHFLOWSYNC_ACR_VALUES : '',
+				'acr_values'           => '',
 
 				// Non-standard settings.
 				'no_sslverify'           => 0,
@@ -696,28 +772,31 @@ class AuthFlowSync_Oidc {
 				'identity_key'           => 'preferred_username',
 				'nickname_key'           => 'preferred_username',
 				'email_format'           => '{email}',
-				'displayname_format'     => '{given_name} {family_name}',
+				'displayname_format'     => '',
 				'identify_with_username' => false,
 				'state_time_limit'       => 180,
-				'enable_pkce'            => defined( 'AUTHFLOWSYNC_ENABLE_PKCE' ) ? intval( AUTHFLOWSYNC_ENABLE_PKCE ) : 1,
+				'enable_pkce'            => 1,
 
 				// Plugin settings.
-				'enforce_privacy'          => defined( 'AUTHFLOWSYNC_ENFORCE_PRIVACY' ) ? intval( AUTHFLOWSYNC_ENFORCE_PRIVACY ) : 0,
+				'enforce_privacy'          => 0,
+				'password_login'           => '',
+				'password_login_roles'     => array( 'subscriber', 'customer' ),
 				'alternate_redirect_uri'   => 0,
 				'token_refresh_enable'     => 1,
-				'link_existing_users'      => defined( 'AUTHFLOWSYNC_LINK_EXISTING_USERS' ) ? intval( AUTHFLOWSYNC_LINK_EXISTING_USERS ) : 0,
-				'link_unverified_users'    => defined( 'AUTHFLOWSYNC_LINK_UNVERIFIED_USERS' ) ? intval( AUTHFLOWSYNC_LINK_UNVERIFIED_USERS ) : 0,
-				'create_if_does_not_exist' => defined( 'AUTHFLOWSYNC_CREATE_IF_DOES_NOT_EXIST' ) ? intval( AUTHFLOWSYNC_CREATE_IF_DOES_NOT_EXIST ) : 1,
-				'redirect_user_back'       => defined( 'AUTHFLOWSYNC_REDIRECT_USER_BACK' ) ? intval( AUTHFLOWSYNC_REDIRECT_USER_BACK ) : 0,
-				'redirect_on_logout'       => defined( 'AUTHFLOWSYNC_REDIRECT_ON_LOGOUT' ) ? intval( AUTHFLOWSYNC_REDIRECT_ON_LOGOUT ) : 1,
-				'enable_logging'           => defined( 'AUTHFLOWSYNC_ENABLE_LOGGING' ) ? intval( AUTHFLOWSYNC_ENABLE_LOGGING ) : 0,
-				'log_limit'                => defined( 'AUTHFLOWSYNC_LOG_LIMIT' ) ? intval( AUTHFLOWSYNC_LOG_LIMIT ) : 1000,
+				'link_existing_users'      => 0,
+				'link_unverified_users'    => 0,
+				'create_if_does_not_exist' => 1,
+				'redirect_user_back'       => 0,
+				'backchannel_logout'       => 0,
+				'enable_logging'           => 0,
+				'log_limit'                => 10000,
+				'verbose_logging'          => 0,
 			)
 		);
 
-		$logger = new AuthFlowSync_Oidc_Option_Logger( 'error', $settings->enable_logging, $settings->log_limit );
+		$logger = new AuthFlowSync_Oidc_Option_Logger( 'error', $settings->enable_logging, $settings->log_limit, true, $settings->verbose_logging );
 
-		$plugin = new self( $settings, $logger );
+		$plugin = new static( $settings, $logger );
 
 		add_action( 'init', array( $plugin, 'init' ) );
 
@@ -726,6 +805,50 @@ class AuthFlowSync_Oidc {
 		add_filter( 'the_content_feed', array( $plugin, 'enforce_privacy_feeds' ), 999 );
 		add_filter( 'the_excerpt_rss', array( $plugin, 'enforce_privacy_feeds' ), 999 );
 		add_filter( 'comment_text_rss', array( $plugin, 'enforce_privacy_feeds' ), 999 );
+
+		self::start_plugin();
+	}
+
+	/**
+	 * Build the src/ plugin from its service providers and boot it.
+	 *
+	 * @return void
+	 */
+	private static function start_plugin() {
+		$plugin = new \AuthFlowSyncOidc\Plugin(
+			__FILE__,
+			array(
+				// The settings in effect are the running instance's, which the settings filter in init() may replace.
+				new \AuthFlowSyncOidc\Settings\SettingsServiceProvider(
+					static function () {
+						return self::$_instance->settings;
+					}
+				),
+				new \AuthFlowSyncOidc\View\ViewServiceProvider(),
+				new \AuthFlowSyncOidc\Login\LoginServiceProvider(),
+				new \AuthFlowSyncOidc\PrivateSite\PrivateSiteServiceProvider(),
+				new \AuthFlowSyncOidc\Logging\LoggingServiceProvider(),
+				new \AuthFlowSyncOidc\Admin\AdminServiceProvider( self::VERSION ),
+			)
+		);
+		$plugin->boot();
+		self::$plugin = $plugin;
+	}
+
+	/**
+	 * Give includes/ shims the services of src/ classes.
+	 *
+	 * @internal For includes/ shims only; src/ classes get their dependencies through their constructors.
+	 *
+	 * @return \AuthFlowSyncOidc\Container\Container
+	 *
+	 * @throws \LogicException When the plugin has not started, because its dependencies are missing.
+	 */
+	public static function container() {
+		if ( null === self::$plugin ) {
+			throw new \LogicException( 'The plugin has not started.' );
+		}
+		return self::$plugin->container();
 	}
 
 	/**

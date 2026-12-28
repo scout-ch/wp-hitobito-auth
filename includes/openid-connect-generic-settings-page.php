@@ -18,8 +18,24 @@ defined( 'ABSPATH' ) || exit;
  *
  * @package AuthFlowSync_Oidc
  * @category  Settings
+ *
+ * @phpstan-consistent-constructor
  */
 class AuthFlowSync_Oidc_Settings_Page {
+
+	/**
+	 * Added to a secret's setting key to name the submitted value that says whether to keep or remove it.
+	 *
+	 * @var string
+	 */
+	const SECRET_ACTION_SUFFIX = '_action';
+
+	/**
+	 * The shortest secret whose last characters are shown.
+	 *
+	 * @var int
+	 */
+	const SECRET_HINT_MIN_LENGTH = 16;
 
 	/**
 	 * Local copy of the settings provided by the base plugin.
@@ -75,6 +91,11 @@ class AuthFlowSync_Oidc_Settings_Page {
 		foreach ( $fields as $key => &$field ) {
 			$field['key']  = $key;
 			$field['name'] = $this->settings->get_option_name() . '[' . $key . ']';
+
+			// Stays a secret even when a filter replaces its definition, so it's never printed.
+			if ( 'client_secret' === $key ) {
+				$field['secret'] = true;
+			}
 		}
 
 		// Allow alterations of the fields.
@@ -125,13 +146,155 @@ class AuthFlowSync_Oidc_Settings_Page {
 	 * @return void
 	 */
 	public function admin_menu() {
-		add_options_page(
-			__( 'OpenID Connect - Generic Client', 'authflowsync-hitobito' ),
+		$hook = add_options_page(
+			__( 'OpenID Connect Client', 'authflowsync-hitobito' ),
 			__( 'OpenID Connect Client', 'authflowsync-hitobito' ),
 			'manage_options',
 			$this->options_page_name,
 			array( $this, 'settings_page' )
 		);
+
+		if ( $hook ) {
+			add_action( 'load-' . $hook, array( $this, 'add_url_fields' ) );
+			add_action( 'load-' . $hook, array( $this, 'add_help_tabs' ) );
+		}
+	}
+
+	/**
+	 * Add the settings page's tabs to the WordPress Help panel.
+	 *
+	 * @return void
+	 */
+	public function add_help_tabs() {
+		$screen = get_current_screen();
+		if ( ! $screen ) {
+			return;
+		}
+
+		$screen->add_help_tab(
+			array(
+				'id'      => 'oidc-constants',
+				'title'   => __( 'Constants', 'authflowsync-hitobito' ),
+				'content' => $this->get_constants_help(),
+			)
+		);
+	}
+
+	/**
+	 * Get the Help panel's list of the constants that set settings.
+	 *
+	 * Says which constants this site defines, never their values.
+	 *
+	 * @return string HTML.
+	 */
+	public function get_constants_help() {
+		$rows      = array();
+		$constants = $this->settings->get_constants();
+
+		// In the order the settings page shows them.
+		foreach ( $this->settings_fields as $key => $field ) {
+			if ( isset( $constants[ $key ] ) ) {
+				$rows[] = array(
+					'constant' => $constants[ $key ],
+					'setting'  => $field['title'] ?? $key,
+					'value'    => $this->describe_constant_value( $field ),
+					'set'      => null !== $this->settings->get_constant( $key ),
+				);
+				unset( $constants[ $key ] );
+			}
+		}
+
+		// Any a filter removed from the page.
+		foreach ( $constants as $key => $constant ) {
+			$rows[] = array(
+				'constant' => $constant,
+				'setting'  => $key,
+				'value'    => '',
+				'set'      => null !== $this->settings->get_constant( $key ),
+			);
+		}
+
+		$rows[] = array(
+			'constant' => 'AUTHFLOWSYNC_HIDE_DISCOVERY_IMPORT',
+			'setting'  => __( 'Hide Import from Discovery Document', 'authflowsync-hitobito' ),
+			'value'    => __( 'true or false', 'authflowsync-hitobito' ),
+			'set'      => defined( 'AUTHFLOWSYNC_HIDE_DISCOVERY_IMPORT' ),
+		);
+
+		ob_start();
+		?>
+		<p>
+			<?php
+			echo wp_kses_post(
+				sprintf(
+					/* translators: %s: wp-config.php */
+					__( 'Define these in %s to set a setting there instead of on this page. A setting set by a constant can\'t be changed here.', 'authflowsync-hitobito' ),
+					'<code>wp-config.php</code>'
+				)
+			);
+			?>
+		</p>
+		<div class="oidc-constants-help">
+		<table class="widefat striped">
+			<thead>
+				<tr>
+					<th scope="col"><?php esc_html_e( 'Constant', 'authflowsync-hitobito' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Setting', 'authflowsync-hitobito' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Value', 'authflowsync-hitobito' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Set on this site', 'authflowsync-hitobito' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $rows as $row ) : ?>
+					<tr>
+						<td><code><?php echo esc_html( $row['constant'] ); ?></code></td>
+						<td><?php echo esc_html( $row['setting'] ); ?></td>
+						<td><?php echo wp_kses( $row['value'], array( 'code' => array() ) ); ?></td>
+						<td><?php echo $row['set'] ? esc_html__( 'Yes', 'authflowsync-hitobito' ) : '&mdash;'; ?></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		</div>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Describe the value a setting's constant takes, from the setting's field.
+	 *
+	 * @param array $field The setting's field.
+	 *
+	 * @return string HTML.
+	 */
+	private function describe_constant_value( $field ) {
+		$codes = function ( $keys ) {
+			return implode(
+				', ',
+				array_map(
+					function ( $key ) {
+						// The quotes stay outside esc_html(), whose escaping of ' differs between WordPress versions.
+						return "<code>'" . esc_html( $key ) . "'</code>";
+					},
+					$keys
+				)
+			);
+		};
+
+		switch ( $field['type'] ?? 'text' ) {
+			case 'checkbox':
+				return __( '1 or 0', 'authflowsync-hitobito' );
+			case 'number':
+				return __( 'A number', 'authflowsync-hitobito' );
+			case 'select':
+				/* translators: %s: the allowed values. */
+				return sprintf( __( 'One of %s', 'authflowsync-hitobito' ), $codes( array_keys( $field['options'] ?? array() ) ) );
+			case 'checkboxes':
+				/* translators: %s: the allowed values. */
+				return sprintf( __( 'An array of any of %s', 'authflowsync-hitobito' ), $codes( array_keys( $field['options'] ?? array() ) ) );
+			default:
+				return __( 'Text', 'authflowsync-hitobito' );
+		}
 	}
 
 	/**
@@ -149,39 +312,39 @@ class AuthFlowSync_Oidc_Settings_Page {
 			)
 		);
 
-		add_settings_section(
-			'client_settings',
-			__( 'Client Settings', 'authflowsync-hitobito' ),
-			array( $this, 'client_settings_description' ),
-			$this->options_page_name
+		$sections = array(
+			'client_settings'        => __( 'Client', 'authflowsync-hitobito' ),
+			'endpoint_settings'      => __( 'Endpoints', 'authflowsync-hitobito' ),
+			'url_settings'           => __( 'URLs', 'authflowsync-hitobito' ),
+			'login_settings'         => __( 'Login', 'authflowsync-hitobito' ),
+			'user_settings'          => __( 'Linking Users', 'authflowsync-hitobito' ),
+			'profile_settings'       => __( 'Profile', 'authflowsync-hitobito' ),
+			'session_settings'       => __( 'Sessions', 'authflowsync-hitobito' ),
+			'authorization_settings' => __( 'Site Privacy', 'authflowsync-hitobito' ),
+			'advanced_settings'      => __( 'Advanced', 'authflowsync-hitobito' ),
+			'development_settings'   => __( 'Development', 'authflowsync-hitobito' ),
+			'log_settings'           => __( 'Log Settings', 'authflowsync-hitobito' ),
 		);
 
-		add_settings_section(
-			'user_settings',
-			__( 'WordPress User Settings', 'authflowsync-hitobito' ),
-			array( $this, 'user_settings_description' ),
-			$this->options_page_name
-		);
-
-		add_settings_section(
-			'authorization_settings',
-			__( 'Authorization Settings', 'authflowsync-hitobito' ),
-			array( $this, 'authorization_settings_description' ),
-			$this->options_page_name
-		);
-
-		add_settings_section(
-			'log_settings',
-			__( 'Log Settings', 'authflowsync-hitobito' ),
-			array( $this, 'log_settings_description' ),
-			$this->options_page_name
-		);
+		foreach ( $sections as $section_id => $title ) {
+			add_settings_section(
+				$section_id,
+				$title,
+				array( $this, $section_id . '_description' ),
+				$this->options_page_name
+			);
+		}
 
 		// Preprocess fields and add them to the page.
 		foreach ( $this->settings_fields as $key => $field ) {
 			// Make sure each key exists in the settings array.
 			if ( ! isset( $this->settings->{ $key } ) ) {
 				$this->settings->{ $key } = null;
+			}
+
+			// Hidden settings are still submitted with the form, in settings_page(), so saving keeps them.
+			if ( ! empty( $field['hidden'] ) ) {
+				continue;
 			}
 
 			// Determine appropriate output callback.
@@ -194,9 +357,8 @@ class AuthFlowSync_Oidc_Settings_Page {
 					$callback = 'do_select';
 					break;
 
-				case 'ios_toggle':
-					// ← Hitobito: iOS-style toggle for simple_settings.
-					$callback = 'do_ios_toggle';
+				case 'checkboxes':
+					$callback = 'do_checkboxes';
 					break;
 
 				case 'text':
@@ -218,6 +380,166 @@ class AuthFlowSync_Oidc_Settings_Page {
 	}
 
 	/**
+	 * Add the URLs tab's addresses to the settings page, when the page loads.
+	 *
+	 * They are shown, not saved, so they're only worked out for the settings page itself.
+	 *
+	 * @return void
+	 */
+	public function add_url_fields() {
+		foreach ( $this->get_urls() as $key => $url ) {
+			add_settings_field(
+				$key,
+				$url['title'],
+				array( $this, 'do_url' ),
+				$this->options_page_name,
+				'url_settings',
+				array_merge(
+					$url,
+					array(
+						'key'       => $key,
+						'label_for' => $key,
+					)
+				)
+			);
+		}
+	}
+
+	/**
+	 * Get the addresses to give the identity provider, or to link to.
+	 *
+	 * @return array Key => array( 'title', 'url', 'description' ).
+	 */
+	public function get_urls() {
+		$urls = array(
+			'redirect_uri' => array(
+				'title'       => __( 'Redirect URI', 'authflowsync-hitobito' ),
+				'url'         => AuthFlowSync_Oidc::instance()->get_redirect_uri( $this->settings ),
+				'description' => __( 'Give this to your identity provider as the redirect URI. It changes with Alternate Redirect URI on the Connection tab once saved.', 'authflowsync-hitobito' ),
+			),
+		);
+
+		// Every address users can come back to after logging out, so identity providers that
+		// only accept exact addresses can register each one.
+		$post_logout = $this->get_post_logout_redirect_urls();
+		foreach ( $post_logout as $key => $address ) {
+			$urls[ $key ] = $address;
+		}
+		$last = array_key_last( $post_logout );
+		$urls[ $last ]['description'] .= ' ' . sprintf(
+			// translators: %s is the site address followed by a wildcard, such as https://example.com/*.
+			__( 'A logout link with redirect_to sends users to that address instead. If your identity provider allows wildcards, you can register %s in place of these addresses.', 'authflowsync-hitobito' ),
+			trailingslashit( home_url() ) . '*'
+		);
+
+		$urls['backchannel_logout_url'] = array(
+			'title'       => __( 'Back-Channel Logout URL', 'authflowsync-hitobito' ),
+			'url'         => admin_url( 'admin-ajax.php?action=authflowsync-backchannel-logout' ),
+			'description' => __( 'Give this to your identity provider as the back-channel logout URL. It only works with Back-Channel Logout ticked on the Users tab.', 'authflowsync-hitobito' ),
+		);
+		$urls['login_link']             = array(
+			'title'       => __( 'Login Link', 'authflowsync-hitobito' ),
+			'url'         => add_query_arg( 'force_redirect', '1', wp_login_url() ),
+			'description' => __( 'Starts a login with the identity provider from anywhere, for example a menu link or the identity provider\'s launch URL. Add redirect_to with a page\'s address to send users there afterwards.', 'authflowsync-hitobito' ),
+		);
+
+		return $urls;
+	}
+
+	/**
+	 * Get the addresses users are sent to after logging out at the identity provider,
+	 * for the saved settings, when the logout link doesn't give a redirect_to.
+	 *
+	 * Matches what get_end_session_logout_redirect_url() sends as the post_logout_redirect_uri:
+	 * WordPress's own logout goes to the login page, or the home page with Auto Login, and
+	 * WooCommerce's logout goes to My Account, or the home page with WooCommerce Auto Login.
+	 *
+	 * @return array Key => array( 'title', 'url', 'description' ).
+	 */
+	public function get_post_logout_redirect_urls() {
+		if ( 'auto' === $this->settings->login_type ) {
+			$wordpress = array(
+				'url'         => home_url(),
+				'description' => __( 'Where users go after logging out of WordPress. With Auto Login it is the home page.', 'authflowsync-hitobito' ),
+			);
+		} else {
+			$wordpress = array(
+				'url'         => add_query_arg(
+					array(
+						'loggedout' => 'true',
+						'wp_lang'   => get_user_locale(),
+					),
+					wp_login_url()
+				),
+				'description' => __( 'Where users go after logging out of WordPress: the login page. wp_lang is each user\'s language, so register the address for each language your users have.', 'authflowsync-hitobito' ),
+			);
+		}
+
+		$urls = array(
+			'post_logout_redirect' => array_merge(
+				array( 'title' => __( 'Post Logout Redirect URI', 'authflowsync-hitobito' ) ),
+				$wordpress
+			),
+		);
+
+		if ( $this->is_woocommerce_active() ) {
+			$auto = 'auto' === $this->settings->woocommerce_login;
+
+			$urls['post_logout_redirect_woocommerce'] = array(
+				'title'       => __( 'WooCommerce Post Logout Redirect URI', 'authflowsync-hitobito' ),
+				'url'         => $auto ? home_url( '/' ) : $this->get_woocommerce_my_account_url(),
+				'description' => $auto
+					? __( 'Where users go after logging out from WooCommerce\'s My Account page. With WooCommerce Auto Login it is the home page.', 'authflowsync-hitobito' )
+					: __( 'Where users go after logging out from WooCommerce\'s My Account page: My Account.', 'authflowsync-hitobito' ),
+			);
+		}
+
+		return $urls;
+	}
+
+	/**
+	 * Output an address to copy.
+	 *
+	 * @param array $url The address, from get_urls().
+	 *
+	 * @return void
+	 */
+	public function do_url( $url ) {
+		?>
+		<span class="oidc-field-with-button">
+			<input type="text" id="<?php print esc_attr( $url['key'] ); ?>" class="large-text code" readonly value="<?php print esc_attr( $url['url'] ); ?>">
+			<button type="button"
+				class="button oidc-copy-button"
+				aria-controls="<?php print esc_attr( $url['key'] ); ?>"
+				aria-label="<?php esc_attr_e( 'Copy to clipboard', 'authflowsync-hitobito' ); ?>"
+				data-label-copied="<?php esc_attr_e( 'Copied', 'authflowsync-hitobito' ); ?>"
+				hidden>
+				<span class="dashicons dashicons-admin-page" aria-hidden="true"></span>
+			</button>
+		</span>
+		<p class="description"><?php print esc_html( $url['description'] ); ?></p>
+		<?php
+	}
+
+	/**
+	 * The address of WooCommerce's My Account page.
+	 *
+	 * @return string
+	 */
+	protected function get_woocommerce_my_account_url() {
+		return function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : home_url( '/' );
+	}
+
+	/**
+	 * Whether WooCommerce is active, for the settings that only apply to it.
+	 *
+	 * @return bool
+	 */
+	protected function is_woocommerce_active() {
+		return class_exists( 'WooCommerce' );
+	}
+
+	/**
 	 * Get the plugin settings fields definition.
 	 *
 	 * @return array
@@ -229,9 +551,11 @@ class AuthFlowSync_Oidc_Settings_Page {
 		 *
 		 * - title
 		 * - description
-		 * - type ( checkbox | text | select )
-		 * - section - settings/option page section ( client_settings | authorization_settings )
+		 * - type ( checkbox | checkboxes | text | select )
 		 * - example (optional example will appear beneath description and be wrapped in <code>)
+		 *
+		 * The section each one is shown in, and its order there, comes from get_field_layout().
+		 * Fields added through the filter below give their own 'section'.
 		 */
 		$fields = array(
 			'login_type'        => array(
@@ -243,248 +567,310 @@ class AuthFlowSync_Oidc_Settings_Page {
 					'auto'      => __( 'Auto Login - SSO', 'authflowsync-hitobito' ),
 					'shortcode' => __( 'Shortcode Only', 'authflowsync-hitobito' ),
 				),
-				'disabled'    => defined( 'AUTHFLOWSYNC_LOGIN_TYPE' ),
-				'section'     => 'client_settings',
 			),
 			'login_button_text' => array(
 				'title'       => __( 'Login Button Text', 'authflowsync-hitobito' ),
 				'description' => __( 'Customize the text shown on the OpenID Connect login button. Leave empty to use the default text.', 'authflowsync-hitobito' ),
 				'example'     => 'Login with Single Sign-On',
 				'type'        => 'text',
-				'section'     => 'client_settings',
 			),
 			'login_button_icon' => array(
 				'title'       => __( 'Login Button Icon', 'authflowsync-hitobito' ),
 				'description' => __( 'URL of a PNG or SVG with a transparent background, shown before the text on the OpenID Connect login button. The icon is drawn in the button\'s text colour. Leave empty for no icon.', 'authflowsync-hitobito' ),
 				'example'     => 'https://example.com/wp-content/uploads/sso-icon.svg',
 				'type'        => 'text',
-				'section'     => 'client_settings',
+			),
+			'woocommerce_login' => array(
+				'title'       => __( 'WooCommerce Login', 'authflowsync-hitobito' ),
+				'description' => __( 'Add the OpenID Connect login button to the WooCommerce login forms, or with Auto Login skip the My Account login form.', 'authflowsync-hitobito' ),
+				'type'        => 'select',
+				'options'     => array(
+					''      => __( 'Do not add', 'authflowsync-hitobito' ),
+					'start' => __( 'Top of the login form', 'authflowsync-hitobito' ),
+					'end'   => __( 'Bottom of the login form', 'authflowsync-hitobito' ),
+					'auto'  => __( 'Auto Login - SSO', 'authflowsync-hitobito' ),
+				),
+				'section'     => 'login_settings',
+				// Without WooCommerce the setting does nothing, so it isn't shown.
+				'hidden'      => ! $this->is_woocommerce_active(),
 			),
 			'client_id'         => array(
 				'title'       => __( 'Client ID', 'authflowsync-hitobito' ),
-				'description' => __( 'The ID this client will be recognized as when connecting the to Identity provider server.', 'authflowsync-hitobito' ),
+				'description' => __( 'The ID this client will be recognized as when connecting to the identity provider.', 'authflowsync-hitobito' ),
 				'example'     => 'my-wordpress-client-id',
 				'type'        => 'text',
-				'disabled'    => defined( 'AUTHFLOWSYNC_CLIENT_ID' ),
-				'section'     => 'client_settings',
 			),
 			'client_secret'     => array(
 				'title'       => __( 'Client Secret Key', 'authflowsync-hitobito' ),
-				'description' => __( 'Arbitrary secret key the server expects from this client. Can be anything, but should be very unique.', 'authflowsync-hitobito' ),
+				'description' => __( 'The secret your identity provider issued for this client. Once saved, it\'s never shown here.', 'authflowsync-hitobito' ),
 				'type'        => 'text',
-				'disabled'    => defined( 'AUTHFLOWSYNC_CLIENT_SECRET' ),
-				'section'     => 'client_settings',
+				'secret'      => true,
 			),
 			'scope'             => array(
 				'title'       => __( 'OpenID Scope', 'authflowsync-hitobito' ),
 				'description' => __( 'Space separated list of scopes this client should access.', 'authflowsync-hitobito' ),
 				'example'     => 'email profile openid offline_access',
 				'type'        => 'text',
-				'disabled'    => defined( 'AUTHFLOWSYNC_CLIENT_SCOPE' ),
-				'section'     => 'client_settings',
 			),
 			'endpoint_login'    => array(
 				'title'       => __( 'Login Endpoint URL', 'authflowsync-hitobito' ),
 				'description' => __( 'Identify provider authorization endpoint.', 'authflowsync-hitobito' ),
 				'example'     => 'https://example.com/oauth2/authorize',
 				'type'        => 'text',
-				'disabled'    => defined( 'AUTHFLOWSYNC_ENDPOINT_LOGIN_URL' ),
-				'section'     => 'client_settings',
 			),
 			'endpoint_userinfo' => array(
 				'title'       => __( 'Userinfo Endpoint URL', 'authflowsync-hitobito' ),
 				'description' => __( 'Identify provider User information endpoint.', 'authflowsync-hitobito' ),
 				'example'     => 'https://example.com/oauth2/UserInfo',
 				'type'        => 'text',
-				'disabled'    => defined( 'AUTHFLOWSYNC_ENDPOINT_USERINFO_URL' ),
-				'section'     => 'client_settings',
 			),
 			'endpoint_token'    => array(
 				'title'       => __( 'Token Validation Endpoint URL', 'authflowsync-hitobito' ),
 				'description' => __( 'Identify provider token endpoint.', 'authflowsync-hitobito' ),
 				'example'     => 'https://example.com/oauth2/token',
 				'type'        => 'text',
-				'disabled'    => defined( 'AUTHFLOWSYNC_ENDPOINT_TOKEN_URL' ),
-				'section'     => 'client_settings',
 			),
 			'endpoint_end_session'    => array(
 				'title'       => __( 'End Session Endpoint URL', 'authflowsync-hitobito' ),
 				'description' => __( 'Identify provider logout endpoint.', 'authflowsync-hitobito' ),
 				'example'     => 'https://example.com/oauth2/logout',
 				'type'        => 'text',
-				'disabled'    => defined( 'AUTHFLOWSYNC_ENDPOINT_LOGOUT_URL' ),
-				'section'     => 'client_settings',
 			),
 			'endpoint_jwks' => array(
 				'title'       => __( 'JWKS URI', 'authflowsync-hitobito' ),
-				'description' => __( 'Identity provider JWKS (JSON Web Key Set) endpoint for JWT signature verification. Usually found at /.well-known/jwks.json', 'authflowsync-hitobito' ),
+				'description' => __( 'The address of your identity provider\'s signing keys, used to verify ID token signatures. Recommended. If empty, signatures are not verified, and the plugin relies on the HTTPS connection to the token endpoint instead. Usually found at /.well-known/jwks.json', 'authflowsync-hitobito' ),
 				'example'     => 'https://example.com/.well-known/jwks.json',
 				'type'        => 'text',
-				'disabled'    => defined( 'AUTHFLOWSYNC_ENDPOINT_JWKS_URL' ),
-				'section'     => 'client_settings',
 			),
 			'issuer' => array(
 				'title'       => __( 'Issuer', 'authflowsync-hitobito' ),
 				'description' => __( 'Identity provider issuer URL for JWT validation. If not set, the issuer will be automatically derived from the Login Endpoint URL. Only configure this if your IDP uses a different issuer than the base URL of the login endpoint. For Microsoft Entra ID multitenant apps, use https://login.microsoftonline.com/{tenantid}/v2.0: {tenantid} is replaced with the tenant ID from each token.', 'authflowsync-hitobito' ),
 				'example'     => 'https://example.com',
 				'type'        => 'text',
-				'disabled'    => defined( 'AUTHFLOWSYNC_ISSUER' ),
-				'section'     => 'client_settings',
 			),
 			'jwks_cache_ttl' => array(
 				'title'       => __( 'JWKS Cache TTL (seconds)', 'authflowsync-hitobito' ),
 				'description' => __( 'Time in seconds to cache JWKS keys when the identity provider\'s response has no Cache-Control max-age. Default: 3600 (1 hour)', 'authflowsync-hitobito' ),
 				'example'     => 3600,
 				'type'        => 'number',
-				'section'     => 'client_settings',
 			),
 			'acr_values'    => array(
 				'title'       => __( 'ACR values', 'authflowsync-hitobito' ),
 				'description' => __( 'Use a specific defined authentication contract from the IDP - optional.', 'authflowsync-hitobito' ),
 				'type'        => 'text',
-				'disabled'    => defined( 'AUTHFLOWSYNC_ACR_VALUES' ),
-				'section'     => 'client_settings',
 			),
 			'identity_key'     => array(
-				'title'       => __( 'Identity Key', 'authflowsync-hitobito' ),
-				'description' => __( 'Where in the user claim array to find the user\'s identification data. Possible standard values: preferred_username, name, or sub. If you\'re having trouble, use "sub".', 'authflowsync-hitobito' ),
+				'title'       => __( 'Username Key', 'authflowsync-hitobito' ),
+				'description' => __( 'The claim used for the WordPress username of new users, and for matching existing users when Identify with User Name is on. The user\'s identity is always the sub claim.', 'authflowsync-hitobito' ),
 				'example'     => 'preferred_username',
 				'type'        => 'text',
-				'section'     => 'client_settings',
 			),
 			'http_request_timeout'      => array(
 				'title'       => __( 'HTTP Request Timeout', 'authflowsync-hitobito' ),
 				'description' => __( 'Set the timeout for requests made to the IDP. Default value is 5.', 'authflowsync-hitobito' ),
 				'example'     => 30,
 				'type'        => 'text',
-				'section'     => 'client_settings',
 			),
 			'enforce_privacy'   => array(
 				'title'       => __( 'Enforce Privacy', 'authflowsync-hitobito' ),
-				'description' => __( 'Require users be logged in to see the site.', 'authflowsync-hitobito' ),
+				'label'       => __( 'Only show the site to logged in users', 'authflowsync-hitobito' ),
+				'description' => __( 'A simple privacy option for sites with basic needs, not a security feature: don\'t rely on it to protect sensitive content. It doesn\'t cover uploaded files, WPGraphQL, or features other plugins offer to visitors who aren\'t logged in, such as forms. Sites that need more protection (or less) should use a dedicated plugin instead of this feature.', 'authflowsync-hitobito' ),
+				'list_intro'  => __( 'For visitors who aren\'t logged in:', 'authflowsync-hitobito' ),
+				'list'        => array(
+					__( 'Pages and feeds send them to log in first.', 'authflowsync-hitobito' ),
+					__( 'The REST API refuses their requests.', 'authflowsync-hitobito' ),
+					__( 'They can\'t post comments, and pingbacks and trackbacks are turned off.', 'authflowsync-hitobito' ),
+				),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'AUTHFLOWSYNC_ENFORCE_PRIVACY' ),
+			),
+			'password_login'    => array(
+				'title'       => __( 'Password Login', 'authflowsync-hitobito' ),
+				'description' => __( 'Block password logins for some users, so they must log in with OpenID Connect. Application Passwords still work. Blocked users also can\'t reset their password, so new blocked users don\'t get the WordPress "set your password" email.', 'authflowsync-hitobito' ),
+				'type'        => 'select',
+				'options'     => array(
+					''       => __( 'Allowed for everyone', 'authflowsync-hitobito' ),
+					'linked' => __( 'Blocked for users linked to the identity provider', 'authflowsync-hitobito' ),
+					'roles'  => __( 'Blocked except for the roles below', 'authflowsync-hitobito' ),
+				),
+				'section'     => 'authorization_settings',
+			),
+			'password_login_roles' => array(
+				'title'       => __( 'Roles Allowed to Use a Password', 'authflowsync-hitobito' ),
+				'description' => __( 'Used when Password Login is "Blocked except for the roles below". Roles added later are blocked until ticked here.', 'authflowsync-hitobito' ),
+				'type'        => 'checkboxes',
+				'options'     => array_map( 'translate_user_role', wp_roles()->get_names() ) + array(
+					AuthFlowSync_Oidc_Login_Form::NO_ROLE => __( 'Users with no role', 'authflowsync-hitobito' ),
+				),
 				'section'     => 'authorization_settings',
 			),
 			'alternate_redirect_uri'   => array(
 				'title'       => __( 'Alternate Redirect URI', 'authflowsync-hitobito' ),
+				'label'       => __( 'Use the alternate redirect URI', 'authflowsync-hitobito' ),
 				'description' => __( 'Provide an alternative redirect route. Useful if your server is causing issues with the default admin-ajax method. You must flush rewrite rules after changing this setting. This can be done by saving the Permalinks settings page.', 'authflowsync-hitobito' ),
 				'type'        => 'checkbox',
-				'section'     => 'authorization_settings',
 			),
 			'nickname_key'     => array(
 				'title'       => __( 'Nickname Key', 'authflowsync-hitobito' ),
 				'description' => __( 'Where in the user claim array to find the user\'s nickname. Possible standard values: preferred_username, name, or sub.', 'authflowsync-hitobito' ),
 				'example'     => 'preferred_username',
 				'type'        => 'text',
-				'section'     => 'client_settings',
 			),
 			'email_format'     => array(
 				'title'       => __( 'Email Formatting', 'authflowsync-hitobito' ),
 				'description' => __( 'String from which the user\'s email address is built. Specify "{email}" as long as the user claim contains an email claim.', 'authflowsync-hitobito' ),
 				'example'     => '{email}',
 				'type'        => 'text',
-				'section'     => 'client_settings',
 			),
 			'displayname_format'     => array(
 				'title'       => __( 'Display Name Formatting', 'authflowsync-hitobito' ),
 				'description' => __( 'String from which the user\'s display name is built.', 'authflowsync-hitobito' ),
 				'example'     => '{given_name} {family_name}',
 				'type'        => 'text',
-				'section'     => 'client_settings',
 			),
 			'identify_with_username'     => array(
 				'title'       => __( 'Identify with User Name', 'authflowsync-hitobito' ),
+				'label'       => __( 'Identify users by user name instead of email address', 'authflowsync-hitobito' ),
 				'description' => __( 'If checked, the user\'s identity will be determined by the user name instead of the email address.', 'authflowsync-hitobito' ),
 				'type'        => 'checkbox',
-				'section'     => 'client_settings',
 			),
 			'state_time_limit'     => array(
 				'title'       => __( 'State time limit', 'authflowsync-hitobito' ),
 				'description' => __( 'State valid time in seconds. Defaults to 180', 'authflowsync-hitobito' ),
 				'type'        => 'number',
-				'section'     => 'client_settings',
 			),
 			'enable_pkce'   => array(
 				'title'       => __( 'Use PKCE', 'authflowsync-hitobito' ),
-				'description' => __( 'Send a PKCE (S256) code challenge with each login, as recommended by OAuth 2.0 security guidance. Most IDPs support it. Turn it off only if your IDP rejects logins with it.', 'authflowsync-hitobito' ),
+				'label'       => __( 'Send a PKCE code challenge with each login', 'authflowsync-hitobito' ),
+				'description' => __( 'Uses S256, as OAuth 2.0 security guidance recommends. Most IDPs support it. Turn it off only if your IDP rejects logins with it.', 'authflowsync-hitobito' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'AUTHFLOWSYNC_ENABLE_PKCE' ),
-				'section'     => 'client_settings',
 			),
 			'token_refresh_enable'   => array(
 				'title'       => __( 'Enable Refresh Token', 'authflowsync-hitobito' ),
+				'label'       => __( 'Refresh access tokens', 'authflowsync-hitobito' ),
 				'description' => __( 'If checked, support refresh tokens used to obtain access tokens from supported IDPs.', 'authflowsync-hitobito' ),
 				'type'        => 'checkbox',
-				'section'     => 'client_settings',
 			),
 			'no_sslverify'      => array(
 				'title'       => __( 'Disable SSL Verify', 'authflowsync-hitobito' ),
+				'label'       => __( 'Skip SSL certificate checks', 'authflowsync-hitobito' ),
 				// translators: %1$s HTML tags for layout/styles (strong tag start with warning class), %2$s closing HTML tag for styles.
 				'description' => sprintf( __( 'Do not require SSL verification during authorization. %1$sOnly works in local development (WP_DEBUG=true, WP_ENVIRONMENT_TYPE=local).%2$s This setting is automatically disabled in production. If you need this in production, fix your SSL certificates instead.', 'authflowsync-hitobito' ), '<br><strong class="oidc-warning">', '</strong>' ),
 				'type'        => 'checkbox',
-				'section'     => 'client_settings',
 			),
 			'allow_internal_idp'      => array(
 				'title'       => __( 'Allow Internal IDP', 'authflowsync-hitobito' ),
+				'label'       => __( 'Allow an identity provider on a private network', 'authflowsync-hitobito' ),
 				// translators: %1$s HTML tags for layout/styles (strong tag start with warning class), %2$s closing HTML tag for styles.
 				'description' => sprintf( __( 'Allow HTTP requests to internal/private network endpoints (localhost, 127.0.0.1, 10.x.x.x, 192.168.x.x, 172.16-31.x.x). %1$sOnly enable this for local development or corporate internal identity providers. Disabling SSRF protection can expose your server to security risks.%2$s', 'authflowsync-hitobito' ), '<br><strong class="oidc-warning">', '</strong>' ),
 				'type'        => 'checkbox',
-				'section'     => 'client_settings',
 			),
 			'link_existing_users'   => array(
 				'title'       => __( 'Link Existing Users', 'authflowsync-hitobito' ),
+				'label'       => __( 'Link to existing WordPress users', 'authflowsync-hitobito' ),
 				'description' => __( 'If a WordPress account already exists with the same identity as a newly-authenticated user over OpenID Connect, login as that user instead of generating an error.', 'authflowsync-hitobito' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'AUTHFLOWSYNC_LINK_EXISTING_USERS' ),
-				'section'     => 'user_settings',
 			),
 			'link_unverified_users'   => array(
 				'title'       => __( 'Link Users Without Verified Email', 'authflowsync-hitobito' ),
+				'label'       => __( 'Link users whose email address isn\'t verified', 'authflowsync-hitobito' ),
 				// translators: %1$s HTML tags for layout/styles (strong tag start with warning class), %2$s closing HTML tag for styles.
 				'description' => sprintf( __( 'Allow Link Existing Users to link an account when the IDP does not confirm the email address is verified (for example, Microsoft Entra ID), or when Identify with User Name is checked. Accounts are never linked when the IDP says the email is not verified. %1$sOnly enable this if your IDP prevents people from using an email address or user name that belongs to someone else. Otherwise anyone at the IDP could log in as an existing WordPress user, including administrators.%2$s', 'authflowsync-hitobito' ), '<br><strong class="oidc-warning">', '</strong>' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'AUTHFLOWSYNC_LINK_UNVERIFIED_USERS' ),
-				'section'     => 'user_settings',
 			),
 			'create_if_does_not_exist'   => array(
 				'title'       => __( 'Create user if does not exist', 'authflowsync-hitobito' ),
+				'label'       => __( 'Create a WordPress user for new identities', 'authflowsync-hitobito' ),
 				'description' => __( 'If the user identity is not linked to an existing WordPress user, it is created. If this setting is not enabled, and if the user authenticates with an account which is not linked to an existing WordPress user, then the authentication will fail.', 'authflowsync-hitobito' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'AUTHFLOWSYNC_CREATE_IF_DOES_NOT_EXIST' ),
-				'section'     => 'user_settings',
 			),
 			'redirect_user_back'   => array(
 				'title'       => __( 'Redirect Back to Origin Page', 'authflowsync-hitobito' ),
+				'label'       => __( 'Return users to the page they logged in from', 'authflowsync-hitobito' ),
 				'description' => __( 'After a successful OpenID Connect authentication, this will redirect the user back to the page on which they clicked the OpenID Connect login button. This will cause the login process to proceed in a traditional WordPress fashion. For example, users logging in through the default wp-login.php page would end up on the WordPress Dashboard and users logging in through the WooCommerce "My Account" page would end up on their account page.', 'authflowsync-hitobito' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'AUTHFLOWSYNC_REDIRECT_USER_BACK' ),
-				'section'     => 'user_settings',
 			),
-			'redirect_on_logout'   => array(
-				'title'       => __( 'Redirect to the login screen when session is expired', 'authflowsync-hitobito' ),
-				'description' => __( 'When enabled, this will automatically redirect the user back to the WordPress login page if their access token has expired.', 'authflowsync-hitobito' ),
+			'backchannel_logout'   => array(
+				'title'       => __( 'Back-Channel Logout', 'authflowsync-hitobito' ),
+				'label'       => __( 'Log users out when the identity provider ends their session', 'authflowsync-hitobito' ),
+				'description' => __( 'For example when they log out elsewhere or their account is disabled. Give the identity provider the Back-Channel Logout URL from the URLs tab.', 'authflowsync-hitobito' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'AUTHFLOWSYNC_REDIRECT_ON_LOGOUT' ),
-				'section'     => 'user_settings',
+				'section'     => 'session_settings',
 			),
 			'enable_logging'    => array(
 				'title'       => __( 'Enable Logging', 'authflowsync-hitobito' ),
+				'label'       => __( 'Keep a debug log', 'authflowsync-hitobito' ),
 				'description' => __( 'Very simple log messages for debugging purposes.', 'authflowsync-hitobito' ),
 				'type'        => 'checkbox',
-				'disabled'    => defined( 'AUTHFLOWSYNC_ENABLE_LOGGING' ),
-				'section'     => 'log_settings',
 			),
 			'log_limit'         => array(
 				'title'       => __( 'Log Limit', 'authflowsync-hitobito' ),
-				'description' => __( 'Number of items to keep in the log. These logs are stored as an option in the database, so space is limited.', 'authflowsync-hitobito' ),
+				'description' => __( 'How many of the newest log entries to keep. Older entries are removed as new ones are added.', 'authflowsync-hitobito' ),
 				'type'        => 'number',
-				'disabled'    => defined( 'AUTHFLOWSYNC_LOG_LIMIT' ),
-				'section'     => 'log_settings',
+			),
+			'verbose_logging'   => array(
+				'title'       => __( 'Verbose Logging', 'authflowsync-hitobito' ),
+				'label'       => __( 'Also log routine events', 'authflowsync-hitobito' ),
+				'description' => __( 'Adds an entry each time a login URL is built and for every token, token refresh and user info request. On a busy site these can fill the log and push out errors, so turn this on only while troubleshooting.', 'authflowsync-hitobito' ),
+				'type'        => 'checkbox',
 			),
 		);
 
-		return apply_filters( 'authflowsync-settings-fields', $fields );
+		// A setting an AUTHFLOWSYNC_* constant sets can't be changed here, so its field is disabled and says which constant sets it.
+		foreach ( $fields as $key => $field ) {
+			$constant = $this->settings->get_constant( $key );
+			if ( null !== $constant ) {
+				$fields[ $key ]['disabled'] = true;
+				$fields[ $key ]['constant'] = $constant;
+			}
+		}
+
+		return apply_filters( 'authflowsync-settings-fields', $this->arrange_fields( $fields ) );
+	}
+
+	/**
+	 * Get the settings section each of the plugin's settings is shown in, in the order they're shown.
+	 *
+	 * A setting listed here that the plugin doesn't have is skipped.
+	 *
+	 * @return array<string, string[]> Section ID => setting keys.
+	 */
+	public function get_field_layout() {
+		return array(
+			'client_settings'        => array( 'client_id', 'client_secret', 'scope', 'acr_values' ),
+			'endpoint_settings'      => array( 'endpoint_login', 'endpoint_token', 'endpoint_userinfo', 'endpoint_end_session', 'endpoint_jwks', 'issuer', 'jwks_cache_ttl', 'alternate_redirect_uri' ),
+			'login_settings'         => array( 'login_type', 'login_button_text', 'login_button_icon', 'woocommerce_login', 'password_login', 'password_login_roles' ),
+			'user_settings'          => array( 'identity_key', 'identify_with_username', 'link_existing_users', 'link_unverified_users', 'create_if_does_not_exist' ),
+			'profile_settings'       => array( 'nickname_key', 'email_format', 'displayname_format' ),
+			'session_settings'       => array( 'redirect_user_back', 'token_refresh_enable', 'backchannel_logout' ),
+			'authorization_settings' => array( 'enforce_privacy' ),
+			'advanced_settings'      => array( 'http_request_timeout', 'state_time_limit', 'enable_pkce' ),
+			'development_settings'   => array( 'no_sslverify', 'allow_internal_idp' ),
+			'log_settings'           => array( 'enable_logging', 'log_limit', 'verbose_logging' ),
+		);
+	}
+
+	/**
+	 * Put the settings in the section and order get_field_layout() gives them.
+	 *
+	 * Settings it doesn't list keep their own section and come after the rest.
+	 *
+	 * @param array $fields The settings fields, keyed by setting.
+	 *
+	 * @return array
+	 */
+	private function arrange_fields( $fields ) {
+		$arranged = array();
+
+		foreach ( $this->get_field_layout() as $section => $keys ) {
+			foreach ( $keys as $key ) {
+				if ( isset( $fields[ $key ] ) ) {
+					$arranged[ $key ]            = $fields[ $key ];
+					$arranged[ $key ]['section'] = $section;
+				}
+			}
+		}
+
+		return $arranged + $fields;
 	}
 
 	/**
@@ -499,70 +885,304 @@ class AuthFlowSync_Oidc_Settings_Page {
 
 		// Loop through settings fields to control what we're saving.
 		foreach ( $this->settings_fields as $key => $field ) {
-			if ( isset( $input[ $key ] ) ) {
+			if ( 'checkboxes' === $field['type'] ) {
+				// Only keep values offered by the field. Unticked checkboxes are not submitted.
+				$options[ $key ] = isset( $input[ $key ] ) && is_array( $input[ $key ] )
+					? array_values( array_intersect( $input[ $key ], array_keys( $field['options'] ?? array() ) ) )
+					: array();
+			} elseif ( ! empty( $field['secret'] ) && isset( $input[ $key ] ) && is_scalar( $input[ $key ] ) ) {
+				// Text sanitizing would change characters such as "%" and "<", and break logins without a warning.
+				$options[ $key ] = trim( (string) $input[ $key ] );
+			} elseif ( isset( $input[ $key ] ) && is_scalar( $input[ $key ] ) ) {
 				$options[ $key ] = sanitize_text_field( trim( $input[ $key ] ) );
 			} else {
 				$options[ $key ] = '';
 			}
+
+			// The page never contains a saved secret, so an empty field means it wasn't changed.
+			if ( ! empty( $field['secret'] ) && '' === $options[ $key ] && 'keep' === ( $input[ $key . self::SECRET_ACTION_SUFFIX ] ?? '' ) ) {
+				$options[ $key ] = $this->settings->get_stored_values()[ $key ] ?? '';
+			}
 		}
 
-		return $options;
+		// Settings set by a constant aren't submitted, or are submitted with the constant's value.
+		return $this->settings->keep_stored_values_for_constants( $options );
+	}
+
+	/**
+	 * Get the tabs of the settings page, and the settings sections each one shows.
+	 *
+	 * Sections added to the page by other code each get a tab of their own.
+	 *
+	 * @return array Tab ID => array( 'title' => string, 'sections' => string[] ).
+	 */
+	public function get_tabs() {
+		global $wp_settings_sections;
+
+		$tabs = array(
+			'connection' => array(
+				'title'    => __( 'Connection', 'authflowsync-hitobito' ),
+				'sections' => array( 'client_settings', 'endpoint_settings' ),
+			),
+			'urls'       => array(
+				'title'    => __( 'URLs', 'authflowsync-hitobito' ),
+				'sections' => array( 'url_settings' ),
+			),
+			'login'      => array(
+				'title'    => __( 'Login', 'authflowsync-hitobito' ),
+				'sections' => array( 'login_settings' ),
+			),
+			'users'      => array(
+				'title'    => __( 'Users', 'authflowsync-hitobito' ),
+				'sections' => array( 'user_settings', 'profile_settings', 'session_settings' ),
+			),
+			'privacy'    => array(
+				'title'    => __( 'Site Privacy', 'authflowsync-hitobito' ),
+				'sections' => array( 'authorization_settings' ),
+			),
+			'advanced'   => array(
+				'title'    => __( 'Advanced', 'authflowsync-hitobito' ),
+				'sections' => array( 'advanced_settings', 'development_settings' ),
+			),
+			'logs'       => array(
+				'title'    => __( 'Logs', 'authflowsync-hitobito' ),
+				'sections' => array( 'log_settings' ),
+			),
+		);
+
+		$known_sections = array_merge( ...array_values( wp_list_pluck( $tabs, 'sections' ) ) );
+		$page_sections  = isset( $wp_settings_sections[ $this->options_page_name ] ) ? (array) $wp_settings_sections[ $this->options_page_name ] : array();
+		foreach ( $page_sections as $section_id => $section ) {
+			if ( ! in_array( $section_id, $known_sections, true ) ) {
+				// Prefixed, so a section can never replace one of the tabs above and leave its settings out of the form.
+				$tabs[ 'section-' . sanitize_key( $section_id ) ] = array(
+					'title'    => ! empty( $section['title'] ) ? $section['title'] : $section_id,
+					'sections' => array( $section_id ),
+				);
+			}
+		}
+
+		return $tabs;
 	}
 
 	/**
 	 * Output the options/settings page.
 	 *
+	 * Every tab is part of one form, because saving clears any setting that isn't submitted.
+	 *
 	 * @return void
 	 */
 	public function settings_page() {
+		$show_discovery_import = $this->show_discovery_import();
+
 		// Handle discovery form submission before any output.
-		$this->handle_discovery_import();
+		$discovery_submitted = $show_discovery_import && $this->handle_discovery_import();
 
-		wp_enqueue_style( 'daggerhart-authflowsync-admin', plugin_dir_url( __DIR__ ) . 'css/styles-admin.css', array(), AuthFlowSync_Oidc::VERSION, 'all' );
+		wp_enqueue_style( 'daggerhart-authflowsync-admin-settings', plugin_dir_url( __DIR__ ) . 'assets/css/admin-settings.css', array(), AuthFlowSync_Oidc::VERSION, 'all' );
+		wp_enqueue_script( 'daggerhart-authflowsync-admin-settings', plugin_dir_url( __DIR__ ) . 'assets/js/admin-settings.js', array(), AuthFlowSync_Oidc::VERSION, true );
+		$page_nav = AuthFlowSync_Oidc::container()->get( \AuthFlowSyncOidc\Admin\PageNav::class );
+		$page_nav->enqueueStyle();
 
-		$plugin = AuthFlowSync_Oidc::instance();
-
-		$redirect_uri = $plugin->get_redirect_uri( $this->settings );
+		$tabs = $this->get_tabs();
 
 		?>
-		<div class="wrap">
-			<h2><?php print esc_html( get_admin_page_title() ); ?></h2>
-
+		<div class="wrap oidc-settings">
+			<h1><?php esc_html_e( 'OpenID Connect Client - Settings', 'authflowsync-hitobito' ); ?></h1>
 			<?php
-			// Render discovery document import form.
-			$this->render_discovery_form();
+			$page_nav->display( 'settings' );
+
+			// WordPress prints its settings notices before this page runs, so print the import's own.
+			if ( $discovery_submitted ) {
+				settings_errors( 'authflowsync-hitobito' );
+			}
 			?>
 
-			<form method="post" action="options.php">
+			<nav class="nav-tab-wrapper oidc-tabs" aria-label="<?php esc_attr_e( 'Settings sections', 'authflowsync-hitobito' ); ?>">
+				<?php foreach ( $tabs as $tab_id => $tab ) : ?>
+					<a href="#<?php print esc_attr( $tab_id ); ?>" class="nav-tab" data-oidc-tab="<?php print esc_attr( $tab_id ); ?>"><?php print esc_html( $tab['title'] ); ?></a>
+				<?php endforeach; ?>
+			</nav>
+
+			<div class="oidc-tab-panel" data-oidc-tab-panel="connection">
+				<?php
+				// Outside the settings form: the discovery import is a form of its own, and the Redirect URI is never saved.
+				if ( $show_discovery_import ) {
+					$this->render_discovery_form();
+				}
+				$this->render_redirect_uri();
+				?>
+			</div>
+
+			<form method="post" action="options.php" class="oidc-settings-form">
 				<?php
 				settings_fields( $this->settings_field_group );
-				do_settings_sections( $this->options_page_name );
+
+				// Saving clears any setting that isn't submitted, so hidden ones are kept here.
+				foreach ( $this->settings_fields as $key => $field ) {
+					if ( ! empty( $field['hidden'] ) && ! empty( $field['secret'] ) ) {
+						$this->do_keep_secret_input( $field );
+					} elseif ( ! empty( $field['hidden'] ) ) {
+						?>
+						<input type="hidden" name="<?php print esc_attr( $field['name'] ); ?>" value="<?php print esc_attr( (string) $this->settings->{ $key } ); ?>">
+						<?php
+					}
+				}
+
+				foreach ( $tabs as $tab_id => $tab ) {
+					?>
+					<div class="oidc-tab-panel" id="oidc-tab-<?php print esc_attr( $tab_id ); ?>" data-oidc-tab-panel="<?php print esc_attr( $tab_id ); ?>">
+						<?php
+						if ( 'login' === $tab_id ) {
+							print '<div class="oidc-login-settings"><div class="oidc-login-settings-fields">';
+						}
+
+						foreach ( $tab['sections'] as $section_id ) {
+							$this->do_settings_section( $section_id );
+						}
+
+						if ( 'login' === $tab_id ) {
+							?>
+							<p class="description">
+								<strong><?php esc_html_e( 'Login Button Shortcode', 'authflowsync-hitobito' ); ?></strong>
+								<code>[authflowsync_login_button]</code>
+								<br>
+								<?php
+								printf(
+									/* translators: %s: the shortcode attribute that shows the login button to logged in users. */
+									esc_html__( 'Shown only to logged out visitors. Add %s to show it to logged in users too.', 'authflowsync-hitobito' ),
+									'<code>show_to="everyone"</code>'
+								);
+								?>
+							</p>
+							<p class="description">
+								<strong><?php esc_html_e( 'Authentication URL Shortcode', 'authflowsync-hitobito' ); ?></strong>
+								<code>[authflowsync_auth_url]</code>
+							</p>
+							</div>
+							<?php
+							$this->render_login_preview();
+							print '</div>';
+						}
+
+						if ( 'logs' === $tab_id ) {
+							?>
+							<p>
+								<a class="button" href="<?php print esc_url( \AuthFlowSyncOidc\Admin\LogsPage::url() ); ?>"><?php esc_html_e( 'View Logs', 'authflowsync-hitobito' ); ?></a>
+							</p>
+							<?php
+						}
+						?>
+					</div>
+					<?php
+				}
+
 				submit_button();
 				?>
 			</form>
+		</div>
+		<?php
+	}
 
-			<h4><?php esc_html_e( 'Notes', 'authflowsync-hitobito' ); ?></h4>
+	/**
+	 * Output one settings section of this page, as do_settings_sections() does for every section.
+	 *
+	 * @param string $section_id The settings section ID.
+	 *
+	 * @return void
+	 */
+	private function do_settings_section( $section_id ) {
+		global $wp_settings_sections;
 
-			<p class="description">
-				<strong><?php esc_html_e( 'Redirect URI', 'authflowsync-hitobito' ); ?></strong>
-				<code><?php print esc_url( $redirect_uri ); ?></code>
-			</p>
-			<p class="description">
-				<strong><?php esc_html_e( 'Login Button Shortcode', 'authflowsync-hitobito' ); ?></strong>
-				<code>[authflowsync_login_button]</code>
-			</p>
-			<p class="description">
-				<strong><?php esc_html_e( 'Authentication URL Shortcode', 'authflowsync-hitobito' ); ?></strong>
-				<code>[authflowsync_auth_url]</code>
-			</p>
+		if ( empty( $wp_settings_sections[ $this->options_page_name ][ $section_id ] ) ) {
+			return;
+		}
 
-			<?php if ( $this->settings->enable_logging ) { ?>
-				<h2><?php esc_html_e( 'Logs', 'authflowsync-hitobito' ); ?></h2>
-				<div id="logger-table-wrapper">
-					<?php print wp_kses_post( $this->logger->get_logs_table() ); ?>
+		$section = $wp_settings_sections[ $this->options_page_name ][ $section_id ];
+
+		if ( ! empty( $section['title'] ) ) {
+			print '<h2>' . esc_html( $section['title'] ) . '</h2>';
+		}
+
+		if ( ! empty( $section['callback'] ) ) {
+			call_user_func( $section['callback'], $section );
+		}
+
+		print '<table class="form-table" role="presentation">';
+		do_settings_fields( $this->options_page_name, $section_id );
+		print '</table>';
+	}
+
+	/**
+	 * Output the login button preview.
+	 *
+	 * It shows the real pages in a frame, with the login button settings from the form before they are saved.
+	 *
+	 * @return void
+	 */
+	private function render_login_preview() {
+		$views = array(
+			'login'     => __( 'Login page', 'authflowsync-hitobito' ),
+			'myaccount' => __( 'WooCommerce My Account', 'authflowsync-hitobito' ),
+			'shortcode' => __( 'Shortcode', 'authflowsync-hitobito' ),
+		);
+
+		$urls = array();
+		foreach ( array_keys( $views ) as $view ) {
+			$url = AuthFlowSync_Oidc_Login_Preview::get_url( $view );
+			if ( empty( $url ) ) {
+				unset( $views[ $view ] );
+				continue;
+			}
+			$urls[ $view ] = $url;
+		}
+
+		$myaccount_note = __( 'My Account as a logged out visitor sees it, in your theme. Checkout\'s Returning customer form shows the button the same way.', 'authflowsync-hitobito' );
+
+		// Notes for each view, by the setting that decides what it shows.
+		$notes = array(
+			'login'     => array(
+				'button'    => __( 'The button is shown above the login form.', 'authflowsync-hitobito' ),
+				'auto'      => __( 'Auto Login sends visitors straight to the identity provider. This is the page they see after logging out.', 'authflowsync-hitobito' ),
+				'shortcode' => __( 'Shortcode Only leaves the login page unchanged.', 'authflowsync-hitobito' ),
+			),
+			'myaccount' => array(
+				''      => __( 'My Account is left unchanged.', 'authflowsync-hitobito' ),
+				'start' => $myaccount_note,
+				'end'   => $myaccount_note,
+				'auto'  => __( 'Auto Login sends visitors straight to the identity provider, so they never see this form.', 'authflowsync-hitobito' ),
+			),
+			'shortcode' => array(
+				'' => __( 'The shortcode\'s button, styled by your theme.', 'authflowsync-hitobito' ),
+			),
+			'no_dark'   => __( 'This page has no dark mode.', 'authflowsync-hitobito' ),
+			'auto'      => __( 'Sent straight to the identity provider', 'authflowsync-hitobito' ),
+		);
+		?>
+		<div class="postbox oidc-login-preview" data-oidc-preview-urls="<?php print esc_attr( wp_json_encode( $urls ) ); ?>" data-oidc-preview-notes="<?php print esc_attr( wp_json_encode( $notes ) ); ?>" data-oidc-preview-settings-var="<?php print esc_attr( AuthFlowSync_Oidc_Login_Preview::SETTINGS_QUERY_VAR ); ?>">
+			<div class="postbox-header">
+				<h2><?php esc_html_e( 'Preview', 'authflowsync-hitobito' ); ?></h2>
+			</div>
+			<div class="oidc-login-preview-toolbar">
+				<span class="button-group" role="group" aria-label="<?php esc_attr_e( 'Page to preview', 'authflowsync-hitobito' ); ?>">
+					<?php foreach ( $views as $view => $label ) : ?>
+						<button type="button" class="button" data-oidc-preview-view="<?php print esc_attr( $view ); ?>" aria-pressed="false"><?php print esc_html( $label ); ?></button>
+					<?php endforeach; ?>
+				</span>
+				<span class="button-group" role="group" aria-label="<?php esc_attr_e( 'Colour scheme', 'authflowsync-hitobito' ); ?>">
+					<button type="button" class="button" data-oidc-preview-scheme="light" aria-pressed="false"><?php esc_html_e( 'Light', 'authflowsync-hitobito' ); ?></button>
+					<button type="button" class="button" data-oidc-preview-scheme="dark" aria-pressed="false"><?php esc_html_e( 'Dark', 'authflowsync-hitobito' ); ?></button>
+				</span>
+			</div>
+			<div class="oidc-login-preview-frame">
+				<?php // No scripts in the preview, so it can't take focus or act on the page. Same origin keeps the admin's cookie for the nonce check. ?>
+				<iframe title="<?php esc_attr_e( 'Login button preview', 'authflowsync-hitobito' ); ?>" loading="lazy" tabindex="-1" sandbox="allow-same-origin"></iframe>
+				<div class="oidc-login-preview-auto" hidden>
+					<span class="dashicons dashicons-migrate" aria-hidden="true"></span>
+					<strong></strong>
+					<p></p>
 				</div>
-
-			<?php } ?>
+			</div>
+			<p class="description oidc-login-preview-note"></p>
 		</div>
 		<?php
 	}
@@ -575,6 +1195,10 @@ class AuthFlowSync_Oidc_Settings_Page {
 	 * @return void
 	 */
 	public function do_text_field( $field ) {
+		if ( ! empty( $field['secret'] ) ) {
+			$this->do_secret_field( $field );
+			return;
+		}
 		?>
 		<input type="<?php print esc_attr( $field['type'] ); ?>"
 			id="<?php print esc_attr( $field['key'] ); ?>"
@@ -584,6 +1208,155 @@ class AuthFlowSync_Oidc_Settings_Page {
 			value="<?php print esc_attr( $this->settings->{ $field['key'] } ); ?>">
 		<?php
 		$this->do_field_description( $field );
+	}
+
+	/**
+	 * Output a field to set, replace or remove a secret, such as the Client Secret.
+	 *
+	 * The secret itself is never printed in the page, not even hidden, so nobody can read it there.
+	 * The reveal button shows what is being entered, and only appears once something is.
+	 * Password managers are told to leave it alone, so they don't offer to fill it in or save it as a login.
+	 *
+	 * @param array $field The settings field definition array.
+	 *
+	 * @return void
+	 */
+	public function do_secret_field( $field ) {
+		if ( ! empty( $field['disabled'] ) && boolval( $field['disabled'] ) === true ) {
+			// Show dots so it's clear a secret is set, using a stand-in rather than the secret.
+			$is_set = '' !== (string) $this->settings->{ $field['key'] };
+			?>
+			<input type="password"
+				id="<?php print esc_attr( $field['key'] ); ?>"
+				class="large-text disabled"
+				disabled
+				autocomplete="off"
+				aria-describedby="<?php print esc_attr( $field['key'] ); ?>-status"
+				value="<?php print $is_set ? 'secret' : ''; ?>">
+			<?php
+			$this->do_field_description( $field );
+			$this->do_secret_status( $field );
+			// A disabled field isn't submitted, which must not clear a secret stored in the database.
+			$this->do_keep_secret_input( $field );
+			return;
+		}
+		?>
+		<span class="oidc-field-with-button">
+			<input type="password"
+				id="<?php print esc_attr( $field['key'] ); ?>"
+				class="large-text"
+				name="<?php print esc_attr( $field['name'] ); ?>"
+				autocomplete="new-password"
+				data-1p-ignore="true"
+				data-lpignore="true"
+				data-bwignore="true"
+				data-form-type="other"
+				spellcheck="false"
+				aria-describedby="<?php print esc_attr( $field['key'] ); ?>-status"
+				value="">
+			<button type="button"
+				class="button oidc-secret-toggle"
+				aria-controls="<?php print esc_attr( $field['key'] ); ?>"
+				aria-pressed="false"
+				aria-label="<?php esc_attr_e( 'Show what you entered', 'authflowsync-hitobito' ); ?>"
+				data-label-show="<?php esc_attr_e( 'Show what you entered', 'authflowsync-hitobito' ); ?>"
+				data-label-hide="<?php esc_attr_e( 'Hide what you entered', 'authflowsync-hitobito' ); ?>"
+				hidden>
+				<span class="dashicons dashicons-visibility" aria-hidden="true"></span>
+			</button>
+		</span>
+		<?php
+		$this->do_field_description( $field );
+		$this->do_secret_status( $field );
+		$this->do_keep_secret_input( $field );
+
+		if ( '' !== (string) ( $this->settings->get_stored_values()[ $field['key'] ] ?? '' ) ) {
+			?>
+			<p>
+				<label>
+					<input type="checkbox" name="<?php print esc_attr( $this->get_secret_action_name( $field ) ); ?>" value="remove">
+					<?php esc_html_e( 'Remove the saved secret', 'authflowsync-hitobito' ); ?>
+				</label>
+			</p>
+			<?php
+		}
+	}
+
+	/**
+	 * Output whether a secret is set, with enough of it to tell which one it is.
+	 *
+	 * @param array $field The settings field definition array.
+	 *
+	 * @return void
+	 */
+	private function do_secret_status( $field ) {
+		$hint = $this->get_secret_hint( (string) $this->settings->{ $field['key'] } );
+		?>
+		<p class="description" id="<?php print esc_attr( $field['key'] ); ?>-status">
+			<strong><?php print esc_html( $hint ); ?></strong>
+			<?php
+			if ( empty( $field['disabled'] ) && '' !== (string) $this->settings->{ $field['key'] } ) {
+				esc_html_e( 'Leave the field empty to keep it, or enter a new secret to replace it.', 'authflowsync-hitobito' );
+			}
+			?>
+		</p>
+		<?php
+	}
+
+	/**
+	 * Describe a secret without giving it away.
+	 *
+	 * The last characters are left out of short secrets, where they would be too much of it.
+	 *
+	 * @param string $secret The secret.
+	 *
+	 * @return string
+	 */
+	private function get_secret_hint( $secret ) {
+		$length = mb_strlen( $secret );
+
+		if ( 0 === $length ) {
+			return __( 'Not set.', 'authflowsync-hitobito' );
+		}
+
+		if ( $length < self::SECRET_HINT_MIN_LENGTH ) {
+			return sprintf(
+				/* translators: %d: number of characters in the secret */
+				_n( 'Set: %d character.', 'Set: %d characters.', $length, 'authflowsync-hitobito' ),
+				$length
+			);
+		}
+
+		return sprintf(
+			/* translators: 1: number of characters in the secret, 2: its last four characters */
+			_n( 'Set: %1$d character, ends in …%2$s', 'Set: %1$d characters, ends in …%2$s', $length, 'authflowsync-hitobito' ),
+			$length,
+			mb_substr( $secret, -4 )
+		);
+	}
+
+	/**
+	 * Output the hidden input that tells an unchanged secret apart from one other code clears on purpose.
+	 *
+	 * @param array $field The settings field definition array.
+	 *
+	 * @return void
+	 */
+	private function do_keep_secret_input( $field ) {
+		?>
+		<input type="hidden" name="<?php print esc_attr( $this->get_secret_action_name( $field ) ); ?>" value="keep">
+		<?php
+	}
+
+	/**
+	 * Get the name of the inputs that say whether to keep or remove a saved secret.
+	 *
+	 * @param array $field The settings field definition array.
+	 *
+	 * @return string
+	 */
+	private function get_secret_action_name( $field ) {
+		return $this->settings->get_option_name() . '[' . $field['key'] . self::SECRET_ACTION_SUFFIX . ']';
 	}
 
 	/**
@@ -601,12 +1374,15 @@ class AuthFlowSync_Oidc_Settings_Page {
 		}
 		?>
 		<input type="hidden" name="<?php print esc_attr( $field['name'] ); ?>" value="<?php print esc_attr( strval( $hidden_value ) ); ?>">
-		<input type="checkbox"
-			   id="<?php print esc_attr( $field['key'] ); ?>"
-				 name="<?php print esc_attr( $field['name'] ); ?>"
-				 <?php echo ( ! empty( $field['disabled'] ) && boolval( $field['disabled'] ) === true ) ? ' disabled="disabled"' : ''; ?>
-			   value="1"
-			<?php checked( $this->settings->{ $field['key'] }, 1 ); ?>>
+		<label for="<?php print esc_attr( $field['key'] ); ?>">
+			<input type="checkbox"
+				id="<?php print esc_attr( $field['key'] ); ?>"
+				name="<?php print esc_attr( $field['name'] ); ?>"
+				<?php echo ( ! empty( $field['disabled'] ) && boolval( $field['disabled'] ) === true ) ? ' disabled="disabled"' : ''; ?>
+				value="1"
+				<?php checked( $this->settings->{ $field['key'] }, 1 ); ?>>
+			<?php print esc_html( $field['label'] ?? '' ); ?>
+		</label>
 		<?php
 		$this->do_field_description( $field );
 	}
@@ -635,7 +1411,36 @@ class AuthFlowSync_Oidc_Settings_Page {
 	}
 
 	/**
+	 * Output a list of checkboxes, saved as an array of the ticked values.
+	 *
+	 * @param array $field The settings field definition array.
+	 *
+	 * @return void
+	 */
+	public function do_checkboxes( $field ) {
+		$current_values = (array) $this->settings->{ $field['key'] };
+		?>
+		<fieldset>
+			<legend class="screen-reader-text"><span><?php print esc_html( $field['title'] ); ?></span></legend>
+			<?php foreach ( $field['options'] as $value => $text ) : ?>
+				<label>
+					<input type="checkbox"
+						name="<?php print esc_attr( $field['name'] ); ?>[]"
+						value="<?php print esc_attr( $value ); ?>"
+						<?php checked( in_array( $value, $current_values, true ) ); ?>
+						<?php disabled( ! empty( $field['disabled'] ) ); ?>>
+					<?php print esc_html( $text ); ?>
+				</label><br>
+			<?php endforeach; ?>
+		</fieldset>
+		<?php
+		$this->do_field_description( $field );
+	}
+
+	/**
 	 * Output the field description, and example if present.
+	 *
+	 * A field's optional 'list' of plain text items is shown as a list after the description, below its optional plain text 'list_intro'; other items are skipped.
 	 *
 	 * @param array $field The settings field definition array.
 	 *
@@ -649,35 +1454,151 @@ class AuthFlowSync_Oidc_Settings_Page {
 				<br/><strong><?php esc_html_e( 'Example', 'authflowsync-hitobito' ); ?>: </strong>
 				<code><?php print esc_html( $field['example'] ); ?></code>
 			<?php endif; ?>
+			<?php if ( ! empty( $field['constant'] ) ) : ?>
+				<br/><strong class="oidc-constant">
+					<?php
+					print wp_kses_post(
+						sprintf(
+							// translators: %s is the name of a PHP constant, such as AUTHFLOWSYNC_CLIENT_ID.
+							esc_html__( 'Set by the %s constant.', 'authflowsync-hitobito' ),
+							'<code>' . esc_html( $field['constant'] ) . '</code>'
+						)
+					);
+					?>
+				</strong>
+			<?php endif; ?>
 		</p>
+		<?php if ( ! empty( $field['list'] ) && is_array( $field['list'] ) ) : ?>
+			<?php if ( ! empty( $field['list_intro'] ) && is_scalar( $field['list_intro'] ) ) : ?>
+				<p class="description"><?php print esc_html( (string) $field['list_intro'] ); ?></p>
+			<?php endif; ?>
+			<ul class="description authflowsync--field-list">
+				<?php foreach ( $field['list'] as $item ) : ?>
+					<?php if ( is_scalar( $item ) ) : ?>
+						<li><?php print esc_html( (string) $item ); ?></li>
+					<?php endif; ?>
+				<?php endforeach; ?>
+			</ul>
+		<?php endif; ?>
 		<?php
 	}
 
 	/**
-	 * Output the 'Client Settings' plugin setting section description.
+	 * Output the 'Login' plugin setting section description.
+	 *
+	 * @return void
+	 */
+	public function login_settings_description() {
+		esc_html_e( 'How people log in, and how the login button looks.', 'authflowsync-hitobito' );
+	}
+
+	/**
+	 * Output the 'Client' plugin setting section description.
 	 *
 	 * @return void
 	 */
 	public function client_settings_description() {
-		esc_html_e( 'Enter your OpenID Connect identity provider settings.', 'authflowsync-hitobito' );
+		esc_html_e( 'The details your identity provider gave this site when you registered it.', 'authflowsync-hitobito' );
 	}
 
 	/**
-	 * Output the 'WordPress User Settings' plugin setting section description.
+	 * Output the 'Linking Users' plugin setting section description.
 	 *
 	 * @return void
 	 */
 	public function user_settings_description() {
-		esc_html_e( 'Modify the interaction between OpenID Connect and WordPress users.', 'authflowsync-hitobito' );
+		esc_html_e( 'How identity provider accounts are matched to WordPress users, or created.', 'authflowsync-hitobito' );
 	}
 
 	/**
-	 * Output the 'Authorization Settings' plugin setting section description.
+	 * Output the 'Endpoints' plugin setting section description.
+	 *
+	 * @return void
+	 */
+	public function endpoint_settings_description() {
+		if ( $this->show_discovery_import() ) {
+			esc_html_e( 'Where to reach your identity provider. Importing a discovery document fills these in.', 'authflowsync-hitobito' );
+		} else {
+			esc_html_e( 'Where to reach your identity provider.', 'authflowsync-hitobito' );
+		}
+	}
+
+	/**
+	 * Whether the settings page offers to import settings from a discovery document.
+	 *
+	 * Sites that set their endpoints with AUTHFLOWSYNC_* constants, or don't want admins changing them,
+	 * can hide it by defining AUTHFLOWSYNC_HIDE_DISCOVERY_IMPORT as true, or with the
+	 * 'authflowsync-show-discovery-import' filter.
+	 *
+	 * @return bool
+	 */
+	public function show_discovery_import() {
+		$show = ! ( defined( 'AUTHFLOWSYNC_HIDE_DISCOVERY_IMPORT' ) && boolval( constant( 'AUTHFLOWSYNC_HIDE_DISCOVERY_IMPORT' ) ) );
+
+		/**
+		 * Filter whether the settings page offers the discovery document import.
+		 *
+		 * @param bool $show True to show the import, false to hide it.
+		 */
+		return (bool) apply_filters( 'authflowsync-show-discovery-import', $show );
+	}
+
+	/**
+	 * Output the 'Advanced' plugin setting section description.
+	 *
+	 * @return void
+	 */
+	public function advanced_settings_description() {
+		esc_html_e( 'Most sites can leave these as they are.', 'authflowsync-hitobito' );
+	}
+
+	/**
+	 * Output the 'Development' plugin setting section description.
+	 *
+	 * @return void
+	 */
+	public function development_settings_description() {
+		?>
+		<div class="notice notice-warning inline">
+			<p><?php esc_html_e( 'These settings are for local development only. Each one turns off a security check, so leave them off on a live site.', 'authflowsync-hitobito' ); ?></p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Output the 'Profile' plugin setting section description.
+	 *
+	 * @return void
+	 */
+	public function profile_settings_description() {
+		esc_html_e( 'How details from the identity provider fill in the WordPress profile.', 'authflowsync-hitobito' );
+	}
+
+	/**
+	 * Output the 'Sessions' plugin setting section description.
+	 *
+	 * @return void
+	 */
+	public function session_settings_description() {
+		esc_html_e( 'Where users go after logging in, and how their sessions end.', 'authflowsync-hitobito' );
+	}
+
+	/**
+	 * Output the 'Site Privacy' plugin setting section description.
 	 *
 	 * @return void
 	 */
 	public function authorization_settings_description() {
-		esc_html_e( 'Control the authorization mechanics of the site.', 'authflowsync-hitobito' );
+		esc_html_e( 'Who can see the site.', 'authflowsync-hitobito' );
+	}
+
+	/**
+	 * Output the 'URLs' plugin setting section description.
+	 *
+	 * @return void
+	 */
+	public function url_settings_description() {
+		esc_html_e( 'Addresses to give your identity provider, and to link to.', 'authflowsync-hitobito' );
 	}
 
 	/**
@@ -715,8 +1636,7 @@ class AuthFlowSync_Oidc_Settings_Page {
 		}
 
 		// Require HTTPS except in local development.
-		$is_local_dev = defined( 'WP_DEBUG' ) && WP_DEBUG === true &&
-			( ! defined( 'WP_ENVIRONMENT_TYPE' ) || WP_ENVIRONMENT_TYPE === 'local' );
+		$is_local_dev = defined( 'WP_DEBUG' ) && WP_DEBUG === true && 'local' === wp_get_environment_type();
 
 		if ( 'https' !== $parsed_url['scheme'] && ! $is_local_dev ) {
 			return new WP_Error(
@@ -800,11 +1720,15 @@ class AuthFlowSync_Oidc_Settings_Page {
 	 * Maps discovery document fields to plugin setting keys.
 	 * Does not save to database - only updates in-memory values.
 	 *
+	 * A setting an AUTHFLOWSYNC_* constant sets is left alone, because its field can't be changed or saved.
+	 *
 	 * @param array $discovery The discovery document data.
 	 *
-	 * @return array Array of setting keys that were populated.
+	 * @return array{populated: string[], skipped: string[]} The setting keys that were populated, and the
+	 *                                                         constants of those the document had a value for but were left alone.
 	 */
 	private function populate_settings_from_discovery( $discovery ) {
+		$skipped          = array();
 		$populated_fields = array();
 
 		// Map discovery fields to plugin settings.
@@ -819,13 +1743,21 @@ class AuthFlowSync_Oidc_Settings_Page {
 
 		foreach ( $field_mapping as $discovery_key => $setting_key ) {
 			if ( isset( $discovery[ $discovery_key ] ) && ! empty( $discovery[ $discovery_key ] ) ) {
+				$constant = $this->settings->get_constant( $setting_key );
+				if ( null !== $constant ) {
+					$skipped[] = $constant;
+					continue;
+				}
 				// Update the setting value (not saved yet).
 				$this->settings->{ $setting_key } = $discovery[ $discovery_key ];
 				$populated_fields[] = $setting_key;
 			}
 		}
 
-		return $populated_fields;
+		return array(
+			'populated' => $populated_fields,
+			'skipped'   => $skipped,
+		);
 	}
 
 	/**
@@ -834,12 +1766,12 @@ class AuthFlowSync_Oidc_Settings_Page {
 	 * Checks if the discovery form was submitted, validates it,
 	 * fetches the discovery document, and populates settings.
 	 *
-	 * @return void
+	 * @return bool Whether the import form was submitted.
 	 */
 	private function handle_discovery_import() {
 		// Check if discovery form was submitted.
 		if ( ! isset( $_POST['oidc_discovery_submit'] ) ) {
-			return;
+			return false;
 		}
 
 		// Verify nonce.
@@ -853,7 +1785,7 @@ class AuthFlowSync_Oidc_Settings_Page {
 				__( 'Security check failed. Please try again.', 'authflowsync-hitobito' ),
 				'error'
 			);
-			return;
+			return true;
 		}
 
 		// Get discovery URL from form.
@@ -871,18 +1803,21 @@ class AuthFlowSync_Oidc_Settings_Page {
 				$discovery->get_error_message(),
 				'error'
 			);
-			return;
+			return true;
 		}
 
 		// Populate settings from discovery document.
-		$populated_fields = $this->populate_settings_from_discovery( $discovery );
+		$result           = $this->populate_settings_from_discovery( $discovery );
+		$populated_fields = $result['populated'];
+		$skipped          = $result['skipped'];
 
 		// Log the import.
 		$this->logger->log(
 			sprintf(
-				'Configuration loaded from discovery URL: %s. Populated fields: %s',
+				'Configuration loaded from discovery URL: %s. Populated fields: %s. Skipped, set by constants: %s',
 				$discovery_url,
-				implode( ', ', $populated_fields )
+				implode( ', ', $populated_fields ),
+				$skipped ? implode( ', ', $skipped ) : 'none'
 			),
 			'discovery-import'
 		);
@@ -904,6 +1839,52 @@ class AuthFlowSync_Oidc_Settings_Page {
 			),
 			'success'
 		);
+
+		if ( $skipped ) {
+			add_settings_error(
+				'authflowsync-hitobito',
+				'discovery-skipped',
+				sprintf(
+					/* translators: %s: comma-separated list of constant names */
+					__( 'Some settings weren\'t changed because constants set them: %s.', 'authflowsync-hitobito' ),
+					implode( ', ', $skipped )
+				),
+				'warning'
+			);
+		}
+
+		return true;
+	}
+
+	/**
+	 * Render the Redirect URI to copy to the identity provider, on the Connection tab after Quick Setup.
+	 *
+	 * @return void
+	 */
+	private function render_redirect_uri() {
+		$urls = $this->get_urls();
+		?>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row">
+					<label for="connection_redirect_uri"><?php print esc_html( $urls['redirect_uri']['title'] ); ?></label>
+				</th>
+				<td>
+					<?php
+					$this->do_url(
+						array_merge(
+							$urls['redirect_uri'],
+							array(
+								'key'         => 'connection_redirect_uri',
+								'description' => __( 'Give this to your identity provider as the redirect URI when you register this site.', 'authflowsync-hitobito' ),
+							)
+						)
+					);
+					?>
+				</td>
+			</tr>
+		</table>
+		<?php
 	}
 
 	/**
@@ -951,6 +1932,8 @@ class AuthFlowSync_Oidc_Settings_Page {
 									<br>
 									• Auth0: <code>https://{tenant}.{region}.auth0.com/.well-known/openid-configuration</code>
 									<br>
+									• Authentik: <code>https://{domain}/application/o/{application slug}/.well-known/openid-configuration</code>
+									<br>
 									• Keycloak: <code>https://{domain}/realms/{realm}/.well-known/openid-configuration</code>
 									<br>
 									• Okta: <code>https://{domain}/.well-known/openid-configuration</code>
@@ -962,7 +1945,6 @@ class AuthFlowSync_Oidc_Settings_Page {
 				</form>
 			</div>
 		</details>
-		<hr class="oidc-discovery-separator">
 		<?php
 	}
 }

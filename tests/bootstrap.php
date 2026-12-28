@@ -34,3 +34,6 @@ function _authflowsync_manually_load_plugin() {
 tests_add_filter( 'muplugins_loaded', '_authflowsync_manually_load_plugin' );
 
 require getenv( 'WP_PHPUNIT__DIR' ) . '/includes/bootstrap.php';
+
+// ← upstream (3.13): test helpers, which extend the plugin's classes.
+require __DIR__ . '/phpunit/helpers/settings-with-constants.php';

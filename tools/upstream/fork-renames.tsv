@@ -43,6 +43,12 @@ openid_connect_jwks_	authflowsync_jwks_
 # Redirect URI (admin-ajax action, rewrite rule, query var).
 openid-connect-authorize	authflowsync-authorize
 
+# Back-channel logout endpoint (admin-ajax action, from 3.13).
+openid-connect-backchannel-logout	authflowsync-backchannel-logout
+
+# Login button preview query vars (from 3.13): openid-connect-preview, -preview-settings.
+openid-connect-preview	authflowsync-preview
+
 # Login button wrapper class.
 openid-connect-login-button	authflowsync-login-button
 

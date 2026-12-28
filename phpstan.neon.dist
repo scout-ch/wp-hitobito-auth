@@ -16,7 +16,10 @@ parameters:
       - scripts/
       - tests/
       - vendor/
+      - vendor-prefixed/
     analyseAndScan:
+      # The release build copies the plugin's own classes here; scanning it reads stale copies.
+      - dist/ (?)
       - tools/
 
   dynamicConstantNames:
@@ -27,10 +30,14 @@ parameters:
     #- '#^Function apply_filters(_ref_array)? invoked with [34567] parameters, 2 required\.$#'
     # Ignore cookie_redirect_key deprecation errors.
     - '/^Fetching deprecated class constant COOKIE_REDIRECT_KEY of class AuthFlowSync_Oidc_Client_Wrapper/'
-    # Late static binding is the point: the Hitobito subclasses must be the
-    # ones instantiated (see UPGRADING.md).
-    - '/^Unsafe usage of new static\(\)\.$/'
     # add_action( 'plugins_loaded', array( ..., 'instance' ) ): the return value is ignored.
     - '/^Action callback returns AuthFlowSync_Oidc\|null but should not return anything\.$/'
+    # The plugin builds and passes its own logger on purpose until 4.0; only outside use is deprecated (DEC-056).
+    -
+      # ← fork: the Hitobito logger extends it, like upstream's own use (DEC-056).
+      message: '/(has typehint with|Instantiation of|extends|Call to method \w+\(\) of) deprecated class AuthFlowSync_Oidc_Option_Logger/'
+      paths:
+        - includes/
+        - openid-connect-generic.php
 
   treatPhpDocTypesAsCertain: false
